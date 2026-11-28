@@ -85,15 +85,17 @@ sudo xcodebuild -license accept
 xcodebuild -downloadPlatform iOS
 </code></pre>
 <h2>5. Restore the code</h2>
-<p>You have the backup file <code>bytewatch-stremio-addon.bundle</code> (in Downloads, say):</p>
-<pre><code>mkdir -p ~/Code
-git clone ~/Downloads/bytewatch-stremio-addon.bundle ~/Code/bytewatch-stremio-addon
+<p>You have the backup file <code>bytewatch-stremio-addon.bundle</code> (in Downloads, say). The cloud
+copy it came from holds the recent history only, so a plain <code>git clone</code> of it fails with
+&quot;remote did not send all necessary objects&quot;. Tell git where the history starts instead:</p>
+<pre><code>git init -b start ~/Code/bytewatch-stremio-addon
 cd ~/Code/bytewatch-stremio-addon
+echo 4dcf5c247e8c5bc8f14642708a42549e8a8638ae &gt; .git/shallow
+git fetch ~/Downloads/bytewatch-stremio-addon.bundle &#39;refs/heads/*:refs/heads/*&#39;
 git checkout claude/books-tbm-apk-enhancement-h1p51j
-git remote rename origin bundle
 cp inkwell/mac-kit/kit.env.example ~/.audiohub-kit.env
 </code></pre>
-<p><code>git remote rename</code> stops anything from trying to push to GitHub while the account is flagged.
+<p>This copy has no link to GitHub, so nothing tries to push there while the account is flagged.
 Open <code>~/.audiohub-kit.env</code> with <code>open -e ~/.audiohub-kit.env</code> and check the settings. The
 defaults are fine if you follow this guide.</p>
 <h2>6. The Android signing key (important)</h2>
@@ -224,10 +226,11 @@ example &quot;Audiohub&quot;. It keeps Xcode and the code away from the owner&#3
 <code>~/AudiohubBuilds/backups</code>), then restore it:</li>
 </ol>
 <pre><code>mkdir -p ~/Code
-git clone ~/Downloads/bytewatch-stremio-addon-*.bundle ~/Code/bytewatch-stremio-addon
+git init -b start ~/Code/bytewatch-stremio-addon
 cd ~/Code/bytewatch-stremio-addon
+echo 4dcf5c247e8c5bc8f14642708a42549e8a8638ae &gt; .git/shallow
+git fetch ~/Downloads/bytewatch-stremio-addon-*.bundle &#39;refs/heads/*:refs/heads/*&#39;
 git checkout claude/books-tbm-apk-enhancement-h1p51j
-git remote rename origin bundle
 cp inkwell/mac-kit/kit.env.example ~/.audiohub-kit.env
 </code></pre>
 <p><strong>Every few weeks</strong> (about 15 minutes):</p>
@@ -236,7 +239,7 @@ cp inkwell/mac-kit/kit.env.example ~/.audiohub-kit.env
 <li>On the other Mac, bring in your latest changes:</li>
 </ol>
 <pre><code>cd ~/Code/bytewatch-stremio-addon
-git pull ~/Downloads/bytewatch-stremio-addon-*.bundle claude/books-tbm-apk-enhancement-h1p51j
+git pull --ff-only ~/Downloads/bytewatch-stremio-addon-*.bundle claude/books-tbm-apk-enhancement-h1p51j
 </code></pre>
 <p>   If several backups are in Downloads, name the newest file exactly instead of using <code>*</code>.
 3. Build: <code>inkwell/mac-kit/build-ios.sh</code>. It ends by printing where the <code>.ipa</code> file is,
@@ -307,8 +310,8 @@ conversation.</li>
 <p>Nothing here needs undoing. The app checks Cloudflare and GitHub and takes whichever has
 the newer build.</p>
 <p>To push the work done in the meantime:</p>
-<pre><code>git remote add origin https://github.com/drdilips1/bytewatch-stremio-addon.git
-git push origin claude/books-tbm-apk-enhancement-h1p51j
+<pre><code>git remote add github https://github.com/drdilips1/bytewatch-stremio-addon.git
+git push github claude/books-tbm-apk-enhancement-h1p51j
 </code></pre>
 <h2>If something goes wrong</h2>
 <table>

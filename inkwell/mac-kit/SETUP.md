@@ -72,18 +72,20 @@ xcodebuild -downloadPlatform iOS
 
 ## 5. Restore the code
 
-You have the backup file `bytewatch-stremio-addon.bundle` (in Downloads, say):
+You have the backup file `bytewatch-stremio-addon.bundle` (in Downloads, say). The cloud
+copy it came from holds the recent history only, so a plain `git clone` of it fails with
+"remote did not send all necessary objects". Tell git where the history starts instead:
 
 ```
-mkdir -p ~/Code
-git clone ~/Downloads/bytewatch-stremio-addon.bundle ~/Code/bytewatch-stremio-addon
+git init -b start ~/Code/bytewatch-stremio-addon
 cd ~/Code/bytewatch-stremio-addon
+echo 4dcf5c247e8c5bc8f14642708a42549e8a8638ae > .git/shallow
+git fetch ~/Downloads/bytewatch-stremio-addon.bundle 'refs/heads/*:refs/heads/*'
 git checkout claude/books-tbm-apk-enhancement-h1p51j
-git remote rename origin bundle
 cp inkwell/mac-kit/kit.env.example ~/.audiohub-kit.env
 ```
 
-`git remote rename` stops anything from trying to push to GitHub while the account is flagged.
+This copy has no link to GitHub, so nothing tries to push there while the account is flagged.
 Open `~/.audiohub-kit.env` with `open -e ~/.audiohub-kit.env` and check the settings. The
 defaults are fine if you follow this guide.
 
@@ -226,10 +228,11 @@ the other Mac needs no signing key, Keychain entry or Cloudflare sign-in.
 
 ```
 mkdir -p ~/Code
-git clone ~/Downloads/bytewatch-stremio-addon-*.bundle ~/Code/bytewatch-stremio-addon
+git init -b start ~/Code/bytewatch-stremio-addon
 cd ~/Code/bytewatch-stremio-addon
+echo 4dcf5c247e8c5bc8f14642708a42549e8a8638ae > .git/shallow
+git fetch ~/Downloads/bytewatch-stremio-addon-*.bundle 'refs/heads/*:refs/heads/*'
 git checkout claude/books-tbm-apk-enhancement-h1p51j
-git remote rename origin bundle
 cp inkwell/mac-kit/kit.env.example ~/.audiohub-kit.env
 ```
 
@@ -240,7 +243,7 @@ cp inkwell/mac-kit/kit.env.example ~/.audiohub-kit.env
 
 ```
 cd ~/Code/bytewatch-stremio-addon
-git pull ~/Downloads/bytewatch-stremio-addon-*.bundle claude/books-tbm-apk-enhancement-h1p51j
+git pull --ff-only ~/Downloads/bytewatch-stremio-addon-*.bundle claude/books-tbm-apk-enhancement-h1p51j
 ```
 
    If several backups are in Downloads, name the newest file exactly instead of using `*`.
@@ -326,8 +329,8 @@ the newer build.
 To push the work done in the meantime:
 
 ```
-git remote add origin https://github.com/drdilips1/bytewatch-stremio-addon.git
-git push origin claude/books-tbm-apk-enhancement-h1p51j
+git remote add github https://github.com/drdilips1/bytewatch-stremio-addon.git
+git push github claude/books-tbm-apk-enhancement-h1p51j
 ```
 
 ## If something goes wrong

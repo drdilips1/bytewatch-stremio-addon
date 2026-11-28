@@ -1,6 +1,8 @@
 #!/bin/bash
 # The code's only copy now lives on this Mac, so keep a dated backup elsewhere.
-# Makes one file with every branch and all history (restore: git clone <file> <folder>).
+# Makes one file with every branch and its history. Restore it as SETUP.md step 5 shows
+# (git init, the .git/shallow line, git fetch <file>): the history starts at a cut-off commit,
+# so a plain `git clone <file>` refuses it.
 #   ./backup.sh                       → ~/AudiohubBuilds/backups/
 #   ./backup.sh "/path/to/iCloud or Google Drive folder"
 source "$(dirname "$0")/common.sh"
