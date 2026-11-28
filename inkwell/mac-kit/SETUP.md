@@ -14,6 +14,12 @@ Claude keeps doing the coding. With the Claude desktop app's **Remote Control** 
 Claude session can work in the code folder on this Mac and run these scripts when you
 say **"Build"**.
 
+> **On the 2017 MacBook Pro (macOS 13 Ventura, Intel):** the Android app, the web app and
+> the downloads all work. The iPhone app can't be built: Ventura's newest Xcode (15) is too
+> old for the app's Capacitor 8. Skip step 4 and `build-ios.sh`. The iPhone app already
+> installed keeps working; new iPhone builds wait for GitHub or a newer Mac. The first
+> Android build takes about 20–30 minutes on this Mac, and later ones are quicker.
+
 Set-up takes about an hour, once. Every step is done in **Terminal**, one line at a time.
 
 ---
@@ -28,6 +34,10 @@ brew link --overwrite node@22
 ```
 
 Check: `node -v` shows `v22…`.
+
+On Ventura, Homebrew may say this macOS version isn't fully supported. That's fine as long
+as each install finishes. If one fails, use the official installer instead: Node 22 from
+nodejs.org (the macOS .pkg), and Java 21 from adoptium.net (Temurin 21, macOS x64 .pkg).
 
 ## 2. Java 21 (for the Android build)
 
@@ -48,7 +58,7 @@ sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
 
 `platform-tools` gives you `adb`, which installs an APK on a phone over USB.
 
-## 4. Xcode (for the iPhone app; skip this if you only want Android)
+## 4. Xcode (for the iPhone app; skip on Ventura or if you only want Android)
 
 1. Install **Xcode** from the App Store. It's about 10 GB.
 2. Open Xcode once and let it install its components.
@@ -160,7 +170,7 @@ cd ~/Code/bytewatch-stremio-addon/inkwell/mac-kit
 ./publish.sh models
 ./build-android.sh --publish
 ./publish.sh web
-./build-ios.sh --publish
+./build-ios.sh --publish      # not on Ventura
 ```
 
 What each line does:
