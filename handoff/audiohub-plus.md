@@ -285,3 +285,4 @@ catchup.jsx / resume.js, quoteshare.js, stats.js, taste.js, series.js, people.js
 - Home (28 Nov, user): "Explore categories" removed (CategoryTiles + the cats section; Discover → Genres has them); Your books = one row of 4 small tiles (.yours-row; more scroll). Placement still on Home under the services — suggested moving it to the top of Library; waiting for the user.
 - Player ✦ (28 Nov, user): the AI button first in the row, a round button with a four-point star (icons.jsx star4), no "AI" word. Not built yet.
 - Player ✦ (28 Nov, user): same colour as the other buttons (no coloured circle). Not built yet.
+- Your books → Library (28 Nov, user): components/your-books.jsx (moved from Home), at the top of Library under the stats line, no heading; gone from Home. Continue / Come back to on Home: mock-up sent (A one card with a slim "come back to" line inside; B a row of covers + one chip), waiting for the pick. Not built yet.

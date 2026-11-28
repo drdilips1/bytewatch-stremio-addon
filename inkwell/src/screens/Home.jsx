@@ -842,7 +842,6 @@ export function Home() {
           case 'sources':
             return (
               <Fragment key={id}>
-                <YourBooks />
                 {/* Every service its own rows (TorBox, Real-Debrid, the phone… as Audiobookshelf). */}
                 {sourceOrder().map((k) => (
                     <Fragment key={k}>{blocks[k]}</Fragment>
@@ -883,54 +882,6 @@ function Greeting({ me }) {
 // Your services' books: one tile each (how many, tap for all), and one "Recently added" row
 // across them all, instead of a long row per service.
 // Your server keeps its own rows (in progress, recently added); the tile just opens it.
-function yourSources() {
-  const out = [];
-  if (localSrc.connected() && enabled('loc')) out.push({ k: 'loc', icon: 'headphones', name: 'On this phone', sub: 'Audiobooks in your folders', load: audioOnly(localSrc.library) });
-  if (cloud.tbConnected() && enabled('tb')) out.push({ k: 'tb', icon: 'cloud', name: 'TorBox', sub: 'Audiobooks in your TorBox cloud', load: audioOnly(cloud.torboxLibrary) });
-  if (cloud.rdConnected() && enabled('rd')) out.push({ k: 'rd', icon: 'cloud', name: 'Real-Debrid', sub: 'Audiobooks in your Real-Debrid cloud', load: audioOnly(cloud.realdebridLibrary) });
-  for (const [p, m] of moreServices()) out.push({ k: m.source, icon: 'cloud', name: m.name, sub: `Audiobooks in your ${m.name} cloud`, load: audioOnly(() => moreLibrary(p)) });
-  if (absSrc.connected() && enabled('abs')) out.push({ k: 'abs', icon: 'server', name: 'Your server', sub: 'Audiobookshelf · your whole library', load: absSrc.all });
-  return out;
-}
-const yourCounts = persisted('yourBookCounts', {});
-function YourBooks() {
-  const counts = useStore(yourCounts);
-  const list = yourSources();
-  useEffect(() => {
-    let alive = true;
-    for (const s of list)
-      s.load()
-        .then((r) => alive && Array.isArray(r) && yourCounts.set((c) => ({ ...c, [s.k]: r.length })))
-        .catch(() => {});
-    return () => (alive = false);
-  }, [list.map((s) => s.k).join()]);
-  if (!list.length) return null;
-  return (
-    <>
-      <section class="d-sec home-yours">
-        <div class="d-head">
-          <span class="d-ico">
-            <Icon name="grid" size={20} />
-          </span>
-          <h3>Your books</h3>
-        </div>
-        {/* One row of small tiles (user, 28 Nov): the count, the place; more than four scroll. */}
-        <div class="yours-tiles yours-row">
-          {list.map((s) => (
-            <button class="yours-tile" onClick={() => nav.push('shelf', { title: s.name, subtitle: s.sub, load: s.load })}>
-              <span class="yours-i">
-                <Icon name={s.icon} size={18} />
-              </span>
-              <b>{counts[s.k] ?? '…'}</b>
-              <small>{s.name}</small>
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
-  );
-}
-
 // ---- Customise Home: order and hide its sections (saved with your settings) ----
 const HOME_SECTIONS = [
   ['hero', 'Banner', 'Picked for you, top rated, your server & cloud'],
