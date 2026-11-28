@@ -11,6 +11,7 @@ import { stripHtml } from '../lib/format.js';
 import { persisted } from '../lib/store.js';
 import { openExternal } from './summaries.js';
 import { parseFeed } from './podcasts.js';
+import { hosted } from '../lib/hosting.js';
 
 // ---- the podcast: one feed, indexed once a week -------------------------------
 export const SS_FEED = 'https://feeds.megaphone.fm/PARSIDA7641695618';
@@ -30,8 +31,8 @@ export function episodeBook(title) {
   return m ? { book: m[1], author: '' } : null;
 }
 
-// The weekly list, published next to the web app.
-const INDEX_URL = 'https://drdilips1.github.io/bytewatch-stremio-addon/storyshots.json';
+// The weekly list, published next to the web app (Cloudflare first, then GitHub Pages).
+const INDEX_URLS = hosted('storyshots.json');
 const siteIndex = persisted('storyshotsSite', { t: 0, list: [] }); // [{ b, a, u, id }]
 
 let feedLoad = null;
@@ -43,7 +44,9 @@ export function storyShotsEpisodes() {
   // Up to date, or tried within the hour: use what's kept.
   if ((have.eps.length && fresh(have) && siteIndex.get().list.length && fresh(siteIndex.get())) || Date.now() - triedAt < 3600e3) return feedLoad || Promise.resolve(have.eps);
   triedAt = Date.now();
-  feedLoad ||= getJson(INDEX_URL + '?w=' + Math.floor(Date.now() / FEED_FOR), { timeout: 30000 })
+  const week = '?w=' + Math.floor(Date.now() / FEED_FOR);
+  feedLoad ||= getJson(INDEX_URLS[0] + week, { timeout: 30000 })
+    .catch(() => getJson(INDEX_URLS[1] + week, { timeout: 30000 }))
     .then((ix) => {
       const eps = (ix.pod || [])
         .map(([book, author, url, duration, title, guid, image]) => ({ b: words(mainTitle(book)).join(' '), a: lastName(author), uid: 'ssp:' + (guid || url), title, url, duration, image }))

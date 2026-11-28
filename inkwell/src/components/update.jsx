@@ -5,6 +5,7 @@ import { Icon } from './icons.jsx';
 import { toast } from './common.jsx';
 import { getJson } from '../lib/http.js';
 import { persisted, useStore } from '../lib/store.js';
+import { HOSTS, readLatest, pickLatest } from '../lib/hosting.js';
 
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION || 'dev';
 const REPO = 'drdilips1/bytewatch-stremio-addon';
@@ -19,17 +20,21 @@ const num = (v) => {
 const isApk = Capacitor.getPlatform() === 'android';
 export const updateAvailable = () => isApk && APP_VERSION !== 'dev' && num(update.get().latest) > num(APP_VERSION);
 
-// Updates are served from GitHub Pages (a fast CDN) with the GitHub release as a fallback.
-const PAGES = 'https://drdilips1.github.io/bytewatch-stremio-addon/';
-
+// Updates come from Cloudflare and GitHub Pages (both fast CDNs, newest wins), with the
+// GitHub release as the last resort.
 export async function checkForUpdate() {
-  try {
-    const j = await getJson(`${PAGES}app/latest.json?t=${Date.now()}`, { fresh: true, timeout: 12000 });
-    if (j?.version && j.apk) {
-      update.set({ checkedAt: Date.now(), latest: j.version, url: `${new URL(j.apk, PAGES).href}?v=${j.version}`, altUrl: j.github || '', notes: '' });
-      return updateAvailable();
-    }
-  } catch {}
+  const answers = await Promise.all(
+    HOSTS.map((h) =>
+      getJson(`${h}app/latest.json?t=${Date.now()}`, { fresh: true, timeout: 12000 })
+        .then((j) => readLatest(j, h))
+        .catch(() => null),
+    ),
+  );
+  const best = pickLatest(answers);
+  if (best) {
+    update.set({ checkedAt: Date.now(), ...best, notes: '' });
+    return updateAvailable();
+  }
   const r = await getJson(`https://api.github.com/repos/${REPO}/releases/latest`, { fresh: true });
   const asset = (r.assets || []).find((a) => /\.apk$/i.test(a.name));
   update.set({ checkedAt: Date.now(), latest: (r.tag_name || '').replace(/^inkwell-v/, ''), url: asset?.browser_download_url || r.html_url, altUrl: '', notes: r.name || '' });

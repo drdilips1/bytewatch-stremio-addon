@@ -312,7 +312,11 @@ export async function installedModels() {
 }
 
 export function downloadModel(m, onProgress) {
-  return downloadPackage(m, onProgress).then(() => (installed = null));
+  // The same file kept on Cloudflare (models/…) first; GitHub's release if that fails.
+  const cf = { ...m, url: CLOUDFLARE + 'models/' + m.url.split('/').pop() };
+  return downloadPackage(cf, onProgress)
+    .catch(() => downloadPackage(m, onProgress))
+    .then(() => (installed = null));
 }
 
 function languageOf(book) {
@@ -691,6 +695,7 @@ export function stopLooking() {
 }
 
 import { wordAtTime, paceOf, forwardRun } from './booksync.js';
+import { CLOUDFLARE } from './hosting.js';
 
 // ---- Following the book by the audio's time -------------------------------------------
 // With the ebook attached, where you are in the book is worked out from the audio time:
