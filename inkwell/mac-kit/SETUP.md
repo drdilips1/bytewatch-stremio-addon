@@ -16,8 +16,8 @@ say **"Build"**.
 
 > **On the 2017 MacBook Pro (macOS 13 Ventura, Intel):** the Android app, the web app and
 > the downloads all work. The iPhone app can't be built: Ventura's newest Xcode (15) is too
-> old for the app's Capacitor 8. Skip step 4 and `build-ios.sh`. The iPhone app already
-> installed keeps working; new iPhone builds wait for GitHub or a newer Mac. The first
+> old for the app's Capacitor 8. Skip step 4 and `build-ios.sh`, and build the iPhone app
+> on Codemagic (10c) or another Mac (10b) instead. The first
 > Android build takes about 20–30 minutes on this Mac, and later ones are quicker.
 
 Set-up takes about an hour, once. Every step is done in **Terminal**, one line at a time.
@@ -251,6 +251,58 @@ git pull ~/Downloads/bytewatch-stremio-addon-*.bundle claude/books-tbm-apk-enhan
 
 **With your paid Apple developer account,** sign the app with it in SideStore or AltStore.
 The app then lasts a year between re-signs, not the 7 days a free Apple ID gives.
+
+## 10c. iPhone builds on Codemagic (free, no second Mac)
+
+Codemagic lends you a Mac in the cloud: 500 free minutes a month on a personal account,
+and one iPhone build takes about 15. It builds from a git host, so the app goes to a
+**private** GitLab project. Only the `inkwell` folder goes up (about 16 MB), not the other
+apps. Builds start only when you press the button.
+
+**Once (about 30 minutes):**
+
+1. Make a free account at gitlab.com. Turn on two-factor sign-in with an authenticator app.
+2. Create a **private** project called `audiohub`, without a README.
+3. Give this Mac a key for GitLab. Press Enter at each question:
+
+```
+ssh-keygen -t ed25519 -f ~/.ssh/gitlab -C "audiohub mac"
+printf 'Host gitlab.com\n  IdentityFile ~/.ssh/gitlab\n' >> ~/.ssh/config
+pbcopy < ~/.ssh/gitlab.pub
+```
+
+   Then in GitLab, go to **your avatar → Edit profile → SSH Keys → Add new key**, paste,
+   and save. That's the *public* half; the private half never leaves the Mac.
+4. Send the app up. Put your GitLab username in place of `YOU`:
+
+```
+cd ~/Code/bytewatch-stremio-addon
+git remote add gitlab git@gitlab.com:YOU/audiohub.git
+git subtree split --prefix=inkwell -b audiohub-only
+git push gitlab audiohub-only:main
+```
+
+5. Sign up at codemagic.io with **GitLab**, and keep it as a personal account (the free
+   minutes don't apply to Teams). Choose **Add application → GitLab → audiohub**, then
+   **codemagic.yaml**. The build file is already in the code.
+
+**Every few weeks:**
+
+1. Send the latest code (the split only adds what's new):
+
+```
+cd ~/Code/bytewatch-stremio-addon
+git subtree split --prefix=inkwell -b audiohub-only
+git push gitlab audiohub-only:main
+```
+
+2. In Codemagic, open **audiohub → Start new build → iPhone app**. It takes about 15 minutes.
+3. Download the `.ipa` from the build's **Artifacts** into `~/AudiohubBuilds`.
+4. Run `inkwell/mac-kit/publish.sh ios`. SideStore offers the update.
+
+**Staying safe:** keep the project private, start builds by hand a few times a month, and
+don't store any passwords in Codemagic. An unsigned build needs none, and Cloudflare is
+uploaded to from your Mac.
 
 ## 11. Staying safe this time
 

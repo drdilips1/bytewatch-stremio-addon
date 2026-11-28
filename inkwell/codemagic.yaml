@@ -1,0 +1,22 @@
+# iPhone builds on Codemagic's Macs (free: 500 Mac minutes a month; one build ≈ 15).
+# The same steps as mac-kit/build-ios.sh, which this runs. Started by hand only
+# (Start new build → "iPhone app"), so no minutes are spent on every change.
+# The .ipa is unsigned: SideStore / AltStore signs it. Download it from the build page,
+# put it in ~/AudiohubBuilds on the Mac, and run mac-kit/publish.sh ios.
+workflows:
+  iphone:
+    name: iPhone app
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Kit settings (no passwords needed for an unsigned build)
+        script: |
+          cp mac-kit/kit.env.example ~/.audiohub-kit.env
+          echo "OUT=\"$CM_BUILD_DIR/out\"" >> ~/.audiohub-kit.env
+      - name: Build the iPhone app
+        script: mac-kit/build-ios.sh
+    artifacts:
+      - out/*.ipa
