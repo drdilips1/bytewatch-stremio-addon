@@ -210,6 +210,48 @@ before.
 
 Back up after each day's work. The Mac is now the only full copy of the code.
 
+## 10b. iPhone builds on another Mac (every few weeks)
+
+The 2017 MacBook Pro can't build the iPhone app, but a newer Mac can do just that part.
+It needs macOS 15 or newer and about 40 GB free. Your Mac still does the publishing, so
+the other Mac needs no signing key, Keychain entry or Cloudflare sign-in.
+
+**Once, on the other Mac** (about an hour, mostly the Xcode download):
+
+1. Make a separate user for this: **System Settings → Users & Groups → Add User**, for
+   example "Audiohub". It keeps Xcode and the code away from the owner's own files.
+2. Sign in as that user, and do steps 1 and 4 above (basic tools, then Xcode).
+3. AirDrop a fresh backup from your Mac (`./backup.sh`, then the newest file in
+   `~/AudiohubBuilds/backups`), then restore it:
+
+```
+mkdir -p ~/Code
+git clone ~/Downloads/bytewatch-stremio-addon-*.bundle ~/Code/bytewatch-stremio-addon
+cd ~/Code/bytewatch-stremio-addon
+git checkout claude/books-tbm-apk-enhancement-h1p51j
+git remote rename origin bundle
+cp inkwell/mac-kit/kit.env.example ~/.audiohub-kit.env
+```
+
+**Every few weeks** (about 15 minutes):
+
+1. On your Mac, run `./backup.sh` and AirDrop the new backup file to the other Mac.
+2. On the other Mac, bring in your latest changes:
+
+```
+cd ~/Code/bytewatch-stremio-addon
+git pull ~/Downloads/bytewatch-stremio-addon-*.bundle claude/books-tbm-apk-enhancement-h1p51j
+```
+
+   If several backups are in Downloads, name the newest file exactly instead of using `*`.
+3. Build: `inkwell/mac-kit/build-ios.sh`. It ends by printing where the `.ipa` file is,
+   in `~/AudiohubBuilds`.
+4. AirDrop that `.ipa` file to your Mac, and move it into `~/AudiohubBuilds`.
+5. On your Mac, run `./publish.sh ios`. SideStore offers the update on the iPhone.
+
+**With your paid Apple developer account,** sign the app with it in SideStore or AltStore.
+The app then lasts a year between re-signs, not the 7 days a free Apple ID gives.
+
 ## 11. Staying safe this time
 
 - **Batch the builds.** Collect changes and build about once a day, not after each fix.
