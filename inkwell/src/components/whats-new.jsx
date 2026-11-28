@@ -9,6 +9,8 @@ export const CHANGES = [
     title: 'A calmer app, and ebooks with pages',
     items: [
       ['📖', 'Ebooks turn pages like a book', 'In an ebook: the T button → Layout: Pages. Tap the edges or swipe, with page numbers (two pages on a tablet). Coming back after a while? “Previously, in …” recaps what you’ve read, with your own AI key. Long-press and drag the handles to highlight as many words as you like.'],
+      ['📚', 'Your own ebook server (OPDS)', 'Settings → Your books → OPDS catalogs: add Calibre-Web, Kavita, Komga, COPS or a library. Browse it, search it, and read its books here. It shows in Library too.'],
+      ['🎧', 'Listen from here', 'Reading a book you also have as an audiobook? “Listen from here” in the reader starts the audiobook at the paragraph you’re on, and the text follows along.'],
       ['👉', 'Swipe between tabs', 'Swipe left or right on Home, Discover, Podcasts, Library or Settings.'],
       ['✦', 'One AI button in the player', 'Ask, Explain, Find, X-Ray, Talk and Voice are under the ✦ AI button.'],
       ['📚', 'Tidier book pages', 'The copy you last played is marked, the series shows what’s up next, the publisher and narrator are a tap away, and sources show the best three first.'],

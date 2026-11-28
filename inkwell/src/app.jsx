@@ -38,6 +38,7 @@ import { Book } from './screens/Book.jsx';
 import { Browse } from './screens/Browse.jsx';
 import { Reader } from './screens/Reader.jsx';
 import { Shelf } from './screens/Shelf.jsx';
+import { Opds } from './screens/Opds.jsx';
 import { Podcasts, Podcast } from './screens/Podcasts.jsx';
 import { PullToRefresh } from './components/pull-refresh.jsx';
 import { clearHttpCache } from './lib/http.js';
@@ -97,7 +98,7 @@ const KeptTab = memo(function KeptTab({ Root }) {
   );
 });
 
-const ROUTES = { book: Book, browse: Browse, reader: Reader, shelf: Shelf, podcast: Podcast, ask: Ask, stats: Stats, timemachine: TimeMachine, notes: Notes, downloads: Downloads, tidy: Tidy, person: Person, find: FindBooks };
+const ROUTES = { opds: Opds, book: Book, browse: Browse, reader: Reader, shelf: Shelf, podcast: Podcast, ask: Ask, stats: Stats, timemachine: TimeMachine, notes: Notes, downloads: Downloads, tidy: Tidy, person: Person, find: FindBooks };
 
 export function App() {
   const [route, setRoute] = useState(nav.state());

@@ -285,13 +285,13 @@ const byteSubs = new Set();
 export const onDownloadProgress = (f) => (byteSubs.add(f), () => byteSubs.delete(f));
 const tell = (p) => byteSubs.forEach((f) => f(p));
 
-export async function getBytes(url, { timeout = 180000, signal } = {}) {
+export async function getBytes(url, { timeout = 180000, signal, headers } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeout);
   // Someone else can stop it too (the transcript's own search, when you pick a file yourself).
   if (signal) signal.aborted ? ctrl.abort() : signal.addEventListener('abort', () => ctrl.abort(), { once: true });
   try {
-    const res = await fetch(url, { signal: ctrl.signal });
+    const res = await fetch(url, { signal: ctrl.signal, ...(headers ? { headers } : {}) });
     if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
     const total = Number(res.headers.get('Content-Length')) || 0;
     if (!res.body?.getReader || !byteSubs.size) return new Uint8Array(await res.arrayBuffer());
