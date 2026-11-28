@@ -1,4 +1,5 @@
 name: Audiohub iPhone app
+# Last started by a push on 28 Nov (GitHub sign-in for manual runs was unavailable).
 
 # Unsigned iPhone app (.ipa) for sideloading with AltStore (signed with a free Apple ID on the
 # Mac, renewed every 7 days). Same screens as the Android app; the iOS project is generated

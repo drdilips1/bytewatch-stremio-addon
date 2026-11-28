@@ -546,3 +546,6 @@ Seen in a TV app (cast circles, ratings row, show details, trailers, More like t
   (new installs go there); next AudioYam release rewrites installed addons that point at
   api.audiohubapp.com to the public address (once, silently). Later switch off the main account's
   public routes when their traffic is ~0.
+
+## Done 28 Nov (v1.0.265)
+- OPDS catalogs (Settings → Your books), Listen from here in the reader, podcasts resume from Continue (pe: ids reach the podcast source).
