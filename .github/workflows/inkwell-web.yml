@@ -5,15 +5,9 @@ name: Inkwell web app
 # The dermscholar/ folder of that site belongs to DermScholar (dermscholar-web.yml
 # on its own branch); each workflow replaces only its own part.
 
+# Started by the Android workflow after each release (so the APK it mirrors is the new one),
+# by hand, or weekly. Not on every push any more: that ran it twice per build.
 on:
-  push:
-    paths:
-      - 'inkwell/**'
-      - '!inkwell/hearth/**'
-      - '!inkwell/duet/**'
-      - '!inkwell/brisk/**'
-      - '!inkwell/vite.brisk.config.js'
-      - '.github/workflows/inkwell-web.yml'
   workflow_dispatch:
   # Weekly: refresh the StoryShots list (new summaries) even without app changes.
   schedule:

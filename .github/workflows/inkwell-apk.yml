@@ -13,8 +13,7 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
+  actions: write
 
 concurrency:
   group: inkwell-apk-${{ github.ref }}
@@ -113,6 +112,7 @@ jobs:
         with:
           name: Inkwell-v${{ env.VERSION_NAME }}
           path: inkwell/out/*.apk
+          retention-days: 3
 
       - name: Publish GitHub release
         if: github.event_name != 'pull_request'
@@ -128,38 +128,22 @@ jobs:
 
             Built from ${{ github.sha }} on `${{ github.ref_name }}`.
 
-      # Also serve this APK from GitHub Pages (a fast CDN) for in-app updates,
-      # alongside the web app that was just built.
-      - name: Prepare Pages (web app + APK)
+      # Keep only the last 10 Android releases: each holds a 20 MB APK, and hundreds piled up.
+      - name: Remove old Android releases
         if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          rm -rf pages && cp -r dist pages
-          mkdir -p pages/app
-          cp "out/Inkwell-v${VERSION_NAME}.apk" pages/app/Audiohub.apk
-          cp pages/app/Audiohub.apk pages/app/Kathava.apk  # old link keeps working
-          printf '{"version":"%s","apk":"app/Audiohub.apk","github":"https://github.com/%s/releases/download/inkwell-v%s/Inkwell-v%s.apk"}\n' "$VERSION_NAME" "$GITHUB_REPOSITORY" "$VERSION_NAME" "$VERSION_NAME" > pages/app/latest.json
-          cat pages/app/latest.json
+          gh release list -R "$GITHUB_REPOSITORY" --limit 500 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | test("^inkwell-v[0-9]"))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+          while read -r t; do gh release delete "$t" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true; done
 
-      - uses: actions/configure-pages@v5
+      # The web app (and its copy of this APK + latest.json for in-app updates) is published by
+      # the web workflow, started here once the release exists, so it mirrors THIS build
+      # (it used to run at the same time and copy the previous one; this workflow's own Pages
+      # deploy failed every time, as the site is published from the gh-pages branch).
+      - name: Publish the web app with this APK
         if: github.event_name != 'pull_request'
-        with:
-          enablement: true
-
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
-        with:
-          path: inkwell/pages
-
-  pages:
-    needs: build
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: pages-deploy
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run inkwell-web.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

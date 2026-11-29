@@ -117,6 +117,7 @@ jobs:
         with:
           name: Audiohub-ipa
           path: inkwell/ios/App/Audiohub.ipa
+          retention-days: 3
 
       - name: Publish release
         working-directory: inkwell/ios/App
@@ -128,6 +129,15 @@ jobs:
             --title "Audiohub iPhone app (build ${{ github.run_number }})" \
             --notes "Unsigned iPhone app. Install with AltStore on the Mac (AltServer menu, hold Option → Sideload .ipa), signed with a free Apple ID (renewed every 7 days). Your library stays when you reinstall." \
             --prerelease
+
+      # Keep only the last 5 iPhone builds (the AltStore source points at the newest).
+      - name: Remove old iPhone builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list -R "$GITHUB_REPOSITORY" --limit 500 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | test("^audiohub-ios-[0-9]+$"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          while read -r t; do gh release delete "$t" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true; done
 
       # AltStore source (add in AltStore → Sources → +): lists this build, so new ones show up as updates.
       # Fixed link: https://github.com/drdilips1/bytewatch-stremio-addon/releases/download/audiohub-ios-source/altstore.json
