@@ -9,7 +9,7 @@ import { ttsCfg, engines as listEngines, voices as listVoices, speak, stopSpeaki
 import { CATALOG, builtinAvailable, installedIds, download as downloadVoice, remove as removeVoice, activeDownload, follow as followDownload } from '../lib/voices.js';
 import { downloads, canDownload, iosDownloads, removeDownload, publicAvailable, fmtBytes, unsorted, sortDownloads } from '../lib/downloads.js';
 import { settings } from '../lib/store.js';
-import { isIos } from '../sources/local.js';
+import { isIos, available as canSaveFiles, saveTextFile } from '../sources/local.js';
 
 const ago = (t) => {
   if (!t) return 'never';
@@ -171,12 +171,26 @@ function MoveToOwn() {
 function BackupRow() {
   const fileRef = useRef(null);
   const [keys, setKeys] = useState(false);
-  const save = () => {
+  const save = async () => {
+    const name = `audiohub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const text = sync.exportBackup(keys);
+    const done = keys ? 'Backup saved — it has your keys and logins, keep it private' : 'Backup saved';
+    // On Android a page-made download goes nowhere (the toast used to say "saved" anyway):
+    // the phone's own "Save to" screen writes the file, Downloads by default.
+    if (canSaveFiles && !isIos) {
+      try {
+        const r = await saveTextFile({ name, text, mime: 'application/json' });
+        toast(`${done} (${r?.name || name})`);
+      } catch (e) {
+        if (!/cancel/i.test(e?.message || '')) toast(e?.message || "Couldn't save the backup");
+      }
+      return;
+    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([sync.exportBackup(keys)], { type: 'application/json' }));
-    a.download = `audiohub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name;
     a.click();
-    toast(keys ? 'Backup saved — it has your keys and logins, keep it private' : 'Backup saved');
+    toast(done);
   };
   return (
     <>

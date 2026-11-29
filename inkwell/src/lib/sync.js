@@ -22,7 +22,7 @@ import { App as CapApp } from '@capacitor/app';
 import { podcasts, showPrefs, episodeVotes } from '../sources/podcasts.js';
 import { libby, libbyAccount } from '../sources/libby.js';
 import { ai } from './ai.js';
-import { persisted, settings, library, progress, bookmarks, addons, abs, debrid, hardcover, goodreads, removedBooks, mergeRemoved, cleanLibrary, cleanProgress, kindle, bookTags, highlights, mergeHighlights, highlightsGone, removedMarks } from './store.js';
+import { importBackup as importOldBackup, persisted, settings, library, progress, bookmarks, addons, abs, debrid, hardcover, goodreads, removedBooks, mergeRemoved, cleanLibrary, cleanProgress, kindle, bookTags, highlights, mergeHighlights, highlightsGone, removedMarks } from './store.js';
 import { mergeGone, mergeBookmarks } from './marks.js';
 import { cleanUrl } from './http.js';
 import { ttsCfg } from './tts.js';
@@ -360,6 +360,11 @@ export function importBackup(text) {
     d = JSON.parse(text);
   } catch {
     throw new Error("That isn't an Audiohub backup file");
+  }
+  // A file from the older Settings → Backup ("app": "inkwell"): its own importer reads it.
+  if (d?.app === 'inkwell') {
+    importOldBackup(text);
+    return `Backup from ${d.exportedAt ? new Date(d.exportedAt).toLocaleDateString() : 'an older version'} brought back`;
   }
   if (d?.app !== 'audiohub' || !d.sections) throw new Error("That isn't an Audiohub backup file");
   // Its own keys and logins come back even with "Sync service keys" off.
