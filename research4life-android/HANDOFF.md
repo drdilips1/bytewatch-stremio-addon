@@ -1,6 +1,6 @@
 # DermScholar + Lesionaut: handoff for a new session
 
-## READ FIRST: state on 27 Nov 2026 (newest; overrides older notes below)
+## READ FIRST: state on 29 Nov 2026 (newest; overrides older notes below)
 
 **Repo / branch:** `drdilips1/bytewatch-stremio-addon`, branch **`claude/dreamy-einstein-sphnl8`**, folder `research4life-android/`. Both apps live here and share the Android project (two Gradle flavours).
 
@@ -16,13 +16,14 @@
   8. Never put keys, passwords or tokens in chat or in commits.
   - Don't poll builds with repeated checks; one check after a build is enough.
 - **Build only when the owner says "build for both" / "build for Android" / "build for iOS"** (a plain "Build" has been treated as both). Otherwise commit with `[skip ci]`. When the owner says "just note", add the point to `BACKLOG.md` (Lesionaut table at the bottom) and don't build.
+- When the owner says "note", add the point to `BACKLOG.md` (Lesionaut table at the bottom) and don't build. Lesionaut and DermScholar are worked on in **separate sessions**: a Lesionaut session touches only `lx/`, its web build and the Lesionaut version (and tells the owner before changing the shared Java in MainActivity); DermScholar's session handles everything else. Always `git pull` before committing.
 - Bump versions for every build: DermScholar `versionCode`/`versionName` in `defaultConfig` of `app/build.gradle` **and** `'5.xx iOS' : '5.xx web'` in `web/web.js`; Lesionaut `versionCode`/`versionName` inside `productFlavors { lesionaut { … } }`.
 - The owner's reports are about **iOS** unless they say Android (Lesionaut reports so far are Android).
 - Never ask for API keys in chat; never put keys in code. No `#` comment lines in Terminal commands for the owner. No Sci-Hub/LibGen. Don't remove features. No visible AI-limit/countdown messages.
 - The owner is credit-conscious: short replies, no guess-builds; ask for the exact error text instead of guessing.
 - After each build, check the runs with the GitHub MCP `actions_list` (and a `send_later` reminder ~7 min later), then give links. Maven Central HTTP 429 = re-run once. iOS runs can fail/cancel when GitHub's Mac minutes run out (not our code).
 
-**Current versions (28 Nov 2026):** DermScholar **5.50** (versionCode 78: daily-suggestion batch of 28 Nov — photo check in Diagnose, one-tap Looks + high contrast, Weekly digest, faster Home + web service worker `web/sw.js`, Library search in highlights/PDF text; see "Daily suggestions" in BACKLOG.md). 5.49 (77): Diagnose from picture takes 12 pictures, BACKLOG #90; 5.48/76 was the Lesionaut L1–L6 build, commit c2504df); Lesionaut **2.2** (versionCode 4).
+**Current versions (28 Nov 2026):** DermScholar **5.50** (versionCode 78: daily-suggestion batch of 28 Nov — photo check in Diagnose, one-tap Looks + high contrast, Weekly digest, faster Home + web service worker `web/sw.js`, Library search in highlights/PDF text; see "Daily suggestions" in BACKLOG.md). 5.49 (77): Diagnose from picture takes 12 pictures, BACKLOG #90; 5.48/76 was the Lesionaut L1–L6 build, commit c2504df); Lesionaut **2.4** (versionCode 6, commit 9841518, 28 Nov: L12–L17; 2.3/versionCode 5 = L7–L11; 2.2/4 = L1–L6).
 - DermScholar APK: https://github.com/drdilips1/bytewatch-stremio-addon/releases/download/dermscholar-latest/DermScholar.apk
 - DermScholar IPA: `releases/download/dermscholar-ios-<run>/DermScholar.ipa` (owner installs with **SideStore** now; AltStore's servers gave HTTP 503)
 - DermScholar web: https://drdilips1.github.io/bytewatch-stremio-addon/dermscholar/
@@ -42,15 +43,12 @@
 - Sync no longer overwrites an AI key already on the phone (MainActivity `importSecrets`): the account is shared with the owner's wife's phone and the iPad, which kept uploading old keys.
 - Owner's experience: Gemini free daily quota runs out (it's per Google **project**, not per key); the phone's DNS once failed for Gemini/Claude (fixed with Private DNS `dns.google`).
 
-### Lesionaut L1–L6: done locally, NOT built yet (commit after 6dfa9a2, all `[skip ci]`)
-Next "build for both" ships them: bump Lesionaut to versionCode 4 / 2.2 (and DermScholar as usual, since the Android project is shared: the new `AiKeepService`, `pickFiles`, `keepAlive`, `aiTake` are in MainActivity for both flavours). The Java was **not compiled** here (no Android SDK in the sandbox): check the first build's log carefully.
-- **L1** `AiKeepService.java` (foreground service type dataSync + `FOREGROUND_SERVICE_DATA_SYNC`, `WAKE_LOCK`), JS `runJob` calls `Native.keepAlive(true/false, label)`; `keepAliveReset` on page load. Requests with ids starting `keep_` are kept in SharedPreferences `ai_results` until `Native.aiTake(id)`; lx-case.js `pendingAssess` + `recoverAssess()`; retry once if the job saw the app hidden.
-- **L2** SYSTEM/SCHEMA in lx-case.js picture-first; `refine` line; banner only for `sufficiency: unreadable`.
-- **L3** Evidence → "Reports and case papers"; `L.pickFiles` (Android `pickFiles` + PdfRenderer; web pdf.js from `../vendor/pdfjs/`); `SCAN_TASK`, review sheet, `c.papers`, `c.scan`, PT field `biopsy`.
-- **L4** Teach me: × remove, Replace, Crop (`L.crop` in lx-core.js), clears old teaching.
-- **L5** `lx-history.js` + History tab; IndexedDB `lesionaut` v2 store `history`; `L.keep` in lx-explore.js; calculators save after 1.5 s idle.
-- **L6** broken-format fix: `L.json` repairs cut-off JSON (`closeJson`), higher token limits, one re-ask.
-Tested in Chromium with a mocked AI (scan → fill → assess with a cut-off answer, teach + crop, calculator, History, recovery after a rebuilt screen).
+### Lesionaut 2.2–2.4: shipped (details in BACKLOG.md, Lesionaut table L1–L17)
+- **2.2:** keeps assessing in the background (`AiKeepService`, `Native.keepAlive`, kept answers `keep_` ids + `Native.aiTake`), picture-first prompt, reports/PDFs read into the case (`Native.pickFiles`, PdfRenderer; web pdf.js), Teach me remove/replace/crop (`L.crop`), History tab (`lx-history.js`, IndexedDB store `history`), broken-JSON repair (`closeJson`).
+- **2.3:** shot guide + on-phone photo check (blur/dark/glare), triage badge (routine/soon/urgent), quick "First look", sheen (gradients, shine on tap), six themes.
+- **2.4:** backup/restore (`Native.backupStart/Append/Finish/Pick/Read`), eye bar / face pixelation before AI (`Native.detectFaces` = android.media.FaceDetector; `L.hideFaces`), Annotate "Hide (blur)", drug-reaction check + ALDEN and Naranjo tools, storage meter and cleanup, streamed answers (`L.aiStream`), lighter first look (2 × 512 px, switch in Settings).
+- A daily scheduled reminder (8:47 am IST) posts pending items and new ideas in the Lesionaut session; it doesn't commit or build.
+- The APK build's "Check journal queries" step takes ~10 minutes before compiling.
 
 ### PENDING
 **DermScholar:**
