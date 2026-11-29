@@ -7,6 +7,17 @@
   commits carry `[skip ci]` (except a deliberate build-trigger commit), fetch + rebase before pushing.
   Commit trailers: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and
   `Claude-Session: <session link>`.
+- **GitHub safety (the account was flagged on 28 Nov 2026 after many builds in a short time):**
+  - Ideas: note them any time (ROADMAP / handoff); code and test changes freely in the session.
+  - Push (= save to GitHub) **at most once a day**, all the day's commits together. The *last*
+    commit of every push carries `[skip ci]` (GitHub only reads the newest one), so nothing builds.
+  - Build only on the user's "Build": then one push whose last commit has no `[skip ci]`.
+    At most about one build a day across **all** windows/apps.
+  - Never retry a refused push (403 / "flagged") again and again. Say so once and keep the commits.
+  - Keep an up-to-date bundle backup (`git bundle create <app>.bundle --all`) and send it to the
+    user now and then; the Mac kit (`inkwell/mac-kit/`) is the spare if GitHub goes away.
+  - Android signing: Audiohub+ builds are signed on GitHub with the INKWELL_KEYSTORE_BASE64 key.
+    Don't publish APKs signed with any other key (the Mac key would not install over the app).
 - Never commit keystores/secrets; never ask for or share passwords/tokens. No model ids in commits or
   code comments.
 - **Public AudioYam must never contain** MAM / MyAnonamouse, Mobilism, Libby, Anna's Archive,
