@@ -578,3 +578,6 @@ PDF / web page / Word → listen; research paper → two-voice podcast; "Your ta
 Quick: slower speeds (0.5×, 0.6×) · auto-rewind you set yourself · per-chapter progress bar + 1-minute skips · shake to add sleep-timer time · library filters by tags / category · rewind to the last pause in speech.
 Medium: more lock-screen buttons · Driving mode Ask on the lock screen · search inside a book · listening plans that leave out topics / books · listening suggestions by time of day · people row + book details table · welcome screen + setup · after a reinstall (Welcome back, remembered folders, backup reminder, What's new on the update sheet) · combine / split files · books from an RSS feed · 10-band equalizer per book.
 Large: cloud storage (mocked up) · Plex · SMB · Usenet to SABnzbd / NZBGet · related passages across your library.
+
+## Built 29 Nov (Android 1.0.266 + iPhone)
+Read along (Read button, reader audio strip, Audiobook + ebook), Up next drag + Play next, your own auto-rewind, 0.5× speed, 1-minute skip back, shake to restart the sleep timer (Android), LibriVox readers / length, free library covers, Pause for another copy, copies named by source, smoother sheets, readable reader buttons, ebook download progress, not-the-same-ebook notice, summaries after the real book, backup that saves a file.
