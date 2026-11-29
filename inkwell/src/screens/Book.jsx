@@ -61,6 +61,7 @@ import {
 } from "../lib/downloads.js";
 import { sourceAddons } from "../sources/sourceaddons.js";
 import * as player from "../lib/player.js";
+import { sameWork } from "../lib/works.js";
 import { usePlayerBasics, useCoverColor } from "../components/player-ui.jsx";
 import { RelatedRows } from "../components/related.jsx";
 import { openExternal } from "../sources/summaries.js";
@@ -101,6 +102,9 @@ export function Book({ book: initial }) {
   const [filesOpen, setFilesOpen] = useState(false);
   const color = useCoverColor(book);
   const isCurrent = ps.book?.uid === book.uid;
+  // Another copy of this book playing (TorBox while you look at the Audible page): the big
+  // button is Pause / Play for it, not "Resume" (user, 29 Nov).
+  const playingThis = isCurrent || (!!ps.book && sameWork(ps.book, book));
   const [hcStatus, setHcStatus] = useState(null);
   const [listenBusy, setListenBusy] = useState(false);
   const [showParts, setShowParts] = useState(null);
@@ -141,7 +145,7 @@ export function Book({ book: initial }) {
     [initial.uid],
   );
   const listen = (opts) => {
-    if (isCurrent && !opts) return player.toggle();
+    if (playingThis && !opts) return player.toggle();
     nav.openOverlay("player");
     // This copy's details didn't load: asked once more, and if it still won't open, the player
     // plays another copy of the book (never a red "Can't play" while other copies are there).
@@ -161,7 +165,8 @@ export function Book({ book: initial }) {
   const readBook = cloudEpub ? cloudReaderBook(book, cloudEpub) : book;
   // Phone ebooks, saved ones and direct links open in the reader too (Read, never Play).
   const canRead = book.kind === "text" && (book.readUrl || cloudEpub || book.ebookUrl || /#ebook$/.test(book.uid));
-  const prog = allProgress[canRead ? readBook.uid : initial.uid];
+  // The copy that's loaded in the player (another source of this book): its place and time left.
+  const prog = canRead ? allProgress[readBook.uid] : (playingThis && !isCurrent && allProgress[ps.book.uid]) || allProgress[initial.uid];
   const tracks = book.tracks || [];
   const partsOpen = showParts ?? false;
   const pct = prog ? Math.round((prog.percent || 0) * 100) : 0;
@@ -288,11 +293,11 @@ export function Book({ book: initial }) {
               <span class="spinner" />
             ) : (
               <Icon
-                name={isCurrent && ps.playing ? "pause" : "play"}
+                name={playingThis && ps.playing ? "pause" : "play"}
                 size={18}
               />
             )}
-            {isCurrent && ps.playing
+            {playingThis && ps.playing
               ? "Pause"
               : pct > 0 && !prog.finished
                 ? prog.total > 0
