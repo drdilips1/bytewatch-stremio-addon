@@ -5,6 +5,16 @@
 **Repo / branch:** `drdilips1/bytewatch-stremio-addon`, branch **`claude/dreamy-einstein-sphnl8`**, folder `research4life-android/`. Both apps live here and share the Android project (two Gradle flavours).
 
 **Owner's standing rules**
+- **GitHub rules from 29 Nov 2026 (the owner's account was flagged on 28 Nov after too many builds; these override anything below):**
+  1. Ideas any time: note them in BACKLOG.md (roadmap) or here. Coding and testing in the session is free.
+  2. **Push at most once a day**, collecting the day's commits into one push.
+  3. **No builds unless the owner says "Build".** The **last commit of every push must contain `[skip ci]`** (GitHub only looks at the newest commit), so nothing builds.
+  4. On "Build": one push whose last commit has no `[skip ci]`. **At most about one build a day across all the owner's apps together.**
+  5. If a push is refused (403, "flagged", "reconnect"): tell the owner once, keep the commits locally, don't retry again and again.
+  6. Back up now and then: `git bundle create <app>.bundle --all`, check with `git bundle verify`, send it to the owner.
+  7. Signing: only publish apps signed with the app's usual key; never sign with a new or different key without asking (it won't install over the existing app).
+  8. Never put keys, passwords or tokens in chat or in commits.
+  - Don't poll builds with repeated checks; one check after a build is enough.
 - **Build only when the owner says "build for both" / "build for Android" / "build for iOS"** (a plain "Build" has been treated as both). Otherwise commit with `[skip ci]`. When the owner says "just note", add the point to `BACKLOG.md` (Lesionaut table at the bottom) and don't build.
 - Bump versions for every build: DermScholar `versionCode`/`versionName` in `defaultConfig` of `app/build.gradle` **and** `'5.xx iOS' : '5.xx web'` in `web/web.js`; Lesionaut `versionCode`/`versionName` inside `productFlavors { lesionaut { … } }`.
 - The owner's reports are about **iOS** unless they say Android (Lesionaut reports so far are Android).
