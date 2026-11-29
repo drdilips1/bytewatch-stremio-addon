@@ -1,9 +1,14 @@
 name: Inkwell Android APK
 
-# Android builds now come from the Mac (inkwell/mac-kit), signed with the new key that
-# phones on 1.0.300+ have. This workflow still signs with the old GitHub key, so it runs only
-# when started by hand: an automatic run would publish a build those phones can't install.
 on:
+  push:
+    paths:
+      - 'inkwell/**'
+      - '!inkwell/hearth/**'
+      - '!inkwell/duet/**'
+      - '!inkwell/brisk/**'
+      - '!inkwell/vite.brisk.config.js'
+      - '.github/workflows/inkwell-apk.yml'
   workflow_dispatch:
 
 permissions:
