@@ -19,12 +19,17 @@ import { audioFormat } from '../sources/debrid.js';
 import { markNotInterested, notInterested, isNotInterested, alreadyRead, isHiddenRec } from '../lib/taste.js';
 import { aiOff } from '../lib/ai.js';
 
+const FREE_SOURCES = new Set(['lv', 'ia', 'gba']);
+
 export function Cover({ book, class: cls = '', eager }) {
   // A tall print cover: the square audiobook cover (Apple Books / Audible) instead, once found.
   const [tall, setTall] = useState(false);
   // A cover you chose (your own picture, or one picked in "Find cover") is never swapped.
   const chosen = /^data:/.test(book?.cover || '') || !!(book?.uid && fixFor(book.uid)?.cover && fixFor(book.uid).cover === book.cover);
-  const square = useSquareCover(book?.kind === 'text' || chosen ? null : book, tall);
+  // Free library books (LibriVox, Internet Archive, Gutenberg audio) come with plain volunteer
+  // covers: the audiobook cover from Apple Books / Audible when one is found, tall or not.
+  const free = FREE_SOURCES.has(book?.source);
+  const square = useSquareCover(book?.kind === 'text' || chosen ? null : book, tall || free);
   const { src, failed: proxyFailed } = useImage(square || cardCover(book?.cover || ''));
   // A tall (or wide) cover is shown whole — not cropped to the square — on a blur of itself.
   const [ratio, setRatio] = useState(0);
