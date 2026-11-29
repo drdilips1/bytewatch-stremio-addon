@@ -240,7 +240,10 @@ export async function epubToHtml(bytes) {
 // Every cloud an ebook can come from: TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link,
 // Easynews, source links, phone files, Audiobookshelf. One missing here opened as a blank page at 0%
 // (a Premiumize EPUB went to the Project Gutenberg loader).
-export const isCloudEbook = (book) => /^(tb|rd|ad|pm|dl|en|src|loc|abs):/.test(book?.uid || '') && book.uid.endsWith('#ebook');
+// Books from an OPDS catalog are downloaded the same way (from their file link, with the
+// catalog's sign-in); they weren't counted here, so the reader opened them as a Gutenberg text
+// and showed a blank page (29 Nov).
+export const isCloudEbook = (book) => (/^(tb|rd|ad|pm|dl|en|src|loc|abs):/.test(book?.uid || '') && book.uid.endsWith('#ebook')) || (/^opds:/.test(book?.uid || '') && !!book.ebookUrl);
 
 // ---- direct ebook links from source addons (e.g. Bookracy) -------------------
 

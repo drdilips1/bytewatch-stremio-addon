@@ -79,3 +79,12 @@ describe("Calibre's own content server", () => {
     expect(b.file).toEqual({ url: 'http://65.90.11.61:8080/get/epub/12/calibre', format: 'EPUB' });
   });
 });
+
+import { isCloudEbook } from '../src/lib/epub.js';
+describe('a catalog book opens as an ebook download', () => {
+  it('is counted as a downloadable ebook (it used to open as a Gutenberg text: blank)', () => {
+    expect(isCloudEbook({ uid: 'opds:abc', ebookUrl: 'http://x/get/epub/1/lib' })).toBe(true);
+    expect(isCloudEbook({ uid: 'opds:abc' })).toBe(false);
+    expect(isCloudEbook({ uid: 'gb:123' })).toBe(false);
+  });
+});

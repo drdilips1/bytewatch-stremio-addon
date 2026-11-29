@@ -71,6 +71,7 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
     // Since the narrator was first heard, or last found in the text: a long stretch of words
     // that never turn up in this ebook means it's another book (or a summary of it).
     let lastFound = 0;
+    let heardMiss = 0;
     (async () => {
       [tr, bt] = await Promise.all([import('../lib/transcript.js'), import('../lib/booktext.js')]);
       if (!alive) return;
@@ -101,9 +102,14 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       const r = bt.locate(w, heard, near.current);
       if (!lastFound) lastFound = Date.now();
       if (!r) {
-        if (Date.now() - lastFound > 45000 && heard.split(/\s+/).length >= 15) setStatus("The narrator's words aren't in this ebook — it may be another book, a summary or a different edition");
+        // Heard speech again and again for 45 s, none of it in the text: another book, a summary,
+        // another edition — or another language (an Italian ebook for an English audiobook never
+        // got this notice: it counted the words of one line, often under 15).
+        heardMiss++;
+        if (Date.now() - lastFound > 45000 && heardMiss >= 12) setStatus("The narrator's words aren't in this ebook — it may be another book, a summary, another edition or another language. Change it in the Text view.");
         return;
       }
+      heardMiss = 0;
       lastFound = Date.now();
       quiet = 0;
       near.current = r.to;

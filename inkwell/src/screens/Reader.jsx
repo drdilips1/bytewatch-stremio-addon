@@ -371,7 +371,16 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false }
     const load = (b) => (b.source === 'sum' ? loadSummary(b) : b.source === 'ss' ? loadStoryShots(b) : isCloudEbook(b) ? loadCloudEbook(b) : gb.loadText(b));
     setOpening('');
     load(book)
-      .then((d) => alive && setDoc(d))
+      .then((d) => {
+        if (!alive) return;
+        // Opened, but nothing to read (images only, an empty file): say so — never a blank page.
+        const words = String(d?.html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
+        if (!d?.bytes && words < 40 && !/<img|<svg/i.test(d?.html || '')) {
+          import('../lib/report.js').then((r) => r.logError?.('reader', `“${book.title}” (${book.source || '?'}) opened with no text: ${words} characters`)).catch(() => {});
+          throw new Error('This book opened, but there is no text in it to show');
+        }
+        setDoc(d);
+      })
       .catch(async (e) => {
         // Not a book file after all: don't offer it again.
         if (/isn't a readable|not a readable|unsupported|corrupt|fan fiction/i.test(e.message || '')) import('../lib/epub.js').then((m) => m.markBadEbook(book.uid));

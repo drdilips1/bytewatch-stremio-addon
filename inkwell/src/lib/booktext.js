@@ -3,6 +3,7 @@
 // folder, or in the audiobook's own folder), each recognised line is found in the
 // ebook and its real words are shown instead — recognition only supplies the timing.
 import { isFanfic } from './fanfic.js';
+import { langFits, bookLang } from './booklang.js';
 import { savedEbooks, loadCloudEbook, cloudReaderBook, directEbookFile, directReaderBook, probeEbook, isBadEbook } from './epub.js';
 import { localCfg } from '../sources/local.js';
 import { mainTitle, matches, words } from './match.js';
@@ -183,6 +184,7 @@ export async function findEbookInSources(book, query = '') {
           : !(r.magnet || r.hash) && directEbookFile(r);
       if (!file || (file.format !== 'EPUB' && file.format !== 'PDF' && file.format !== '?')) continue;
       if (t && !matches(t, `${r.title || ''} ${file.name}`)) continue;
+      if (!langFits(r.language, bookLang(book))) continue; // another language's edition
       // A short title ("Civilization") is part of many other books' names: the author too.
       if (!query && sn && words(t).length < 3 && !words(`${r.title || ''} ${r.author || ''} ${file.name}`).includes(sn)) continue;
       if (found.some((x) => (torrent ? x.r.magnet === r.magnet && x.r.hash === r.hash : x.r.link === r.link))) continue;
