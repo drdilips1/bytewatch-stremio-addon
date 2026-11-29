@@ -312,3 +312,4 @@ catchup.jsx / resume.js, quoteshare.js, stats.js, taste.js, series.js, people.js
 7. Signing: publish only apps signed with the app's usual key; never sign with a new or different key
    without asking the user first (a different key won't install over the existing app).
 8. Never put keys, passwords or tokens in chat or in commits.
+- Reader buttons readable (29 Nov, user screenshot: Follow the audio / Audio to here unreadable over the text): .follow-audio pills used --surface (see-through); now solid --fa-bg (reader bg mixed 10% with its text colour), reader text colour, thin border + shadow. Not built yet.
