@@ -13813,3 +13813,16 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
   color: var(--r-muted, var(--muted));
   font-variant-numeric: tabular-nums;
 }
+
+/* Sheets (chapters, sleep, speed…) open without a flash (user, 29 Nov: the chapter list still
+   flickered). The slide's first position is applied from the very first frame (fill: both),
+   on its own GPU layer (Android's web view repainted the tall, scrolling list mid-slide). */
+.sheet {
+  animation: sheetUp 0.28s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+@keyframes sheetUp {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
