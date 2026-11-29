@@ -10,7 +10,10 @@ export const CHANGES = [
     items: [
       ['📍', 'iPhone remembers where you stopped', 'Listening with the screen locked and opening the book the next day no longer takes you back to where the screen went off.'],
       ['💾', 'Backups that really save', 'Settings → Account & sync → Export opens the phone’s Save screen and writes the file (with your keys and logins if you turn that on). Import takes older backup files too.'],
-      ['🎧', 'Reading along', 'The ebook shows its download progress, Follow the audio tells you when the ebook isn’t the same book, summaries come after the real book, and the reader’s buttons are easy to read.'],
+      ['📖', 'Read along from the player', 'When an audiobook has its ebook, the player’s Read button opens it where the narrator is, following along. In the reader, a small strip plays and pauses the audiobook, and tapping it opens the player over your page — Back brings you straight back.'],
+      ['🎧', 'Audiobook + ebook together', 'On a book page, “Get both” plays the audiobook and links its ebook in one tap. The ebook shows its download progress, Follow the audio tells you when the ebook isn’t the same book, and summaries come after the real book.'],
+      ['↕️', 'Rearrange Up next', 'Drag books in Up next by their handle, or choose Play next to put a book at the top.'],
+      ['🎙️', 'Free library books, done right', 'LibriVox recordings show their own readers and length, and free library books get nicer covers from Apple Books or Audible.'],
     ],
   },
   {

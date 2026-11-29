@@ -13,3 +13,14 @@ describe('read → listen from this paragraph', () => {
     expect(paragraphFraction([10], 5)).toBeLessThan(1);
   });
 });
+
+import { paragraphAt } from '../src/lib/readlisten.js';
+describe('listen → read: the paragraph the narrator has reached', () => {
+  it('finds the paragraph at a share of the text', () => {
+    expect(paragraphAt([100, 100, 100, 100], 0)).toBe(0);
+    expect(paragraphAt([100, 100, 100, 100], 0.3)).toBe(1);
+    expect(paragraphAt([100, 100, 100, 100], 0.99)).toBe(3);
+    expect(paragraphAt([100, 300], 0.5)).toBe(1);
+    expect(paragraphAt([], 0.5)).toBe(0);
+  });
+});

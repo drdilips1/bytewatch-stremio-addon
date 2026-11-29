@@ -11,3 +11,17 @@ export function paragraphFraction(lengths, i) {
   const before = list.slice(0, Math.min(i, list.length)).reduce((a, b) => a + b, 0);
   return Math.min(0.995, before / total);
 }
+
+/** Listen → read: the paragraph that's `frac` (0–1) of the way through the text. */
+export function paragraphAt(lengths, frac) {
+  const list = (lengths || []).map((n) => Math.max(0, n || 0));
+  const total = list.reduce((a, b) => a + b, 0);
+  if (!total || !(frac > 0)) return 0;
+  const want = Math.min(1, frac) * total;
+  let at = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (at + list[i] > want) return i;
+    at += list[i];
+  }
+  return list.length - 1;
+}

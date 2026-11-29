@@ -273,7 +273,9 @@ export async function keepFoundEbook(audioUid, hit, book = null, onStatus) {
 // attached to the transcript. Only what's ready: nothing new is added to a debrid service.
 const tried = persisted('ebookTried', {}); // audiobook uid -> when nothing was found (looked again after a day)
 // Sources added or changed: books that found nothing are looked at again.
-import('./store.js').then(({ addons }) => addons.subscribe(() => tried.set({})));
+import('./store.js')
+  .then(({ addons }) => addons?.subscribe?.(() => tried.set({})))
+  .catch(() => {});
 const finding = new Map();
 
 /** Find, keep and attach this audiobook's ebook; resolves the ebook (book summary) or null. */

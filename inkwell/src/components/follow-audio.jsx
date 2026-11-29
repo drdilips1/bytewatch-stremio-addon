@@ -8,7 +8,10 @@ import { sameWork } from '../lib/works.js';
 import { blockText } from '../lib/tts.js';
 import { toast } from './common.jsx';
 import { useStore, progress, library } from '../lib/store.js';
-import { paragraphFraction } from '../lib/readlisten.js';
+import { paragraphFraction, paragraphAt } from '../lib/readlisten.js';
+import { nav } from '../lib/nav.js';
+import { Cover } from './common.jsx';
+import { fmtTime } from '../lib/format.js';
 
 /** This ebook's audiobook: the one playing, else the copy you listened to last, else one you saved. */
 function audioCopy(book, ps) {
@@ -20,7 +23,7 @@ function audioCopy(book, ps) {
   return l ? { book: l, total: l.duration || 0 } : null;
 }
 
-export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here }) {
+export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here, startOn = false }) {
   const [ps, setPs] = useState(player.getState());
   useEffect(() => player.subscribe(setPs), []);
   const [on, setOn] = useState(false);
@@ -31,6 +34,22 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
   const lit = useRef(null);
   const touched = useRef(0);
   const playing = ps.book && ps.book.kind !== 'text' && ps.book.uid !== book.uid && sameWork(ps.book, book);
+
+  // Opened with "Read along" from the player: straight to about where the narrator is (the same
+  // share of the text), then Follow the audio puts it exactly there.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startOn || !ready || !playing || started.current) return;
+    started.current = true;
+    const list = blocks();
+    const total = player.totalDuration();
+    if (list.length && total > 0) {
+      const i = paragraphAt(list.map((el) => blockText(el).length), player.globalTime() / total);
+      const el = list[i];
+      if (el) setTimeout(() => (reveal ? reveal(el) : el.scrollIntoView({ block: 'center' })), 50);
+    }
+    setOn(true);
+  }, [startOn, ready, playing]);
 
   // You scrolling yourself: leave the page alone for a few seconds.
   useEffect(() => {
@@ -220,6 +239,40 @@ export function SpeechModel({ compact = false }) {
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * In the reader: the audiobook that's playing, as a slim strip (cover, chapter / time left,
+ * back, play, forward). Tap it for the full player, which opens over the reader, so Back
+ * returns to your page — before, going to the player meant leaving the reader (user, 29 Nov).
+ */
+export function ReaderAudio({ lifted }) {
+  const [ps, setPs] = useState(player.getState());
+  useEffect(() => player.subscribe(setPs), []);
+  if (!ps.book || ps.book.kind === 'text') return null;
+  const total = player.totalDuration();
+  const g = player.globalTime();
+  const left = total > 0 ? `${fmtTime(Math.max(0, total - g) / (ps.rate || 1))} left` : '';
+  return (
+    <div class={'reader-audio' + (lifted ? ' lifted' : '')}>
+      <button class="ra-info" onClick={() => nav.openOverlay('player')} aria-label="Open the player">
+        <Cover book={ps.book} />
+        <span>
+          <b>{ps.book.title}</b>
+          <small>{left || ps.book.author || ''}</small>
+        </span>
+      </button>
+      <button class="ra-btn" onClick={() => player.skip(-15)} aria-label="Back 15 seconds">
+        <Icon name="replay" size={18} />
+      </button>
+      <button class="ra-play" onClick={() => player.toggle()} aria-label={ps.playing ? 'Pause' : 'Play'}>
+        <Icon name={ps.playing ? 'pause' : 'play'} size={18} />
+      </button>
+      <button class="ra-btn" onClick={() => player.skip(30)} aria-label="Forward 30 seconds">
+        <Icon name="next" size={18} />
+      </button>
     </div>
   );
 }

@@ -20,7 +20,7 @@ import { shouldTryOtherCopy } from '../lib/fallback.js';
 import { HighlightCards, AudioNotes, hasAudioNotes } from '../components/book-notes.jsx';
 import { highlights, forWork, addHighlight, updateHighlight, removeHighlight, markText, unmark, selectionParts, growSelection } from '../lib/highlights.js';
 import { SelectionBar, AiSheet, HighlightSheet } from '../components/reader-select.jsx';
-import { FollowAudio } from '../components/follow-audio.jsx';
+import { FollowAudio, ReaderAudio } from '../components/follow-audio.jsx';
 import { aiOn, aiReady, aiHint, askAi } from '../lib/ai.js';
 import { pageLayout, pageCount, pageOf, turnTo, swipeDir } from '../lib/paging.js';
 import { recapDue, readSoFar, ebookRecapPrompt } from '../lib/ebookrecap.js';
@@ -66,7 +66,7 @@ function PanelHead({ title, onClose }) {
 }
 
 
-export function Reader({ book, readAloud: autoAloud, at = null }) {
+export function Reader({ book, readAloud: autoAloud, at = null, follow = false }) {
   const st = useStore(settings);
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
@@ -758,6 +758,7 @@ export function Reader({ book, readAloud: autoAloud, at = null }) {
         )}
       </div>
 
+      {doc && !error && <ReaderAudio lifted={chrome} />}
       <footer class={'reader-foot' + (chrome ? '' : ' hidden')}>
         <div class="progress-bar">
           <div style={{ width: pct * 100 + '%' }} />
@@ -784,7 +785,7 @@ export function Reader({ book, readAloud: autoAloud, at = null }) {
           </button>
         </div>
       )}
-      {doc && !error && <FollowAudio book={book} blocks={blocks} scroller={scroller} ready={!!doc} reveal={reveal} paged={paged} here={topBlock} />}
+      {doc && !error && <FollowAudio book={book} blocks={blocks} scroller={scroller} ready={!!doc} reveal={reveal} paged={paged} here={topBlock} startOn={follow} />}
       {sel && !sheet && <SelectionBar sel={sel} onAction={onSelAction} onGrow={(kind) => growSelection(kind, blocks(), sel.range) || toast('Nothing more to add')} />}
       {sheet?.type === 'ai' && (
         <AiSheet

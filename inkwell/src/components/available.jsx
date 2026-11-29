@@ -163,9 +163,39 @@ export function Available({ book, editions }) {
   const lastUid = last && last.uid !== book.uid ? copyFor(chips.map((c) => c.act?.book?.uid), last.uid) : null;
   const shown = lastUid ? [...chips.filter((c) => c.act?.book?.uid === lastUid), ...chips.filter((c) => c.act?.book?.uid !== lastUid)] : chips;
   const searching = book.kind === 'discover' && (!editions || quick?.pending);
+  // Audiobook + ebook together: a way to listen and an ebook to read were both found — one tap
+  // plays the audiobook and links the ebook to it, so Read along and Follow the audio just work.
+  const bundle = (() => {
+    if (book.kind === 'text' || book.source === 'pod') return null;
+    const hear = shown.find((c) => c.act.kind === 'listen' || c.act.kind === 'quick' || c.act.kind === 'fetch');
+    const text = shown.find((c) => c.act.kind === 'read');
+    return hear && text ? { hear, text } : null;
+  })();
+  const getBoth = async () => {
+    const eb = bundle.text.act.book;
+    const { linkEbook } = await import('../lib/booktext.js');
+    for (const uid of new Set([book.uid, bundle.hear.act.book?.uid].filter(Boolean))) linkEbook(uid, eb);
+    toast(`Ebook linked: ${bundle.text.label} · ${bundle.text.sub} — tap Read in the player to read along`);
+    run(bundle.hear);
+  };
   if (!chips.length && !searching) return null;
   return (
     <div class="available">
+      {bundle && (
+        <button class="avail-bundle" disabled={!!busy} onClick={getBoth}>
+          <span class="ab-icons">
+            <Icon name="headphones" size={16} />
+            <Icon name="book" size={16} />
+          </span>
+          <span class="ab-text">
+            <b>Audiobook + ebook</b>
+            <small>
+              {bundle.hear.sub} + {bundle.text.label.replace(/^Read\s*/, '') || 'ebook'} · {bundle.text.sub} · linked for Read along
+            </small>
+          </span>
+          <span class="ab-go">{busy === bundle.hear.key ? <span class="spinner small" /> : 'Get both'}</span>
+        </button>
+      )}
       <span class="available-label">Available</span>
       <div class="available-row">
         {shown.map((c) => (

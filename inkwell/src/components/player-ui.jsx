@@ -522,6 +522,7 @@ export function FullPlayer() {
             <Icon name="star4" size={20} fill />
           </button>
         )}
+        {s.book.source !== 'pod' && <ReadAlongChip book={s.book} />}
         <button class="chip-btn" onClick={() => setSheet('speed')} aria-label="Speed">
           <b>{s.rate}×</b>
           <small>Speed</small>
@@ -982,5 +983,35 @@ function Companion({ book }) {
       </button>
       <WhisperRecord book={book} />
     </div>
+  );
+}
+
+/**
+ * 📖 Read along: this audiobook's ebook (linked, on the phone, saved or in its cloud folder) opens
+ * at about where the narrator is, with Follow the audio on. Shown only when there is one.
+ */
+function ReadAlongChip({ book }) {
+  const [eb, setEb] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setEb(null);
+    import('../lib/booktext.js')
+      .then((m) => alive && setEb(m.ebookFor(book)))
+      .catch(() => {});
+    return () => (alive = false);
+  }, [book.uid]);
+  if (!eb) return null;
+  return (
+    <button
+      class="chip-btn"
+      aria-label="Read along in the ebook"
+      onClick={() => {
+        nav.closeOverlay();
+        nav.push('reader', { book: eb, follow: true });
+      }}
+    >
+      <Icon name="book" size={16} />
+      <small>Read</small>
+    </button>
   );
 }
