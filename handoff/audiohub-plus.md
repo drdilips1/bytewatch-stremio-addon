@@ -4,7 +4,7 @@
 - Build ("build"): dispatch `inkwell-apk.yml` and `audiohub-ios.yml` on the branch; when the APK
   release is out, dispatch `inkwell-web.yml` (its pages job failing is expected). Releases
   `inkwell-v1.0.N` (Android, in-app update), `audiohub-ios-N` (unsigned IPA for AltStore).
-- Latest: Android v1.0.264 + iPhone build 146 (28 Nov — podcast fixes: downloaded episodes stream when the file won't start, Continue plays podcasts, stuck buffering reconnects; sheets open without flicker; lock screen cover + title; Home: one Continue card with Come back to inside, overlapping covers for the rest, tighter spacing, no categories, only the theme dice, more see-through carousel; Your books at the top of Library; player ✦ first in the row).
+- Latest: Android v1.0.265 (29 Nov: backup fix, OPDS, Listen from here, podcast fixes) + iPhone build 148 (29 Nov, started by hand: place kept with the screen locked, backup fix, reading-along fixes, readable reader buttons; Android does not have these reading-along / place items yet).
 - In v1.0.233 / iOS 114 (built 21 Nov): instant play (server place asked in the background),
   glow fade on player background, Libby live availability, auto-send never re-sends backlog + skips torrents
   qBittorrent has, Goodreads clearer refusal + CSV hint, ebook cards, banner title fit, Play timing line.
