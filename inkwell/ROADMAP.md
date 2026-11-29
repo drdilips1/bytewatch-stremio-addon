@@ -570,3 +570,11 @@ Seen in a TV app (cast circles, ratings row, show details, trailers, More like t
   - **Group / filter the library by category and tags** (tags exist; add a filter row and grouping in Library).
   - **Download a book from an RSS feed** (LibriVox, Audiobookshelf and private feeds give a book as an RSS feed): paste the feed → its files as one book (the podcast feed reader can be reused), stream or download.
   - Wishlist (far off): pause when a smartwatch says you're asleep; replace phrases like "he said" with your own clip; crackle / pop reduction for old tape recordings.
+
+## Decided 29 Nov — not doing (user: "avoid")
+PDF / web page / Word → listen; research paper → two-voice podcast; "Your taste" card; Hardcover auto-update on start / finish; pause on smartwatch sleep; replacing phrases like "he said"; crackle reduction; playlists from saved passages. Don't suggest these again.
+
+## Chosen 29 Nov — to do (in this order unless the user says otherwise)
+Quick: slower speeds (0.5×, 0.6×) · auto-rewind you set yourself · per-chapter progress bar + 1-minute skips · shake to add sleep-timer time · library filters by tags / category · rewind to the last pause in speech.
+Medium: more lock-screen buttons · Driving mode Ask on the lock screen · search inside a book · listening plans that leave out topics / books · listening suggestions by time of day · people row + book details table · welcome screen + setup · after a reinstall (Welcome back, remembered folders, backup reminder, What's new on the update sheet) · combine / split files · books from an RSS feed · 10-band equalizer per book.
+Large: cloud storage (mocked up) · Plex · SMB · Usenet to SABnzbd / NZBGet · related passages across your library.
