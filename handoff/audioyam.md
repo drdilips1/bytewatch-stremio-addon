@@ -668,6 +668,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 7. Signing: publish only apps signed with the app's usual key; never sign with a new or different key
    without asking the user first (a different key won't install over the existing app).
 8. Never put keys, passwords or tokens in chat or in commits.
+- 29 Nov: ported Audiohub+ 28 Nov 08:21 → 29 Nov (23 commits) to AudioYam work, LOCAL ONLY (5370f50, 24 commits ahead; push with the day's push, last commit [skip ci]).
+  - Skipped: c3d33b65 (Cloudflare updates / Mac kit; the user said no), 5e0f500c (from AudioYam), 82b8ed1d (AudioYam has its own), 6e800d4c (backup on top of Audiohub+'s own encrypted sync — banned in AudioYam).
+  - Merges: Home banner kept the showMusic refresh plus heroWindow; YourBooks moved to components/your-books.jsx with AudioYam's ABS count(); OPDS: settingsgroups 'OPDS catalogs', store opdsCat, http getBytes headers + onProgress, epub OPDS auth with getBytes (not Audiohub+'s ebookBytes); no Libby section or route, no Tidy route.
+  - What's new EDITION nov-2026-opds. New port base: a9383856 / d242d5b8 (Audiohub+ HEAD minus the skipped).
 
 ## Note 30 Nov — LiveContainer import (Reddit, LazzyEviil)
 - Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
