@@ -4,7 +4,7 @@
 - Build ("build"): dispatch `inkwell-apk.yml` and `audiohub-ios.yml` on the branch; when the APK
   release is out, dispatch `inkwell-web.yml` (its pages job failing is expected). Releases
   `inkwell-v1.0.N` (Android, in-app update), `audiohub-ios-N` (unsigned IPA for AltStore).
-- Latest: Android v1.0.265 (29 Nov: backup fix, OPDS, Listen from here, podcast fixes) + iPhone build 148 (29 Nov, started by hand: place kept with the screen locked, backup fix, reading-along fixes, readable reader buttons; Android does not have these reading-along / place items yet).
+- Latest: Android v1.0.266 + iPhone build 150 + web app (29 Nov: read along A/B/C, Up next drag + Play next, auto-rewind amounts, 0.5× speed, 1-min skip back, shake for the sleep timer (Android), LibriVox readers/length, free library covers, Pause for another copy, copies named by source, smoother sheets, backup file fix). Builds now: Android → web (started after the release); iPhone by hand or when its file changes.
 - In v1.0.233 / iOS 114 (built 21 Nov): instant play (server place asked in the background),
   glow fade on player background, Libby live availability, auto-send never re-sends backlog + skips torrents
   qBittorrent has, Goodreads clearer refusal + CSV hint, ebook cards, banner title fit, Play timing line.
