@@ -13964,3 +13964,7 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 /* Tile badges never cut off: the rating keeps its width, the row clips nothing mid-number. */
 .book-card .book-card-badges .card-rating { flex: none; white-space: nowrap; }
 .book-card .book-card-badges { min-width: 0; overflow: hidden; }
+
+/* Genres: Top rated / Best match — the chosen order in the accent, the other quiet. */
+.d-hint .link-btn:not(.on) { color: var(--muted); font-weight: 500; }
+.d-hint .link-btn.on { font-weight: 700; }
