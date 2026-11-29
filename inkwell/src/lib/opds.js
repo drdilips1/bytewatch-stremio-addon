@@ -3,7 +3,10 @@
 // 1.x Atom feeds and OPDS 2 JSON); fetching and the screen live in components/opds.jsx.
 
 const ACQ = /opds-spec\.org\/acquisition/;
-const IMG = /opds-spec\.org\/image/;
+// Covers: OPDS 1.1 "…/image" (and "…/image/thumbnail"); Calibre's own server still uses the
+// older "…/cover" and "…/thumbnail" (no covers showed, 29 Nov); any image link as a last resort.
+const IMG = /opds-spec\.org\/(image|cover|thumbnail)/;
+const BIG = /opds-spec\.org\/(image|cover)$/;
 const decode = (s) =>
   String(s || '')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -63,7 +66,7 @@ export function parseOpds(text, base = '') {
     const title = strip(tag(e, 'title')) || 'Untitled';
     const summary = strip(tag(e, 'summary') || tag(e, 'content')).slice(0, 600);
     if (acq.length) {
-      const img = ls.find((l) => /opds-spec\.org\/image$/.test(l.rel || '')) || ls.find((l) => IMG.test(l.rel || ''));
+      const img = ls.find((l) => BIG.test(l.rel || '')) || ls.find((l) => IMG.test(l.rel || '')) || ls.find((l) => /^image\//i.test(l.type || ''));
       const authors = [...e.matchAll(/<(?:\w+:)?author\b[^>]*>([\s\S]*?)<\/(?:\w+:)?author>/gi)].map((m) => strip(tag(m[1], 'name'))).filter(Boolean);
       const file = pickFile(acq);
       const other = [...new Set(acq.map((l) => fmtName(l.type)).filter((f) => f && f !== file?.format))];

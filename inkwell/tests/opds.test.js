@@ -66,3 +66,16 @@ describe('finding the catalog', () => {
     expect(opdsGuesses('65.90.11.61:8080/opds')[0]).toBe('http://65.90.11.61:8080/opds');
   });
 });
+
+describe("Calibre's own content server", () => {
+  const feed = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>By Newest</title>
+<entry><title>Annihilation</title><author><name>J.N. Chaney</name></author><id>urn:uuid:1</id>
+<link type="application/epub+zip" href="/get/epub/12/calibre" rel="http://opds-spec.org/acquisition"/>
+<link type="image/jpeg" href="/get/cover/12/calibre" rel="http://opds-spec.org/cover"/>
+<link type="image/jpeg" href="/get/thumb/12/calibre" rel="http://opds-spec.org/thumbnail"/></entry></feed>`;
+  it('finds its covers and the EPUB', () => {
+    const [b] = parseOpds(feed, 'http://65.90.11.61:8080/opds/navcatalog/4f').entries;
+    expect(b.cover).toBe('http://65.90.11.61:8080/get/cover/12/calibre');
+    expect(b.file).toEqual({ url: 'http://65.90.11.61:8080/get/epub/12/calibre', format: 'EPUB' });
+  });
+});
