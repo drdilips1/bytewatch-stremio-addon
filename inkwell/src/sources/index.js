@@ -1,4 +1,5 @@
 import * as se from './standardebooks.js';
+import { mergeMeta } from '../lib/mergemeta.js';
 import * as ia from './archive.js';
 import * as lv from './librivox.js';
 import * as gb from './gutenberg.js';
@@ -151,21 +152,7 @@ async function getDetailsRaw(book, { fast = false } = {}) {
       metaSource: fix.source,
       fixed: true,
     };
-  if (!meta) return d;
-  const cloudItem = d.source === 'tb' || d.source === 'rd';
-  return {
-    ...d,
-    title: cloudItem && meta.title ? meta.title : d.title,
-    author: (cloudItem && meta.author) || d.author || meta.author || '',
-    cover: d.cover || meta.cover || '',
-    description: d.description && !/audio files? in your/i.test(d.description) ? d.description : meta.description || d.description,
-    narrator: d.narrator || meta.narrator || '',
-    series: d.series || meta.series || '',
-    year: d.year || meta.year || '',
-    duration: d.duration || meta.runtime || 0,
-    publisher: meta.publisher || d.publisher || '',
-    metaSource: meta.source,
-  };
+  return mergeMeta(d, meta);
 }
 
 // Search every enabled source in parallel; results stream in per source.
