@@ -283,3 +283,17 @@
   that re-logs in by itself when the site logs out, opening the website only if that fails.
 - Pending / ideas: optional "Add your own source link" under Settings (recommended: keep built-in
   sources, offer adding one as an advanced option); public release link; notification-shade alert (on hold — user said avoid for now).
+
+## GitHub safety (account flagged 28 Nov 2026 — always follow)
+1. Ideas any time: note them (ROADMAP / this file); code and test changes freely in the session.
+2. Push (save to GitHub) at most once a day — all the day's commits together.
+3. No builds unless the user says "Build". The last commit of every push has `[skip ci]` in its
+   message (GitHub only reads the newest one), so nothing builds.
+4. On "Build": one push whose last commit has no `[skip ci]`. At most about one build a day across
+   all apps together.
+5. A refused push (403, "flagged", "reconnect"): tell the user once, keep the commits, don't retry.
+6. Back up now and then: `git bundle create <app>.bundle --all`, check with `git bundle verify`, send
+   it to the user.
+7. Signing: publish only apps signed with the app's usual key; never sign with a new or different key
+   without asking the user first (a different key won't install over the existing app).
+8. Never put keys, passwords or tokens in chat or in commits.

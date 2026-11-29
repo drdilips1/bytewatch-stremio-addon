@@ -298,3 +298,17 @@ catchup.jsx / resume.js, quoteshare.js, stats.js, taste.js, series.js, people.js
 - GitHub Android workflow (29 Nov): inkwell-apk.yml is manual-only (workflow_dispatch). It signs with the old key; phones on 1.0.300+ have the Mac key. Android releases come from mac-kit only.
 - Backup (29 Nov, user: Export saved nothing on Android): Account & sync → Export made a page download, which the Android WebView drops (toast said saved anyway). Now uses saveTextFile (Android's Save to screen, InkwellLocal stageText/saveFile). sync.importBackup also reads the older Settings → Backup format (app: inkwell) via store.importBackup. tests/backupformats.test.js. Old Settings → Backup section still there (remove later). Not built.
 - Back to the old key (29 Nov): user reinstalled 1.0.264 from GitHub; Account & sync sign-in restored everything. GitHub builds Android again on push (inkwell-apk.yml), with the INKWELL_KEYSTORE_BASE64 key. The Mac key (~/AudiohubKeys/inkwell.jks, 1.0.300) is unused: don't run mac-kit build-android.sh --publish / publish.sh android (Cloudflare app/latest.json was deleted). The dual-key commit was reverted.
+
+## GitHub safety (account flagged 28 Nov 2026 — always follow)
+1. Ideas any time: note them (ROADMAP / this file); code and test changes freely in the session.
+2. Push (save to GitHub) at most once a day — all the day's commits together.
+3. No builds unless the user says "Build". The last commit of every push has `[skip ci]` in its
+   message (GitHub only reads the newest one), so nothing builds.
+4. On "Build": one push whose last commit has no `[skip ci]`. At most about one build a day across
+   all apps together.
+5. A refused push (403, "flagged", "reconnect"): tell the user once, keep the commits, don't retry.
+6. Back up now and then: `git bundle create <app>.bundle --all`, check with `git bundle verify`, send
+   it to the user.
+7. Signing: publish only apps signed with the app's usual key; never sign with a new or different key
+   without asking the user first (a different key won't install over the existing app).
+8. Never put keys, passwords or tokens in chat or in commits.
