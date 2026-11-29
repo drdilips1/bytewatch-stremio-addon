@@ -14,6 +14,7 @@ import { useQuickSources, quickPlay, readerBookFor } from './source-results.jsx'
 import { wait } from '../lib/waitlist.js';
 import { surname } from '../lib/match.js';
 import { langFits, bookLang, isCompanion } from '../lib/booklang.js';
+import { canPlay } from '../lib/playable.js';
 
 const fmtMb = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${Math.round(b / 1048576)} MB`);
 
@@ -84,7 +85,8 @@ export function Available({ book, editions }) {
     const sn = surname(book.author);
     const same = (b) => b && b.uid !== book.uid && matches(t, `${b.title || ''} ${b.rawName || ''}`) && (!sn || !b.author || surname(b.author) === sn || String(b.author).toLowerCase().includes(sn));
     const out = [];
-    const add = (c) => !out.some((x) => x.key === c.key) && !isBadEbook(c.act?.book) && out.push(c);
+    // Never a copy that can't play here (WMA, Audible files, one that failed before).
+    const add = (c) => !out.some((x) => x.key === c.key) && !isBadEbook(c.act?.book) && !(c.act?.kind === 'listen' && !canPlay(c.act.book)) && out.push(c);
     const listen = (b) => ({ kind: 'listen', book: b });
     const read = (b) => ({ kind: 'read', book: b });
 

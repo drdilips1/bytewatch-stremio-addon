@@ -7,6 +7,7 @@ import { catchUpFor } from './resume.js';
 import { createEngine } from './engine.js';
 import { adoptPlace } from './nativeplace.js';
 import { explainFormatError } from './formaterror.js';
+import { canPlay, markCantPlay } from './playable.js';
 import { progress, bookmarks, settings, summarize, persisted, removeBookmark } from './store.js';
 import { syncProgress, switchTracks, closeSession, serverPlace, mirrorPlace, connected as absConnected } from '../sources/audiobookshelf.js';
 import { fetchStatus } from '../sources/debrid.js';
@@ -139,7 +140,7 @@ async function otherCopy(b) {
 }
 async function otherCopyNamed(b, findOwned, localSrc, matches, t) {
   if (!t) return null;
-  const same = (x) => x && x.uid !== b.uid && !rescueTried.has(x.uid) && x.kind !== 'text' && matches(t, `${x.title || ''} ${x.rawName || ''}`);
+  const same = (x) => x && x.uid !== b.uid && !rescueTried.has(x.uid) && x.kind !== 'text' && canPlay(x) && matches(t, `${x.title || ''} ${x.rawName || ''}`);
   const o = await findOwned(b).catch(() => null);
   // Real-Debrid failing: your TorBox copy is the closest match (same files), so it goes first.
   const tb = b.source === 'rd' ? o?.cloud?.find((x) => x.source === 'tb' && same(x)) : null;
@@ -494,6 +495,12 @@ const handlers = {
     const token = loadToken;
     if (isAbs(state.book) && (await trySwitch())) return;
     if (token !== loadToken) return; // something else started loading meanwhile
+    // The file's format can't be read: this copy won't be picked again, and the safety net
+    // below goes straight to another copy.
+    if (/PARSING_CONTAINER|format can't be played/i.test(String(msg)) && state.book) {
+      const ft = state.tracks[state.index];
+      markCantPlay(state.book.uid, explainFormatError(msg, ft?.name || ft?.url || '').split('.')[0]);
+    }
     if (await recover(msg)) return;
     if (token !== loadToken) return;
     const t = state.tracks[state.index];
@@ -893,7 +900,7 @@ const NO_PHONE_SWAP = new Set(['loc', 'pod', 'tts', 'sum', 'ss', 'url', 'lb', 'l
 /** This book in your "On this phone" folders (same title and author), with its details. */
 async function phoneCopy(book) {
   const { localCfg, localUrl } = await import('../sources/local.js');
-  const books = (localCfg.get().books || []).filter((b) => b && b.kind !== 'text' && b.uid !== book.uid);
+  const books = (localCfg.get().books || []).filter((b) => b && b.kind !== 'text' && b.uid !== book.uid && canPlay(b));
   if (!books.length) return null;
   const m = await import('./match.js');
   const hit = books.find((c) => sameWork(c, book)) || books.find((c) => samePhoneBook(book, c));

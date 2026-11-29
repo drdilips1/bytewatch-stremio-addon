@@ -1,5 +1,6 @@
 import { metaNow, lookup, metaFixes } from "../lib/meta.js";
 import { catalogIdentity } from "../lib/identity.js";
+import { cantPlay } from "../lib/playable.js";
 import { preferredCopy, preferredFor, setPreferred, judge, workKey } from "../lib/editions.js";
 import { findOwned, localSrc as phoneSrc, SOURCES } from "../sources/index.js";
 import { BgImage } from "../components/bg-image.jsx";
@@ -853,7 +854,8 @@ function CopiesCheck({ book }) {
               {TAG[j.tag] && <span class={"cc-tag " + TAG[j.tag][1]}>{TAG[j.tag][0]}</span>}
               {j.otherNarrator && <span class="cc-tag">OTHER NARRATOR</span>}
               {c.partsCheck?.missing?.length > 0 && <span class="cc-tag">PART{c.partsCheck.missing.length > 1 ? "S" : ""} {c.partsCheck.missing.slice(0, 3).join(", ")} MISSING</span>}
-              {chosen && copies.length > 1 && <span class="cc-tag">PLAYS FIRST</span>}
+              {chosen && copies.length > 1 && !cantPlay(c) && <span class="cc-tag">PLAYS FIRST</span>}
+              {cantPlay(c) && <span class="cc-tag bad">CAN'T PLAY · {cantPlay(c).toUpperCase()}</span>}
             </div>
             {note && <small class="cc-note">{note}</small>}
           </div>
