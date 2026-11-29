@@ -1,0 +1,46 @@
+name: Recover the Android signing key (encrypted for the Mac)
+# One-off, started by hand. GitHub never shows a secret again, so this hands the old Android
+# signing key (the INKWELL_KEYSTORE_BASE64 secret) to the Mac, locked with the Mac's public
+# key (inkwell/mac-kit/recover-key.pub): only the Mac's private key, which never leaves it,
+# can open the file. The Mac then signs builds with key rotation (old key → new key), so
+# phones with either key take the update. Delete this workflow once the key is on the Mac.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lock the keystore for the Mac
+        env:
+          KEYSTORE_B64: ${{ secrets.INKWELL_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.INKWELL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.INKWELL_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.INKWELL_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEYSTORE_B64" ] || { echo "::error::No INKWELL_KEYSTORE_BASE64 secret on this repository"; exit 1; }
+          umask 077
+          W="$RUNNER_TEMP/k"; mkdir -p "$W" out
+          echo "$KEYSTORE_B64" | tr -d ' \n\r' | base64 -d > "$W/inkwell-old.jks"
+          # The same defaults as the old Android workflow.
+          KS_PASS="${KS_PASS:-inkwell-ci}"; KEY_ALIAS="${KEY_ALIAS:-inkwell}"; KEY_PASS="${KEY_PASS:-$KS_PASS}"
+          printf '%s' "$KS_PASS" > "$W/store-pass"; printf '%s' "$KEY_PASS" > "$W/key-pass"; printf '%s' "$KEY_ALIAS" > "$W/alias"
+          # It opens with these: show only its public fingerprint (the one in every old APK).
+          keytool -list -v -keystore "$W/inkwell-old.jks" -storepass "$KS_PASS" -alias "$KEY_ALIAS" | grep -E 'SHA256:' | head -1
+          tar -C "$W" -cf "$W/key.tar" inkwell-old.jks store-pass key-pass alias
+          # A random one-time AES key locks the file; the Mac's RSA public key locks that AES key.
+          openssl rand 48 > "$W/aesiv"
+          K=$(head -c 32 "$W/aesiv" | od -An -tx1 | tr -d ' \n'); IV=$(tail -c 16 "$W/aesiv" | od -An -tx1 | tr -d ' \n')
+          openssl enc -aes-256-cbc -K "$K" -iv "$IV" -in "$W/key.tar" -out out/key.tar.enc
+          openssl pkeyutl -encrypt -pubin -inkey inkwell/mac-kit/recover-key.pub -pkeyopt rsa_padding_mode:oaep -in "$W/aesiv" -out out/key.enc
+          rm -rf "$W"; ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: old-signing-key
+          path: out/
+          retention-days: 1

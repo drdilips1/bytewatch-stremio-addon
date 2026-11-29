@@ -44,7 +44,29 @@ chmod +x gradlew
 INKWELL_KEYSTORE="$KEYSTORE" INKWELL_KEYSTORE_PASSWORD="$PASS" INKWELL_KEY_ALIAS="$KEY_ALIAS" INKWELL_KEY_PASSWORD="$PASS" \
   ./gradlew assembleRelease --no-daemon -q
 APK="$OUT/Inkwell-v$VERSION_NAME.apk"
-cp app/build/outputs/apk/release/app-release.apk "$APK"
+OLD="$HOME/AudiohubKeys/inkwell-old.jks"
+if [ -f "$OLD" ]; then
+  # Key rotation: phones with the old GitHub key (1.0.264 and older) and phones with this Mac's
+  # key (1.0.300) both accept the update; the old ones move to the new key by themselves.
+  # Android 9+ uses the new key; older phones check the old one.
+  say "Both keys (old → new)"
+  OLD_ALIAS=$(cat "$HOME/AudiohubKeys/inkwell-old.alias")
+  export OLD_PASS NEW_PASS="$PASS" OLD_KEY_PASS
+  OLD_PASS=$(security find-generic-password -s audiohub-keystore-old -a "$OLD_ALIAS" -w)
+  OLD_KEY_PASS=$(security find-generic-password -s audiohub-keystore-old-key -a "$OLD_ALIAS" -w 2>/dev/null || echo "$OLD_PASS")
+  SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+  LINEAGE="$HOME/AudiohubKeys/rotation.lineage"
+  [ -f "$LINEAGE" ] || "$SIGNER" rotate --out "$LINEAGE" \
+    --old-signer --ks "$OLD" --ks-key-alias "$OLD_ALIAS" --ks-pass env:OLD_PASS --key-pass env:OLD_KEY_PASS \
+    --new-signer --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:NEW_PASS --key-pass env:NEW_PASS
+  "$SIGNER" sign --out "$APK" --lineage "$LINEAGE" --rotation-min-sdk-version 28 \
+    --ks "$OLD" --ks-key-alias "$OLD_ALIAS" --ks-pass env:OLD_PASS --key-pass env:OLD_KEY_PASS \
+    --next-signer --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:NEW_PASS --key-pass env:NEW_PASS \
+    app/build/outputs/apk/release/app-release.apk
+  "$SIGNER" verify --print-certs "$APK" | grep -E 'Signer|SHA-256' | head -6
+else
+  cp app/build/outputs/apk/release/app-release.apk "$APK"
+fi
 echo "$BUILD" > "$STATE/build-number"
 ls -lh "$APK"
 
