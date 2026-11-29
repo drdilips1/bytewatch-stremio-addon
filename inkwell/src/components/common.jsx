@@ -259,8 +259,9 @@ export const BookCard = memo(function BookCard({ book: raw, wide, rec = false })
               }}
             >
               <Icon name="star" size={10} fill /> {rt.rating.toFixed(1)}
-              {/* Short of room (match and summary badge too): just the stars, so nothing is cut off. */}
-              {rt.count > 0 && !(match > 0 && ss) && <small> ({fmtCount(rt.count)})</small>}
+              {/* Short of room: with a match badge, just the stars — the count was cut off
+                  ("4.7 (13…", user, 29 Nov); it's in the tooltip and on the book page. */}
+              {rt.count > 0 && !(match > 0) && !ss && <small> ({fmtCount(rt.count)})</small>}
             </span>
           )}
           {ss && (
