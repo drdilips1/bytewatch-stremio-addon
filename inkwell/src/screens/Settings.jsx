@@ -2180,11 +2180,19 @@ export function Settings() {
       </Section>
 
       <Section icon="headphones" title="Playback" keys="skip speed sleep timer silence boost car">
-        <Stepper label="Skip back" value={st.skipBack} options={[5, 10, 15, 30]} fmt={(v) => v + 's'} onChange={(v) => settings.patch({ skipBack: v })} />
+        <Stepper label="Skip back" value={st.skipBack} options={[5, 10, 15, 30, 60]} fmt={(v) => v + 's'} onChange={(v) => settings.patch({ skipBack: v })} />
         <Stepper label="Skip forward" value={st.skipForward} options={[10, 15, 30, 45, 60]} fmt={(v) => v + 's'} onChange={(v) => settings.patch({ skipForward: v })} />
         <CarPicker st={st} />
         <Toggle label="Scenes: find the exact spot" hint="After jumping to a scene you asked for, the app listens to a few seconds with live text and moves to the scene's own sentence (about 15 seconds more). Off: it stays at its first estimate." on={st.sceneCorrect !== false} onChange={(v) => settings.patch({ sceneCorrect: v })} />
-        <Toggle label="Back a little when you carry on" hint="5 seconds after a call or a notification paused the book, 30 seconds after a pause of a couple of hours or more — so you don't lose the thread" on={st.resumeRewind !== false} onChange={(v) => settings.patch({ resumeRewind: v })} />
+        <Toggle label="Back a little when you carry on" hint="So you don't lose the thread: how far back it starts after a short pause, a longer one and a day or more" on={st.resumeRewind !== false} onChange={(v) => settings.patch({ resumeRewind: v })} />
+        {st.resumeRewind !== false && (
+          <>
+            <Stepper label="Paused under 5 min" value={st.rewindShort ?? 5} options={[0, 3, 5, 10]} fmt={(v) => (v ? v + 's' : 'none')} onChange={(v) => settings.patch({ rewindShort: v, rewindDay: st.rewindDay ?? 15, rewindLong: st.rewindLong ?? 60 })} />
+            <Stepper label="Under a day" value={st.rewindDay ?? 15} options={[0, 10, 15, 30]} fmt={(v) => (v ? v + 's' : 'none')} onChange={(v) => settings.patch({ rewindShort: st.rewindShort ?? 5, rewindDay: v, rewindLong: st.rewindLong ?? 60 })} />
+            <Stepper label="A day or more" value={st.rewindLong ?? 60} options={[0, 30, 60, 120]} fmt={(v) => (!v ? 'none' : v >= 60 ? v / 60 + ' min' : v + 's')} onChange={(v) => settings.patch({ rewindShort: st.rewindShort ?? 5, rewindDay: st.rewindDay ?? 15, rewindLong: v })} />
+          </>
+        )}
+        <Toggle label="Shake to restart the sleep timer" hint="Android: while the sleep timer runs, or up to 2 minutes after it paused the book, a firm shake starts it again" on={st.shakeSleep !== false} onChange={(v) => settings.patch({ shakeSleep: v })} />
         <Toggle label="Skip credits" hint="Opening and end credits and the publisher's intro are skipped when their chapter starts (going back to one on purpose plays it)" on={st.skipCredits !== false} onChange={(v) => settings.patch({ skipCredits: v })} />
         <Toggle label="Play Up next by itself" hint="When a book ends, the next one in Up next starts (press and hold a book → Add to Up next)" on={st.upNextAuto !== false} onChange={(v) => settings.patch({ upNextAuto: v })} />
       </Section>

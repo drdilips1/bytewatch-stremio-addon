@@ -12,3 +12,17 @@ describe('back a little when you carry on', () => {
     expect(catchUpFor({ at: now - 20e3, call: true }, now, { resumeRewind: false })).toBe(0);
   });
 });
+
+describe('back a little: your own amounts', () => {
+  const now = 1e12;
+  const cfg = { rewindShort: 5, rewindDay: 15, rewindLong: 60 };
+  it('short pause, within a day, a day or more', () => {
+    expect(catchUpFor({ at: now - 60e3 }, now, cfg)).toBe(5);
+    expect(catchUpFor({ at: now - 3 * 3600e3 }, now, cfg)).toBe(15);
+    expect(catchUpFor({ at: now - 30 * 3600e3 }, now, cfg)).toBe(60);
+  });
+  it('0 means none, and off is off', () => {
+    expect(catchUpFor({ at: now - 60e3 }, now, { ...cfg, rewindShort: 0 })).toBe(0);
+    expect(catchUpFor({ at: now - 30 * 3600e3 }, now, { ...cfg, resumeRewind: false })).toBe(0);
+  });
+});

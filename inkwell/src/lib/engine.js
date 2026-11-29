@@ -59,6 +59,7 @@ function nativeEngine(h) {
     h.error(e.message || e.code || 'Playback failed');
   });
   Native.addListener('remote', (e) => h.remote(e.action));
+  Native.addListener('shake', () => h.shake?.());
 
   return {
     async load(url, { start = 0, autoplay = true, headers, meta = {}, rate = 1 } = {}) {
@@ -69,6 +70,8 @@ function nativeEngine(h) {
     },
     /** iPhone: the place the player kept itself while the app's code was asleep ({} elsewhere). */
     lastPlace: () => (Capacitor.getPlatform() === 'ios' ? Native.lastPlace() : Promise.resolve({})),
+    /** Android: tell the app when the phone is shaken (to restart the sleep timer). */
+    setShakeWatch: (on) => (nativeExtras ? Native.setShakeWatch({ on: !!on }).catch(() => {}) : Promise.resolve()),
     setSkipSilence: (on) => Native.setSkipSilence({ on: !!on }),
     setBoost: (db) => Native.setBoost({ db: Number(db) || 0 }),
     /** Skip lengths, so the car's / headset's skip buttons work with the app asleep. */

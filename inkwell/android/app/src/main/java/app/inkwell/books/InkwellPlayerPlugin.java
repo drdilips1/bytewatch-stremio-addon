@@ -740,6 +740,48 @@ public class InkwellPlayerPlugin extends Plugin {
         });
     }
 
+    // ------------------------------------------------------------ shake to restart the sleep timer
+    // While the app asks (a sleep timer running, or just ended): a firm shake — two jolts within
+    // a second — tells the app, which restarts the timer. Works with the screen off.
+    private boolean shakeOn = false;
+    private long jolt1 = 0;
+    private long lastShake = 0;
+    private final SensorEventListener shakeSensor = new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent e) {
+            float x = e.values[0], y = e.values[1], z = e.values[2];
+            double g = Math.sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH;
+            if (g < 2.3) return;
+            long now = System.currentTimeMillis();
+            if (now - lastShake < 3000) return;
+            if (jolt1 > 0 && now - jolt1 < 1000 && now - jolt1 > 120) {
+                lastShake = now;
+                jolt1 = 0;
+                main.post(() -> notifyListeners("shake", new JSObject(), true));
+            } else jolt1 = now;
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor s, int a) {}
+    };
+
+    @PluginMethod
+    public void setShakeWatch(PluginCall call) {
+        onMain(call, c -> {
+            boolean want = Boolean.TRUE.equals(c.getBoolean("on", false));
+            if (sensors == null) sensors = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+            Sensor acc = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            if (want && !shakeOn && acc != null) {
+                sensors.registerListener(shakeSensor, acc, SensorManager.SENSOR_DELAY_GAME);
+                shakeOn = true;
+            } else if (!want && shakeOn) {
+                sensors.unregisterListener(shakeSensor);
+                shakeOn = false;
+            }
+            c.resolve();
+        });
+    }
+
     // Headphones / car audio coming and going (no Bluetooth permission needed): the app opens
     // driving mode when the car you picked connects.
     private android.media.AudioDeviceCallback routeWatch;

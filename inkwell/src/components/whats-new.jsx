@@ -12,6 +12,8 @@ export const CHANGES = [
       ['💾', 'Backups that really save', 'Settings → Account & sync → Export opens the phone’s Save screen and writes the file (with your keys and logins if you turn that on). Import takes older backup files too.'],
       ['📖', 'Read along from the player', 'When an audiobook has its ebook, the player’s Read button opens it where the narrator is, following along. In the reader, a small strip plays and pauses the audiobook, and tapping it opens the player over your page — Back brings you straight back.'],
       ['🎧', 'Audiobook + ebook together', 'On a book page, “Get both” plays the audiobook and links its ebook in one tap. The ebook shows its download progress, Follow the audio tells you when the ebook isn’t the same book, and summaries come after the real book.'],
+      ['⏪', 'Back a little, your way', 'Settings → Playback: choose how far back the book starts after a short pause, a longer one and a day or more. Speeds now go down to 0.5×, and Skip back can be a whole minute.'],
+      ['😴', 'Shake to restart the sleep timer', 'Android: a firm shake while the sleep timer runs, or just after it paused the book, starts it again (Settings → Playback).'],
       ['↕️', 'Rearrange Up next', 'Drag books in Up next by their handle, or choose Play next to put a book at the top.'],
       ['🎙️', 'Free library books, done right', 'LibriVox recordings show their own readers and length, and free library books get nicer covers from Apple Books or Audible.'],
     ],

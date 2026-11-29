@@ -1056,7 +1056,12 @@ export async function playBook(details, { index, time, globalStart, percent, aut
     }
     if (g != null) ({ i, t } = locate(g));
     // Gentle rewind when resuming after a break.
-    if (resume && index == null && time == null && Date.now() - saved.updatedAt > 5 * 60e3) t = Math.max(0, t - 10);
+    if (resume && index == null && time == null) {
+      const st = settings.get();
+      const own = st.rewindShort != null || st.rewindDay != null || st.rewindLong != null;
+      const back = own ? catchUpFor({ at: saved.updatedAt }, Date.now(), st) : Date.now() - saved.updatedAt > 5 * 60e3 ? 10 : 0;
+      if (back > 0) t = Math.max(0, t - back);
+    }
     // Back after two weeks or more: the player offers a recap (fiction: characters too).
     const away = resume && saved.updatedAt ? Math.floor((Date.now() - saved.updatedAt) / 86400e3) : 0;
     set({ awayDays: away >= 14 ? away : 0 });
@@ -1223,6 +1228,9 @@ export function setSleep(mode) {
   if (mode === 'track') set({ sleepUntil: null, sleepEndOfTrack: true, sleepChapterEnd: chapterEnd });
   else if (!mode) set({ sleepUntil: null, sleepEndOfTrack: false, sleepChapterEnd: null });
   else set({ sleepUntil: Date.now() + mode * 60e3, sleepEndOfTrack: false, sleepChapterEnd: null });
+  // Shake to restart: on with a timer of minutes, off otherwise.
+  if (typeof mode === 'number' && mode > 0) lastSleepMin = mode;
+  watchShake(typeof mode === 'number' && mode > 0);
 }
 
 /** Add details to the book that's playing (e.g. chapters fetched afterwards). */
@@ -1380,16 +1388,48 @@ function fadeOutAndPause() {
   if (state.book?.uid) driftedOff.set({ [state.book.uid]: { g: globalTime(), at: Date.now() } });
   set({ sleepUntil: null });
   let step = 0;
-  const iv = setInterval(() => {
+  clearInterval(fadeIv);
+  fadeIv = setInterval(() => {
     step++;
     engine.setVolume(Math.max(0, 1 - step / 20));
     if (step >= 20) {
-      clearInterval(iv);
+      clearInterval(fadeIv);
+      fadeIv = null;
       engine.pause();
       engine.setVolume(1);
+      // A shake in the next 2 minutes still brings it back.
+      sleptAt = Date.now();
+      clearTimeout(shakeOffTimer);
+      shakeOffTimer = setTimeout(() => watchShake(false), 120e3);
     }
   }, 150);
 }
+
+// Shake the phone to restart the sleep timer (Smart AudioBook Player style; Android): while
+// the timer runs, as it fades out, and up to 2 minutes after it paused the book.
+let lastSleepMin = 0;
+let fadeIv = null;
+let sleptAt = 0;
+let shakeOffTimer = null;
+function watchShake(on) {
+  engine.setShakeWatch?.(!!on && settings.get().shakeSleep !== false);
+}
+handlers.shake = () => {
+  if (settings.get().shakeSleep === false || !lastSleepMin || !state.book) return;
+  const fading = !!fadeIv;
+  const justSlept = sleptAt && Date.now() - sleptAt < 120e3;
+  if (!state.sleepUntil && !fading && !justSlept) return;
+  if (fading) {
+    clearInterval(fadeIv);
+    fadeIv = null;
+    engine.setVolume(1);
+  }
+  sleptAt = 0;
+  clearTimeout(shakeOffTimer);
+  setSleep(lastSleepMin);
+  if (!state.playing) engine.play();
+  window.dispatchEvent(new CustomEvent('inkwell-toast', { detail: `😴 Sleep timer restarted: ${lastSleepMin} min` }));
+};
 
 document.addEventListener('visibilitychange', () => saveProgress(true));
 // iPhone: the place the player kept with the screen locked (the app's code was asleep and
