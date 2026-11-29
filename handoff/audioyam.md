@@ -672,6 +672,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   - Skipped: c3d33b65 (Cloudflare updates / Mac kit; the user said no), 5e0f500c (from AudioYam), 82b8ed1d (AudioYam has its own), 6e800d4c (backup on top of Audiohub+'s own encrypted sync — banned in AudioYam).
   - Merges: Home banner kept the showMusic refresh plus heroWindow; YourBooks moved to components/your-books.jsx with AudioYam's ABS count(); OPDS: settingsgroups 'OPDS catalogs', store opdsCat, http getBytes headers + onProgress, epub OPDS auth with getBytes (not Audiohub+'s ebookBytes); no Libby section or route, no Tidy route.
   - What's new EDITION nov-2026-opds. New port base: a9383856 / d242d5b8 (Audiohub+ HEAD minus the skipped).
+- 29 Nov:
+  1. Sleep timer "end of chapter" that fades the voice out over the last 30 s, instead of stopping mid-word.
+  2. Home screen widget (Android): Continue listening with a play button, without opening the app.
+  3. Speed: open the book page from the cached Library details first, then refresh (no blank page on a slow network).
+  4. Appearance: cover-colour tint on the book page header that follows the theme (already done for the player) for one look across screens.
+  5. OPDS catalogs: a "New in your library" row on Home when your Calibre / Kavita adds books.
 
 ## Note 30 Nov — LiveContainer import (Reddit, LazzyEviil)
 - Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
