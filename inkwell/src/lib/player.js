@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import * as stats from './stats.js';
 import { catchUpFor } from './resume.js';
 import { createEngine } from './engine.js';
+import { adoptPlace } from './nativeplace.js';
 import { progress, bookmarks, settings, summarize, persisted, removeBookmark } from './store.js';
 import { syncProgress, switchTracks, closeSession, serverPlace, mirrorPlace, connected as absConnected } from '../sources/audiobookshelf.js';
 import { fetchStatus } from '../sources/debrid.js';
@@ -638,7 +639,7 @@ async function loadTrack(i, startAt = 0, autoplay = true) {
       rate: state.rate,
       headers: t.headers,
       // The lock screen: the book's title (not the file's name, "…ness - George Loewenstein.mp3").
-      meta: { title: b.title || t.title, artist: b.author || '', album: b.title, artwork: art, bookId: b.uid, ...(t.mime ? { mime: t.mime } : {}) },
+      meta: { title: b.title || t.title, artist: b.author || '', album: b.title, artwork: art, bookId: b.uid, part: i, ...(t.mime ? { mime: t.mime } : {}) },
     });
     if (!autoplay) set({ loading: false, phase: '' });
     // A downloaded file that never starts (it sat on "Connecting…" for ever — user, 28 Nov):
@@ -1391,3 +1392,18 @@ function fadeOutAndPause() {
 }
 
 document.addEventListener('visibilitychange', () => saveProgress(true));
+// iPhone: the place the player kept with the screen locked (the app's code was asleep and
+// saved nothing) — taken over on opening / coming back, when it's newer than the app's.
+async function adoptNativePlace() {
+  if (!IOS || !engine.lastPlace) return;
+  const place = await engine.lastPlace().catch(() => null);
+  const uid = place?.bookId;
+  // The book that's loaded right now keeps its own (live) place.
+  if (!uid || state.book?.uid === uid) return;
+  const next = adoptPlace(progress.get()[uid], place);
+  if (next) progress.set((p) => ({ ...p, [uid]: next }));
+}
+if (IOS) {
+  setTimeout(adoptNativePlace, 500);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && adoptNativePlace());
+}

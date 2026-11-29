@@ -26,6 +26,7 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSkips", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lastPlace", returnType: CAPPluginReturnPromise),
         // Android-only extras: accepted, nothing to do here.
         CAPPluginMethod(name: "setSkipSilence", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setBoost", returnType: CAPPluginReturnPromise),
@@ -46,6 +47,13 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     private var skipBack: Double = 15
     private var nowInfo: [String: Any] = [:]
     private var remoteReady = false
+    /// Your place, kept by the player itself. With the screen locked iOS pauses the app's own
+    /// code, so the app saved nothing while the book played on: the next day (the app closed
+    /// overnight) it opened where the screen went off, an hour or more back (user, 29 Nov).
+    private var placeKey = ""
+    private var placeBase = 0
+    private var placeSavedAt: Double = 0
+    private static let placeStore = "inkwellLastPlace"
 
     // MARK: setup
 
@@ -59,9 +67,17 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         timeObserver = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] _ in
             self?.emit("progress")
             self?.updateNowPlaying()
+            if self?.player?.timeControlStatus == .playing { self?.savePlace() }
         }
         statusObserver = p.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.emit("state"); self?.updateNowPlaying() }
+            DispatchQueue.main.async {
+                self?.emit("state"); self?.updateNowPlaying()
+                if self?.player?.timeControlStatus == .paused { self?.savePlace(force: true) }
+            }
+        }
+        // Leaving the app, the screen going off, the app being closed: keep the place now.
+        for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(keepPlaceNow), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(itemEnded(_:)), name: .AVPlayerItemDidPlayToEndTime, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
@@ -128,8 +144,12 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         let position = call.getDouble("position") ?? 0
         let autoplay = call.getBool("autoplay") ?? true
         let mime = call.getString("mime")
+        let key = call.getString("bookId") ?? ""
+        let part = call.getInt("part") ?? 0
         rate = Float(call.getDouble("rate") ?? 1)
         DispatchQueue.main.async {
+            self.placeKey = key
+            self.placeBase = part
             self.headers = h
             let p = self.ensurePlayer()
             self.activateSession()
@@ -196,6 +216,7 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             self.wantPlay = false
             self.player?.pause()
+            self.savePlace(force: true)
             self.emit("state")
             call.resolve()
         }
@@ -251,6 +272,29 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             c.skipBackwardCommand.preferredIntervals = [NSNumber(value: self.skipBack)]
             call.resolve()
         }
+    }
+
+    /// The place the player kept: { bookId, part, time, at (ms) }, or {} if none.
+    @objc func lastPlace(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.savePlace(force: true)
+            call.resolve(UserDefaults.standard.dictionary(forKey: InkwellPlayerPlugin.placeStore) ?? [:])
+        }
+    }
+
+    @objc private func keepPlaceNow() {
+        DispatchQueue.main.async { self.savePlace(force: true) }
+    }
+
+    /// Every 10 s while playing, and at once on pause / leaving the app.
+    private func savePlace(force: Bool = false) {
+        guard !placeKey.isEmpty, let item = player?.currentItem else { return }
+        let now = Date().timeIntervalSince1970
+        if !force && now - placeSavedAt < 10 { return }
+        let pos = CMTimeGetSeconds(item.currentTime())
+        guard pos.isFinite, pos > 1 else { return }
+        placeSavedAt = now
+        UserDefaults.standard.set(["bookId": placeKey, "part": placeBase + currentIndex(), "time": pos, "at": now * 1000], forKey: InkwellPlayerPlugin.placeStore)
     }
 
     @objc func setSkipSilence(_ call: CAPPluginCall) { call.resolve() }
@@ -354,11 +398,12 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         c.pauseCommand.addTarget { [weak self] _ in
             self?.wantPlay = false
             self?.player?.pause()
+            self?.savePlace(force: true)
             return .success
         }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self = self, let p = self.player else { return .commandFailed }
-            if p.timeControlStatus == .paused { self.wantPlay = true; p.playImmediately(atRate: self.rate) } else { self.wantPlay = false; p.pause() }
+            if p.timeControlStatus == .paused { self.wantPlay = true; p.playImmediately(atRate: self.rate) } else { self.wantPlay = false; p.pause(); self.savePlace(force: true) }
             return .success
         }
         c.skipForwardCommand.preferredIntervals = [NSNumber(value: skipForward)]

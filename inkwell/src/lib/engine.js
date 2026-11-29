@@ -67,6 +67,8 @@ function nativeEngine(h) {
       wantPlay = autoplay;
       await Native.load({ url, headers: headers || {}, position: start, autoplay, rate, ...meta });
     },
+    /** iPhone: the place the player kept itself while the app's code was asleep ({} elsewhere). */
+    lastPlace: () => (Capacitor.getPlatform() === 'ios' ? Native.lastPlace() : Promise.resolve({})),
     setSkipSilence: (on) => Native.setSkipSilence({ on: !!on }),
     setBoost: (db) => Native.setBoost({ db: Number(db) || 0 }),
     /** Skip lengths, so the car's / headset's skip buttons work with the app asleep. */

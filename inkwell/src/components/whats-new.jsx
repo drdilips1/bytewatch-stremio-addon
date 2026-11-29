@@ -5,6 +5,15 @@ import { persisted, useStore, library, progress } from '../lib/store.js';
 
 export const CHANGES = [
   {
+    id: '2026-11-29',
+    title: 'Your place, kept',
+    items: [
+      ['📍', 'iPhone remembers where you stopped', 'Listening with the screen locked and opening the book the next day no longer takes you back to where the screen went off.'],
+      ['💾', 'Backups that really save', 'Settings → Account & sync → Export opens the phone’s Save screen and writes the file (with your keys and logins if you turn that on). Import takes older backup files too.'],
+      ['🎧', 'Reading along', 'The ebook shows its download progress, Follow the audio tells you when the ebook isn’t the same book, summaries come after the real book, and the reader’s buttons are easy to read.'],
+    ],
+  },
+  {
     id: '2026-11-28',
     title: 'A calmer app, and ebooks with pages',
     items: [
