@@ -49,6 +49,9 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
     let bt = null;
     let quiet = 0;
     let unsub = null;
+    // Since the narrator was first heard, or last found in the text: a long stretch of words
+    // that never turn up in this ebook means it's another book (or a summary of it).
+    let lastFound = 0;
     (async () => {
       [tr, bt] = await Promise.all([import('../lib/transcript.js'), import('../lib/booktext.js')]);
       if (!alive) return;
@@ -77,7 +80,12 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       }
       const w = index.current.w;
       const r = bt.locate(w, heard, near.current);
-      if (!r) return;
+      if (!lastFound) lastFound = Date.now();
+      if (!r) {
+        if (Date.now() - lastFound > 45000 && heard.split(/\s+/).length >= 15) setStatus("The narrator's words aren't in this ebook — it may be another book, a summary or a different edition");
+        return;
+      }
+      lastFound = Date.now();
       quiet = 0;
       near.current = r.to;
       const el = list[bt.paraOf(w, r.to - 1)];

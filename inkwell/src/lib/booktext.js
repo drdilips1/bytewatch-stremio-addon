@@ -217,7 +217,7 @@ export const sourceRank = (name) => (/knaben/i.test(name || '') ? 0 : /lib ?gen/
 // How well a found ebook is the book itself (lower is better): its name starts with the
 // title (0), has it a little way in — publisher or series words first (1), or not at all
 // (2). Summaries, study guides, "30 minute expert" and the like come after the real book.
-const COMPANION = /\b(summary|summaries|study guide|workbook|analysis|key takeaways|takeaways|cliff'?s ?notes|sparknotes|quicklet|book review|insights from|conversation starters|lessons from|unofficial|30 minute|in \d+ minutes|expert series|companion|abridged)\b/i;
+const COMPANION = /\b(summary|summaries|study guide|workbook|analysis|key takeaways|takeaways|cliff'?s ?notes|sparknotes|quicklet|book review|insights from|conversation starters|lessons from|unofficial|30 minute|in \d+ minutes|expert series|companion|abridged|instaread|bookrags|supersummary|readtrepreneur|bright summaries|quick ?read|worth books|summary station|swift reads|elite summaries|fireread|blinkist|getabstract|shortform)\b/i;
 const plain = (x) => ` ${String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 export function titleFit(hit, title) {
   const name = plain(`${hit.r?.title || ''} ${hit.file?.name || ''}`);

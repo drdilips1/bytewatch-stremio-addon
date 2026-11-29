@@ -1,6 +1,7 @@
 import { pendingFor, clearPending, findQuoteBlock } from '../lib/quoteshare.js';
 import { sameWork } from '../lib/works.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { onDownloadProgress } from '../lib/http.js';
 import { Icon } from '../components/icons.jsx';
 import { gb } from '../sources/index.js';
 import { loadSummary } from '../sources/summaries.js';
@@ -750,6 +751,7 @@ export function Reader({ book, readAloud: autoAloud, at = null }) {
           <div class="reader-msg">
             <span class="spinner" />
             <p>{opening || `Opening ${book.title}…`}</p>
+            <DownloadBar />
           </div>
         ) : (
           <article class="reader-text" dangerouslySetInnerHTML={{ __html: doc.html }} />
@@ -1019,6 +1021,25 @@ export function Reader({ book, readAloud: autoAloud, at = null }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** While the ebook downloads: how far it's got (MB, %), so a big file doesn't look stuck. */
+function DownloadBar() {
+  const [p, setP] = useState(null);
+  useEffect(() => onDownloadProgress((x) => setP(x.done ? null : x)), []);
+  if (!p) return null;
+  const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+  const pct = p.total ? Math.min(99, Math.round((p.got / p.total) * 100)) : 0;
+  return (
+    <div class="reader-dl">
+      {p.total > 0 && (
+        <div class="reader-dl-bar">
+          <span style={{ width: `${pct}%` }} />
+        </div>
+      )}
+      <small>{p.total ? `Downloading · ${mb(Math.min(p.got, p.total))} of ${mb(p.total)} · ${pct}%` : `Downloading · ${mb(p.got)} so far`}</small>
     </div>
   );
 }
