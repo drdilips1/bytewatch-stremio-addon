@@ -25,6 +25,15 @@
   every day 19:37 India time, fresh session, push notification, REPORT ONLY: reads this file +
   RULES.md, lists pending (unreleased / unbuilt / noted / waiting on the user) and suggests 3–5 new
   ideas. Keep the PENDING and NOTED parts of this file current — that's what it reports from.
+- GITHUB SAFETY RULES (user, 29 Nov 2026 — account flagged 28 Nov after too many builds; full text
+  in RULES.md): (1) ideas any time → note them here / ROADMAP; code + test freely in the session.
+  (2) Push at most ONCE A DAY, the day's commits together. (3) No builds unless the user says
+  "Build"; the LAST commit of every push has `[skip ci]`. (4) On "Build": one push whose last commit
+  has no `[skip ci]` (`[release brisk]`, plus `[build brisk ios]` only if asked); about one build a
+  day across ALL apps. (5) Push refused (403 / "flagged" / "reconnect") → tell the user once, keep
+  the commits, no retries. (6) Now and then: `git bundle create audibrisk.bundle --all`, verify, send.
+  (7) Publish only with Audibrisk's usual signing key; never a new key without asking. (8) No keys,
+  passwords or tokens in chat or commits.
 - Code: `inkwell/brisk/` (screens.jsx, player.jsx, books.js, logic.js, scenes.jsx, brisk.css, app.jsx),
   config `inkwell/vite.brisk.config.js`, workflow `.github/workflows/brisk-apk.yml`.
   Tests: `inkwell/brisk/brisk.test.js` (runs in `npm test`). The shared eslint config only covers
