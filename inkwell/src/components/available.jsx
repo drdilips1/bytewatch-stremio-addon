@@ -13,7 +13,7 @@ import { mainTitle, matches } from '../lib/match.js';
 import { useQuickSources, quickPlay, readerBookFor } from './source-results.jsx';
 import { wait } from '../lib/waitlist.js';
 import { surname } from '../lib/match.js';
-import { langFits, bookLang } from '../lib/booklang.js';
+import { langFits, bookLang, isCompanion } from '../lib/booklang.js';
 
 const fmtMb = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${Math.round(b / 1048576)} MB`);
 
@@ -113,6 +113,7 @@ export function Available({ book, editions }) {
     for (const { r, via } of quick?.fetch || []) add({ key: 'f:' + r.key, icon: 'download', label: 'Get & play', sub: `${SVC[via]}${r.seeders == null ? '' : ` · ${r.seeders} seed${r.seeders === 1 ? '' : 's'}`}${r.size ? ` · ${fmtMb(r.size)}` : ''}`, act: { kind: 'fetch', r, via } });
     for (const r of quick?.readable || []) {
       if (!langFits(r.language, bookLang(book))) continue; // an edition in another language
+      if (isCompanion(r.title) && !isCompanion(book.title)) continue; // a summary or guide, not the book
       const rb = readerBookFor(r, book);
       if (rb) add({ key: 'qr:' + r.key, icon: 'book', label: `Read ${rb.ebookFormat || ''}`.trim(), sub: 'from sources', act: read(rb) });
     }

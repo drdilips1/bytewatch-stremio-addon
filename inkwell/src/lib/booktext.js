@@ -3,7 +3,7 @@
 // folder, or in the audiobook's own folder), each recognised line is found in the
 // ebook and its real words are shown instead — recognition only supplies the timing.
 import { isFanfic } from './fanfic.js';
-import { langFits, bookLang } from './booklang.js';
+import { langFits, bookLang, ebookSourceRank, COMPANION_WORDS } from './booklang.js';
 import { savedEbooks, loadCloudEbook, cloudReaderBook, directEbookFile, directReaderBook, probeEbook, isBadEbook } from './epub.js';
 import { localCfg } from '../sources/local.js';
 import { mainTitle, matches, words } from './match.js';
@@ -206,20 +206,20 @@ export async function findEbookInSources(book, query = '') {
     new Promise((res) => setTimeout(res, 25000)),
   ]);
   const rank = { EPUB: 0, PDF: 1, '?': 2 };
-  // The book itself before summaries; then Knaben Ebooks first (the most dependable), other
-  // sources, LibGen last (its mirrors are often down) — each the best-fitting title first.
+  // The book itself before summaries; then Knaben Ebooks, LibGen, Anna's Archive, the rest
+  // (the order you chose) — each the best-fitting title first.
   const key = (h) => (titleFit(h, t) >= 3 ? 100 : 0) + sourceRank(h.source) * 10 + titleFit(h, t);
   return found.sort((a, b) => key(a) - key(b) || rank[a.file.format] - rank[b.file.format]);
 }
 
 const AUDIO_TORRENT = /\b(mp3|m4b|m4a|aac|flac|audiobook|audio ?book|unabridged|narrated)\b/i;
-/** Where a found ebook comes from, in the order they're offered: Knaben, others, LibGen. */
-export const sourceRank = (name) => (/knaben/i.test(name || '') ? 0 : /lib ?gen/i.test(name || '') ? 2 : 1);
+/** Where a found ebook comes from, in the order they're offered: Knaben, LibGen, Anna's Archive, others. */
+export const sourceRank = ebookSourceRank;
 
 // How well a found ebook is the book itself (lower is better): its name starts with the
 // title (0), has it a little way in — publisher or series words first (1), or not at all
 // (2). Summaries, study guides, "30 minute expert" and the like come after the real book.
-const COMPANION = /\b(summary|summaries|study guide|workbook|analysis|key takeaways|takeaways|cliff'?s ?notes|sparknotes|quicklet|book review|insights from|conversation starters|lessons from|unofficial|30 minute|in \d+ minutes|expert series|companion|abridged|instaread|bookrags|supersummary|readtrepreneur|bright summaries|quick ?read|worth books|summary station|swift reads|elite summaries|fireread|blinkist|getabstract|shortform)\b/i;
+const COMPANION = COMPANION_WORDS;
 const plain = (x) => ` ${String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 export function titleFit(hit, title) {
   const name = plain(`${hit.r?.title || ''} ${hit.file?.name || ''}`);

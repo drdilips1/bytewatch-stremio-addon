@@ -15,3 +15,20 @@ export function langFits(resultLang, want = 'en') {
   if (code) return code === want || code.startsWith(want);
   return new RegExp(`\\b(${NAMES[want] || want})\\b`).test(l);
 }
+
+/**
+ * Which ebook source to take first (Audiobook + ebook, and the ebook found by itself for an
+ * audiobook): Knaben, then LibGen, then Anna's Archive, then the rest (user, 29 Nov).
+ */
+export const ebookSourceRank = (name) => {
+  const n = String(name || '');
+  return /knaben/i.test(n) ? 0 : /lib ?gen/i.test(n) ? 1 : /anna/i.test(n) ? 2 : 3;
+};
+
+/**
+ * Summaries, study guides and "Guide to …" books that share the real book's title (Instaread,
+ * SuperSummary, Shortform…) — never taken as the book's ebook unless the book is one itself.
+ * "Get both" linked Instaread's "Guide to Richard H. Thaler's Misbehaving" (29 Nov).
+ */
+export const COMPANION_WORDS = /\b(summary|summaries|study guide|guide to|workbook|analysis|key takeaways|takeaways|cliff'?s ?notes|sparknotes|quicklet|book review|insights from|conversation starters|lessons from|unofficial|30 minute|in \d+ minutes|expert series|companion|abridged|instaread|bookrags|supersummary|readtrepreneur|bright summaries|quick ?read|worth books|summary station|swift reads|elite summaries|fireread|blinkist|getabstract|shortform)\b/i;
+export const isCompanion = (text) => COMPANION_WORDS.test(String(text || ''));

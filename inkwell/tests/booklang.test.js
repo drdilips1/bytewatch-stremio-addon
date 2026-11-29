@@ -15,3 +15,20 @@ describe('ebook language for an audiobook', () => {
     expect(bookLang({ title: 'Misbehaving' })).toBe('en');
   });
 });
+
+import { ebookSourceRank } from '../src/lib/booklang.js';
+describe('which ebook source first', () => {
+  it('Knaben, then LibGen, then Anna’s Archive, then the rest', () => {
+    const names = ["Anna's Archive", 'Mobilism', 'LibGen English EPUB', 'Knaben Ebooks'];
+    expect([...names].sort((a, b) => ebookSourceRank(a) - ebookSourceRank(b))).toEqual(['Knaben Ebooks', 'LibGen English EPUB', "Anna's Archive", 'Mobilism']);
+  });
+});
+
+import { isCompanion } from '../src/lib/booklang.js';
+describe('summaries and guides are not the book', () => {
+  it("knows Instaread's guide and the like", () => {
+    expect(isCompanion("Guide to Richard H. Thaler's Misbehaving by Instaread")).toBe(true);
+    expect(isCompanion('Misbehaving: The Making of Behavioral Economics')).toBe(false);
+    expect(isCompanion('Summary of Atomic Habits')).toBe(true);
+  });
+});

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { langFits, bookLang, ebookSourceRank, isCompanion } from '../lib/booklang.js';
 import { Icon } from './icons.jsx';
 import { toast } from './common.jsx';
 import { searchSources, sourceAddons, fmtSize, sourceLabel, sureMatches } from '../sources/sourceaddons.js';
@@ -300,9 +301,12 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
     .map((g) => g.items[0])
     .filter((r) => (r.magnet || r.hash) && readyVia(r) && r.contentType !== 'ebook' && !isNotAudio(r) && !qb.isEbookName(`${r.title} ${r.format || ''}`))
     .map((r) => ({ r, via: readyVia(r) }));
+  // Ebooks that open in the reader: this book's language only, Knaben first, then LibGen, then
+  // Anna's Archive (Audiobook + ebook takes the first).
   const readable = linkGroups
     .flatMap((g) => g.items)
-    .filter((r) => /^(EPUB|PDF)$/.test(directEbookFile(r)?.format || ''));
+    .filter((r) => /^(EPUB|PDF)$/.test(directEbookFile(r)?.format || '') && langFits(r.language, bookLang(book)) && (!isCompanion(`${r.title || ''} ${r.description || ''}`) || isCompanion(book?.title)))
+    .sort((a, b) => ebookSourceRank(a.addon) - ebookSourceRank(b.addon));
   // Audiobooks with seeders that aren't ready yet: your debrid service fetches them first.
   const fetchable = provider
     ? shownGroups
