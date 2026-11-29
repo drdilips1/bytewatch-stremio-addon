@@ -1,6 +1,6 @@
 import { metaNow, lookup, metaFixes } from "../lib/meta.js";
 import { preferredCopy, preferredFor, setPreferred, judge, workKey } from "../lib/editions.js";
-import { findOwned, localSrc as phoneSrc } from "../sources/index.js";
+import { findOwned, localSrc as phoneSrc, SOURCES } from "../sources/index.js";
 import { BgImage } from "../components/bg-image.jsx";
 import { BookBookmarks } from '../components/bookmarks.jsx';
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -814,7 +814,7 @@ function CopiesCheck({ book }) {
           <div class={"cc-copy" + (chosen ? " on" : "") + (lastUid === c.uid ? " last" : "")}>
             {lastUid === c.uid && <span class="avail-last">Last played</span>}
             <div class="cc-top">
-              <b>{WHERE[c.source] || c.addonName || "Copy"}</b>
+              <b>{WHERE[c.source] || c.addonName || SOURCES[c.source]?.short || SOURCES[c.source]?.name || "Copy"}</b>
               <button class={"cc-radio" + (chosen ? " on" : "")} aria-label="Play this copy first" onClick={() => (setPreferred(book, c), toast(`Play uses ${WHERE[c.source] || "this copy"} for this book`))} />
             </div>
             {/* One line under the name, like the Available tiles: length · narrator · how complete. */}
