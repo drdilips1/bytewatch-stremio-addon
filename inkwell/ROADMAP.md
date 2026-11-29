@@ -551,3 +551,9 @@ Seen in a TV app (cast circles, ratings row, show details, trailers, More like t
 - OPDS catalogs (Settings → Your books), Listen from here in the reader, podcasts resume from Continue (pe: ids reach the podcast source).
 
 - **Plex as a source** (29 Nov, asked by a user; the user themselves has no Plex): sign in with Plex's PIN link (plex.tv/link, no password in the app), audiobooks as a Music library (artists = authors, albums = books), stream with X-Plex-Token, M4B chapters, place saved back (timeline / viewOffset) so other Plex apps continue. Shows under Your copies like Audiobookshelf. Until then: point Audiobookshelf at the same folder as Plex.
+
+## Noted 29 Nov (from Reddit and users — not built)
+- **Auto-rewind you set yourself** (Settings → Playback): paused under 5 min → back 5 s; under 24 h → back 15 s; longer → back 1 min (each number editable). Today the app only goes back 10 s after a break of 5 min or more (player.js "Gentle rewind").
+- **Rewind to the last pause in speech**: on resume, step back to the nearest silence before the stop point, so it never starts mid-word. Android can find silences (the skip-silence code); iPhone would need the same in its player.
+- **Slower speeds**: speeds now go 0.75× to 3×; add 0.5× and 0.6× (some listen slow for learning or a second language).
+- **Cloud storage as a source**: WebDAV (Nextcloud, ownCloud, Synology, pCloud, Koofr, Box) and Dropbox first, then OneDrive, then Google Drive (Google's verification review before strangers can use full Drive access). Pick folders → books like phone folders, stream with chapters, optional download, ebooks in the reader, a copy under Your copies. Mock up first.
