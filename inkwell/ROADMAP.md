@@ -549,3 +549,5 @@ Seen in a TV app (cast circles, ratings row, show details, trailers, More like t
 
 ## Done 28 Nov (v1.0.265)
 - OPDS catalogs (Settings → Your books), Listen from here in the reader, podcasts resume from Continue (pe: ids reach the podcast source).
+
+- **Plex as a source** (29 Nov, asked by a user; the user themselves has no Plex): sign in with Plex's PIN link (plex.tv/link, no password in the app), audiobooks as a Music library (artists = authors, albums = books), stream with X-Plex-Token, M4B chapters, place saved back (timeline / viewOffset) so other Plex apps continue. Shows under Your copies like Audiobookshelf. Until then: point Audiobookshelf at the same folder as Plex.
