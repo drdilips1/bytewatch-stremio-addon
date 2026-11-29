@@ -259,6 +259,8 @@
   Also (26 Nov, user asked): the personal worker `inkwell/workers/audiohub.js` (shared with
   Audiohub+) serves /addons/audiobooks.json — every audiobook addon on it (ABB, Knaben AudioBooks,
   EXTto, RuTracker; contentType audiobook, new ones join by themselves). Needs a redeploy (paste).
+- NOTED (29 Nov): iTunes Search as another automatic cover source (free, no key; good square
+  audiobook covers where Audible misses, e.g. torrent books with odd names) — offered, waiting.
 - NOTED, not built (24 Nov, user "just note"):
   - Covers for badly named books (26 Nov, user "note down"). Auto finder (shared meta lookup:
     queryFor tidies, `plausible` needs ≥60% of the hit's title words in the name) gives nothing for

@@ -1,6 +1,23 @@
 # Shared rules (all apps)
 
-- **Build only when the user says "build".** Show samples / screenshots before design changes.
+## GitHub limits (from 29 Nov 2026 — the account was flagged on 28 Nov after too many builds)
+
+1. Ideas any time: note them (`inkwell/ROADMAP.md` or the app's handoff file). Coding and testing
+   in the session is free.
+2. **Push at most once a day** — collect the day's commits into one push.
+3. **No builds unless the user says "Build".** The LAST commit of every push carries `[skip ci]`
+   (GitHub only looks at the newest one), so nothing builds.
+4. On "Build": one push whose last commit has no `[skip ci]` (with the app's build tag, e.g.
+   `[release brisk]`). At most about **one build a day across all apps together**.
+5. Push refused (403, "flagged", "reconnect"): tell the user once, keep the commits, don't retry.
+6. Now and then: `git bundle create <app>.bundle --all`, `git bundle verify`, send it to the user.
+7. Only publish apps signed with the app's usual key; never a new/different key without asking
+   (it won't install over the existing app).
+8. Never put keys, passwords or tokens in chat or commits.
+
+## General
+
+- Show samples / screenshots before design changes.
 - "Just note (down)" = add to `inkwell/ROADMAP.md` (or the app's handoff file) only — no code.
 - Speed and crispness come first. Calm, light, classy design (warm cream, sage, gold) — not dark/gloomy.
 - Private repo `drdilips1/bytewatch-stremio-addon`, branch `claude/books-tbm-apk-enhancement-h1p51j`:
