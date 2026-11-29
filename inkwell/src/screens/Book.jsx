@@ -1,4 +1,5 @@
 import { metaNow, lookup, metaFixes } from "../lib/meta.js";
+import { catalogIdentity } from "../lib/identity.js";
 import { preferredCopy, preferredFor, setPreferred, judge, workKey } from "../lib/editions.js";
 import { findOwned, localSrc as phoneSrc, SOURCES } from "../sources/index.js";
 import { BgImage } from "../components/bg-image.jsx";
@@ -90,14 +91,31 @@ export function Book({ book: initial }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [expanded, setExpanded] = useState(false);
-  const gr = useGoodreads(book);
+  // A book from your server / cloud / phone under its catalogue name, for ratings, the
+  // description, Ask and source matches — as the same book opened from Discover has them.
+  const [meta, setMeta] = useState(() => metaNow(initial));
+  useEffect(() => {
+    let alive = true;
+    if (["abs", "tb", "rd", "loc", "ad", "pm", "dl", "addon"].includes(initial.source) && initial.kind !== "text")
+      lookup(initial).then((m) => alive && m && setMeta(m), () => {});
+    return () => (alive = false);
+  }, [initial.uid]);
+  const ident = catalogIdentity(book, meta);
+  const gr = useGoodreads(ident);
+  // Free copies and your other copies for a library book too (Discover books get them above).
+  useEffect(() => {
+    if (initial.kind === "discover" || ident === book) return;
+    let alive = true;
+    findEditions(ident).then((e) => alive && setEditions(e), () => {});
+    return () => (alive = false);
+  }, [initial.uid, ident.title]);
   const [editions, setEditions] = useState(null);
   const allProgress = useStore(progress);
   const ps = usePlayerBasics();
   // Audible's narrator and studio, for copies that don't know them (a phone M4B).
-  const facts = useAudibleFacts(book);
+  const facts = useAudibleFacts(ident);
   // Whether the big rating line already shows Audible's stars (then "Source: Audible" adds none).
-  const heroAudible = !!useRatings(book).audible || (book.source === "au" && book.rating > 0);
+  const heroAudible = !!useRatings(ident).audible || (book.source === "au" && book.rating > 0);
   const narrator = book.narrator || facts.narrator;
   const [filesOpen, setFilesOpen] = useState(false);
   const color = useCoverColor(book);
@@ -174,9 +192,9 @@ export function Book({ book: initial }) {
   // What Sources search with: a cloud / phone file's tidy title and author (found or picked —
   // "The Selfish Gene Unabridged 2_005" with no author is "The Selfish Gene", Richard Dawkins),
   // so its results aren't all "loose matches".
-  const found = metaNow(book) || metaNow(initial);
+  const found = metaNow(book) || metaNow(initial) || meta;
   const fileNamed = ["tb", "rd", "loc", "addon"].includes(book.source);
-  const srcTitle = searchTitle((found?.fixed || fileNamed) && found?.title ? found.title : book.title);
+  const srcTitle = searchTitle(ident !== book ? ident.title : (found?.fixed || fileNamed) && found?.title ? found.title : book.title);
   const srcAuthor = ((found?.fixed || !book.author) && found?.author ? found.author : book.author || "").split(",")[0].trim();
 
   return (
@@ -211,7 +229,7 @@ export function Book({ book: initial }) {
           {book.source !== "pod" && book.source !== "sum" && <HeroPills book={book} />}
           <h1>{splitTitle(book).main}</h1>
           {splitTitle(book).sub && <p class="book-sub">{splitTitle(book).sub}</p>}
-          <HeroFacts book={book} tracks={tracks} />
+          <HeroFacts book={book} rate={ident} tracks={tracks} />
           {/* Where the title, cover and description came from — with the details, a tap opens the
               book there (was "Details from Audible" at the end of About; user, 28 Nov). */}
           {book.metaSource && (
@@ -988,8 +1006,8 @@ function HeroPills({ book }) {
   );
 }
 
-function HeroFacts({ book, tracks }) {
-  const { goodreads, audible } = useRatings(book);
+function HeroFacts({ book, rate = book, tracks }) {
+  const { goodreads, audible } = useRatings(rate);
   // When the lookups don't answer (busy, offline): the book's own catalogue stars (Audible results carry them).
   const own = !goodreads && !audible && book.rating > 0 ? { rating: Number(book.rating), count: Number(book.ratings) || 0 } : null;
   const kind = book.source === "pod" ? "Podcast" : book.kind === "text" ? "Ebook" : "Audiobook";
