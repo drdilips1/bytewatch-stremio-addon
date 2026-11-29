@@ -19,10 +19,10 @@ const patch = (k, p) => unpacking.set((all) => ({ ...all, [k]: { ...all[k], ...p
 const mb = (n) => `${(n / 1048576).toFixed(0)} MB`;
 
 /** Topic → the book as a download on the phone, then playing. `files`: [{ url, name }] (direct links). */
-export async function unpackAndPlay(r, files) {
+export async function unpackAndPlay(r, files, { uid: ownUid = '' } = {}) {
   if (!canUnpack()) throw new Error('Archives (.zip / .rar) can’t be unpacked here — try another post');
   const key = r.key;
-  const uid = `mob:${String(key).split(':').pop()}`;
+  const uid = ownUid || `mob:${String(key).split(':').pop()}`;
   const job = `unpack:${uid}:${Date.now()}`;
   patch(key, { phase: 'download', pct: 0, text: 'Downloading…', error: '' });
   const sub = Native.addListener('unpackProgress', (e) => {
@@ -69,3 +69,20 @@ export async function unpackAndPlay(r, files) {
   }
 }
 
+
+/**
+ * A TorBox / Real-Debrid book that's only archives: download and unpack on the phone, then play
+ * it as a download (Library → Downloaded keeps it). Already unpacked before: plays that copy.
+ */
+export async function unpackBook(book) {
+  const uid = `unz:${book.uid}`;
+  const kept = downloads.get()[uid];
+  if (kept?.status === 'done') {
+    const [{ getDetails }, player] = await Promise.all([import('../sources/index.js'), import('./player.js')]);
+    return player.playBook(await getDetails(kept.book));
+  }
+  const files = [];
+  for (const a of book.archives || []) files.push(await a.resolve());
+  if (!files.length) throw new Error('No archive files to unpack');
+  return unpackAndPlay({ key: book.uid, title: book.title, author: book.author || '', narrator: book.narrator || '' }, files, { uid });
+}
