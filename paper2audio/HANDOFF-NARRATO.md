@@ -14,9 +14,24 @@ Google Play** (production, 1.9.26, version code 36).
 
 The user chose: **no experiments on Play – add only to the stable line.**
 
+## GitHub rules (from 29 Nov 2026 – the account was flagged on 28 Nov after too many builds)
+
+1. **Ideas any time**: note them here or in ROADMAP. Code and test freely in the session.
+2. **Push at most once a day**, collecting the day's commits into one push.
+3. **No builds unless the user says "Build".** The last commit of every push has `[skip ci]` (GitHub only
+   looks at the newest one), so nothing builds. Don't push `[testflight-status]` either unless asked: it runs a job.
+4. **On "Build"**: one push whose last commit has no `[skip ci]`; at most about one build a day across all the
+   user's apps. Pick the tag: `[narrato-ios]` builds only the iPhone app (Android skips it); `[narrato-only]`
+   builds only Narrato for Android. No loops of automatic re-runs (when no Mac runner picks a job up, say so once).
+5. **Push refused** (403, "flagged", "reconnect"): tell the user once, keep the commits, don't retry repeatedly.
+6. **Backups now and then**: `git bundle create <app>.bundle --all`, `git bundle verify`, send it to the user.
+7. **Signing**: publish only with the app's usual key; never a new or different key without asking (it won't
+   install over the existing app).
+8. Never put keys, passwords or tokens in chat or commits.
+
 ## Builds (only when the user says so)
 
-- **"Build now Narrato"**: on `claude/narrato-stable`, bump the `lite` flavor in
+- **"Build now Narrato"** / **"Build"** (see the GitHub rules above): on `claude/narrato-stable`, bump the `lite` flavor in
   `paper2audio/android/app/build.gradle.kts` (next: **versionCode 42, versionName 1.9.32**), commit with
   `[narrato-only]` in the message, push the branch. CI "Paper2Audio Android APK" builds and publishes to the
   release **narrato-lite**: `Narrato.aab` (for Play) and `Narrato.apk` (phone test – it can't install over the
