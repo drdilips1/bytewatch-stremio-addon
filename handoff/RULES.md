@@ -34,7 +34,8 @@
   - Keep an up-to-date bundle backup (`git bundle create <app>.bundle --all`) and send it to the
     user now and then; the Mac kit (`inkwell/mac-kit/`) is the spare if GitHub goes away.
   - Android signing: Audiohub+ builds are signed on GitHub with the INKWELL_KEYSTORE_BASE64 key.
-    Don't publish APKs signed with any other key (the Mac key would not install over the app).
+    Don't publish APKs signed with any other key (the Mac key would not install over the app), and
+    never sign with a new or different key without asking the user first. Same for every app: its usual key only.
 - Never commit keystores/secrets; never ask for or share passwords/tokens. No model ids in commits or
   code comments.
 - **Public AudioYam must never contain** MAM / MyAnonamouse, Mobilism, Libby, Anna's Archive,
