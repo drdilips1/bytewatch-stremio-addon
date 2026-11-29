@@ -269,9 +269,14 @@ export function BookActionsSheet() {
               <Icon name="list" size={18} /> Remove from Up next
             </button>
           ) : (
-            <button class="menu-item" onClick={act(() => (addUpNext(book), toast(`Up next: ${book.title}`)))}>
-              <Icon name="list" size={18} /> Add to Up next
-            </button>
+            <>
+              <button class="menu-item" onClick={act(() => (addUpNext(book, { first: true }), toast(`Plays next: ${book.title}`)))}>
+                <Icon name="next" size={18} /> Play next
+              </button>
+              <button class="menu-item" onClick={act(() => (addUpNext(book), toast(`Up next: ${book.title}`)))}>
+                <Icon name="list" size={18} /> Add to Up next
+              </button>
+            </>
           ))}
         {!p && (
           <button class="menu-item" onClick={act(() => toast(toggleReadLater(book) ? 'Added to Read later (Library)' : 'Taken off Read later'))}>

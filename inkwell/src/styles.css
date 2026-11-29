@@ -13826,3 +13826,19 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
   from { transform: translate3d(0, 100%, 0); }
   to { transform: translate3d(0, 0, 0); }
 }
+
+/* Up next: drag a book by its handle to any place in the queue. */
+.upnext-list .upnext-grip {
+  touch-action: none;
+  cursor: grab;
+  color: var(--muted);
+}
+.upnext-list.dragging li {
+  transition: transform 0.15s ease;
+}
+.upnext-list.dragging li.lifted {
+  transition: none;
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
