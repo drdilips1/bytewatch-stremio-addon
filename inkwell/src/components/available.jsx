@@ -174,12 +174,25 @@ export function Available({ book, editions }) {
     const text = shown.find((c) => c.act.kind === 'read');
     return hear && text ? { hear, text } : null;
   })();
+  // Already listening to this book (any copy)? Get both carries on from your last place in the
+  // copy you played last — it never starts another copy from the beginning (user, 29 Nov).
+  const lastPlace = last && prog[last.uid] && !prog[last.uid].finished && prog[last.uid].book ? prog[last.uid] : null;
   const getBoth = async () => {
     const eb = bundle.text.act.book;
     const { linkEbook } = await import('../lib/booktext.js');
-    for (const uid of new Set([book.uid, bundle.hear.act.book?.uid].filter(Boolean))) linkEbook(uid, eb);
+    for (const uid of new Set([book.uid, bundle.hear.act.book?.uid, lastPlace && last.uid].filter(Boolean))) linkEbook(uid, eb);
     toast(`Ebook linked: ${bundle.text.label} · ${bundle.text.sub} — tap Read in the player to read along`);
-    run(bundle.hear);
+    if (!lastPlace) return run(bundle.hear);
+    setBusy(bundle.hear.key);
+    try {
+      const d = await getDetails(lastPlace.book);
+      nav.openOverlay('player');
+      await player.playBook(d); // your saved place in that copy
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setBusy('');
+    }
   };
   if (!chips.length && !searching) return null;
   return (
@@ -193,7 +206,7 @@ export function Available({ book, editions }) {
           <span class="ab-text">
             <b>Audiobook + ebook</b>
             <small>
-              {bundle.hear.sub} + {bundle.text.label.replace(/^Read\s*/, '') || 'ebook'} · {bundle.text.sub} · linked for Read along
+              {lastPlace ? `Carry on where you were · ${lastPlace.book.source === 'abs' ? 'Audiobookshelf' : SVC[lastPlace.book.source] || 'last played'}` : bundle.hear.sub} + {bundle.text.label.replace(/^Read\s*/, '') || 'ebook'} · {bundle.text.sub} · linked for Read along
             </small>
           </span>
           <span class="ab-go">{busy === bundle.hear.key ? <span class="spinner small" /> : 'Get both'}</span>
