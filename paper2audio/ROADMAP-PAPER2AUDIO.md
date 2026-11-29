@@ -1,0 +1,26 @@
+# Paper to Audio – ideas and next steps
+
+Ideas from the user and open follow-ups. Newest first; move items to the handoff notes when done.
+
+## Copied voices
+- Emotional character on the iPhone app (Android has `Emotion.kt` since 6.9.15).
+- Mood recordings: 3-4 extra short samples per voice (happy, sad, angry, whisper) picked per line – the
+  strongest real emotion; needs recordings (own voices only; the readers have none).
+- AI marks each line's emotion once per chapter (like character genders), then the voice is shaped.
+- An "expressive ↔ steady" slider per voice (engine temperature).
+- Emotion cue in a neighbouring sentence ("…" She was crying.) is not picked up yet.
+- "a choose" stray sound in the old voice sample: not reproduced with the readers (6.9.16 rewrote the
+  sample); ask which voice if it comes back.
+
+## Battery
+- Check whether the overnight charging job (PowerWise) actually prepared audio on the user's phone, if
+  Paper to Audio still drains more than Narrato with copied voices after 6.9.15.
+
+## iPhone app
+- Not built since 1.0.6: copied-voice fixes (split repeats, "Right." warm-up, pause cut, treble match) are in
+  the code, waiting for "Build iOS".
+- Still missing vs Android: AI (Ask the book, summaries), saving audiobook files, Drive sync, copied-voice
+  recording, many settings – one at a time, tested on the iPad.
+
+## Other
+- Oracle Cloud server (voices on a server for low-end phones): nothing built.

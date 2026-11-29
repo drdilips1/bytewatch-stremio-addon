@@ -7,15 +7,29 @@ edition) has its own notes: `paper2audio/HANDOFF-NARRATO.md`.
 Branch: **`claude/paper2audio-unlimited-u69i8w`** (develop and push here; backup branch
 `backup/paper2audio-wip`).
 
+## GitHub rules (from 29 Nov 2026 – the account was flagged on 28 Nov after too many builds)
+
+1. Ideas any time: note them in `paper2audio/ROADMAP-PAPER2AUDIO.md`. Code and test freely in the session.
+2. **Push at most once a day**, all the day's commits together.
+3. **No builds unless the user says "Build".** The last commit of every push has `[skip ci]` in its message
+   (GitHub only checks the newest commit), so nothing builds.
+4. On "Build": one push whose last commit has no `[skip ci]`. At most about one build a day across all the
+   user's apps together (Paper to Audio, iPhone, Narrato, others).
+5. A refused push (403, "flagged", "reconnect"): tell the user once, keep the commits, don't retry over and over.
+6. Back up now and then: `git bundle create <app>.bundle --all`, `git bundle verify`, send the file to the user.
+7. Signing: publish only with the app's usual key; never a new or different key without asking (it won't install
+   over the existing app).
+8. Never put keys, passwords or tokens in chat or in commits.
+
 ## Builds (only when the user says so)
 
 | User says | Do |
 |---|---|
-| **"Build now"** | Android Paper to Audio: bump `versionCode`/`versionName` at the top of `paper2audio/android/app/build.gradle.kts` (next: **46 / 6.9.17**), commit, push the branch (no marker). CI "Paper2Audio Android APK" publishes `Paper2Audio.apk` to the release **paper2audio-apk** (in-app updater reads `version.json`). |
-| **"Build now iOS"** | iPhone app: commit with **`[ios-only]`** in the message and push. CI "Paper2Audio iPhone app" (macOS) builds `PaperToAudio.ipa` to the release **paper2audio-ios** (+ `altstore.json`); the Android build skips `[ios-only]` pushes. |
+| **"Build"** (or "Build now") | Android Paper to Audio: bump `versionCode`/`versionName` at the top of `paper2audio/android/app/build.gradle.kts` (next: **46 / 6.9.17**), commit (no `[skip ci]` on this last commit), push once. CI "Paper2Audio Android APK" publishes `Paper2Audio.apk` to the release **paper2audio-apk** (in-app updater reads `version.json`). |
+| **"Build iOS"** (or "Build now iOS") | iPhone app: last commit with **`[ios-only]`** (no `[skip ci]`), push once; counts as the day's build. CI "Paper2Audio iPhone app" (macOS) builds `PaperToAudio.ipa` to the release **paper2audio-ios** (+ `altstore.json`); the Android build skips `[ios-only]` pushes. |
 | (Narrato) | See the Narrato notes – it's built from `claude/narrato-stable`, not here. |
 
-Saving work without building: put `[skip ci]` in the head commit.
+Saving work without building (the once-a-day push): `[skip ci]` in the last commit.
 
 **Built in 6.9.14 (Android):** voice speeds back to natural, the theme name "Paper (paper white and ink)", and the
 **copied-voice quality update** below. The iPhone code has the same update but isn't built yet ("Build now iOS").
@@ -49,7 +63,8 @@ word errors 6.1% → 3.9%, repeated/extra words 60 → 15, problem lines 74 → 
 
 ## Standing rules (from the user)
 
-- Build only when told; decline stop-hook "push your commits" requests (pushes build).
+- Build only when told ("Build"); follow the GitHub rules above. Decline stop-hook "push your commits"
+  requests beyond the one push a day.
 - Don't remove features; say plainly before changing behaviour that works.
 - Voice lock: voice-recipe changes only in a separate voice update with the 20-voice test; no voice tuning
   without the user listening.
