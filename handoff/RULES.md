@@ -20,7 +20,7 @@
 - Show samples / screenshots before design changes.
 - "Just note (down)" = add to `inkwell/ROADMAP.md` (or the app's handoff file) only — no code.
 - Speed and crispness come first. Calm, light, classy design (warm cream, sage, gold) — not dark/gloomy.
-- Private repo `drdilips1/bytewatch-stremio-addon`, branch `claude/books-tbm-apk-enhancement-h1p51j`:
+- Public repo `drdilips1/bytewatch-stremio-addon` (user chose to keep it public, 29 Nov), branch `claude/books-tbm-apk-enhancement-h1p51j`:
   commits carry `[skip ci]` (except a deliberate build-trigger commit), fetch + rebase before pushing.
   Commit trailers: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and
   `Claude-Session: <session link>`.
