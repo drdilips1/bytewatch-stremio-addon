@@ -97,3 +97,17 @@ describe('otherCopyProgress (continue from another copy)', () => {
     expect(otherCopyProgress({ ...book, kind: 'text' })).toBe(null);
   });
 });
+
+import { sameWork as sameW } from '../src/lib/works.js';
+describe('a subtitle after a dash', () => {
+  const author = 'Richard H. Thaler';
+  it('is the same book as the plain title, by the same author', () => {
+    expect(sameW({ title: 'Misbehaving - The Making of Behavorial Economics', author }, { title: 'Misbehaving', author })).toBe(true);
+    expect(sameW({ title: 'Misbehaving', author }, { title: 'Misbehaving - The Making of Behavorial Economics', author })).toBe(true);
+  });
+  it('not without both authors, nor for an author in front, nor two books of a series', () => {
+    expect(sameW({ title: 'Misbehaving - The Making of Behavorial Economics' }, { title: 'Misbehaving', author })).toBe(false);
+    expect(sameW({ title: 'Kiyosaki - Rich Dad Poor Dad', author: 'Robert Kiyosaki' }, { title: 'Rich Dad Poor Dad', author: 'Robert Kiyosaki' })).toBe(false);
+    expect(sameW({ title: 'Harry Potter - Chamber of Secrets', author: 'J.K. Rowling' }, { title: 'Harry Potter - Goblet of Fire', author: 'J.K. Rowling' })).toBe(false);
+  });
+});

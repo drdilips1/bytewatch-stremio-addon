@@ -7,14 +7,30 @@ import { downloads } from './downloads.js';
 
 const surname = (a) => words(String(a || '').split(/,|&|\band\b/)[0]).slice(-1)[0] || '';
 const titleKey = (b) => words(mainTitle(b?.title || '')).join(' ');
-/** Same book? Same title, and the same author when both are known. */
+// A title with its subtitle after a dash: "Misbehaving - The Making of Behavorial Economics"
+// (an Audiobookshelf copy) is the TorBox "Misbehaving". The part before the dash, only when
+// something title-like follows it.
+const dashHead = (t) => {
+  const m = /^(.{3,}?)\s+[-–—]\s+(.{6,})$/.exec(String(t || ''));
+  return m ? words(mainTitle(m[1])).join(' ') : '';
+};
+/**
+ * Same book? Same title, and the same author when both are known. Also when one title is the
+ * other plus a subtitle after a dash — then both authors must be known and the same (so
+ * "Kiyosaki - Rich Dad Poor Dad" or two "Harry Potter - …" books never count). The server copy
+ * of Misbehaving didn't count, so it didn't take the TorBox place and started near the
+ * beginning (29 Nov).
+ */
 export const sameWork = (a, b) => {
   if (!a || !b) return false;
   const t = titleKey(a);
-  if (!t || t !== titleKey(b)) return false;
+  const u = titleKey(b);
+  if (!t || !u) return false;
   const x = surname(a.author);
   const y = surname(b.author);
-  return !x || !y || x === y;
+  if (t === u) return !x || !y || x === y;
+  if (!x || !y || x !== y) return false;
+  return dashHead(a.title) === u || dashHead(b.title) === t;
 };
 
 // Which copy to open when there are several: the one you last used, else the most
