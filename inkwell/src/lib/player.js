@@ -6,6 +6,7 @@ import * as stats from './stats.js';
 import { catchUpFor } from './resume.js';
 import { createEngine } from './engine.js';
 import { adoptPlace } from './nativeplace.js';
+import { explainFormatError } from './formaterror.js';
 import { progress, bookmarks, settings, summarize, persisted, removeBookmark } from './store.js';
 import { syncProgress, switchTracks, closeSession, serverPlace, mirrorPlace, connected as absConnected } from '../sources/audiobookshelf.js';
 import { fetchStatus } from '../sources/debrid.js';
@@ -495,6 +496,8 @@ const handlers = {
     if (token !== loadToken) return; // something else started loading meanwhile
     if (await recover(msg)) return;
     if (token !== loadToken) return;
+    const t = state.tracks[state.index];
+    msg = explainFormatError(msg, t?.name || t?.url || '');
     set({ loading: false, playing: false, phase: '', error: msg });
     checkCloud(state.index, state.time, msg);
   },
