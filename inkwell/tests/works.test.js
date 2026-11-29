@@ -111,3 +111,12 @@ describe('a subtitle after a dash', () => {
     expect(sameW({ title: 'Harry Potter - Chamber of Secrets', author: 'J.K. Rowling' }, { title: 'Harry Potter - Goblet of Fire', author: 'J.K. Rowling' })).toBe(false);
   });
 });
+
+describe('"Title by Author" file names', () => {
+  it('are the same book as the plain title', () => {
+    expect(sameW({ title: 'Unlearning Shame by Devon Price', author: 'Devon Price PhD' }, { title: 'Unlearning Shame: How Rejecting Self-Blame Culture Gives Us Our Real Power', author: 'Devon Price' })).toBe(true);
+  });
+  it('but "by" inside a real title stays', () => {
+    expect(sameW({ title: 'Stand by Me', author: 'Stephen King' }, { title: 'Stand', author: 'Stephen King' })).toBe(false);
+  });
+});

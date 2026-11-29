@@ -33,7 +33,19 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
   const near = useRef(null);
   const lit = useRef(null);
   const touched = useRef(0);
-  const playing = ps.book && ps.book.kind !== 'text' && ps.book.uid !== book.uid && sameWork(ps.book, book);
+  // The ebook linked to the audiobook that's playing (Get both, Read along, Change in Text) is
+  // its text, whatever either title says.
+  const [links, setLinks] = useState({});
+  useEffect(() => {
+    let off = null;
+    import('../lib/booktext.js').then((m) => {
+      setLinks(m.ebookLinks.get());
+      off = m.ebookLinks.subscribe(setLinks);
+    });
+    return () => off?.();
+  }, []);
+  const linkedHere = !!(ps.book && ps.book.kind !== 'text' && links[ps.book.uid]?.uid === book.uid);
+  const playing = ps.book && ps.book.kind !== 'text' && ps.book.uid !== book.uid && (sameWork(ps.book, book) || linkedHere);
 
   // Opened with "Read along" from the player: straight to about where the narrator is (the same
   // share of the text), then Follow the audio puts it exactly there.
@@ -144,7 +156,7 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
   // Read → listen: the audiobook from the paragraph on screen (about the same point — the share
   // of the text before it), then Follow the audio puts the text exactly where the narrator is.
   useStore(progress);
-  const copy = audioCopy(book, ps);
+  const copy = audioCopy(book, ps) || (linkedHere ? { book: ps.book, playing: true } : null);
   const listenHere = async () => {
     const list = blocks();
     const i = Math.max(0, here ? here() : 0);

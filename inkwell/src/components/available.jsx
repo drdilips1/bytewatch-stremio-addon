@@ -183,7 +183,12 @@ export function Available({ book, editions }) {
     const eb = bundle.text.act.book;
     const { linkEbook } = await import('../lib/booktext.js');
     for (const uid of new Set([book.uid, bundle.hear.act.book?.uid, lastPlace && last.uid].filter(Boolean))) linkEbook(uid, eb);
-    toast(`Ebook linked: ${bundle.text.label} · ${bundle.text.sub} — tap Read in the player to read along`);
+    // Downloaded now, not when you tap Read (it said "attached" and then sat on "Opening…").
+    toast('Getting the ebook…');
+    import('../lib/epub.js')
+      .then((m) => m.loadCloudEbook(eb))
+      .then(() => toast('Ebook ready — tap Read in the player to read along'))
+      .catch((e) => toast(`The ebook didn't download (${e.message || e}) — in the player, Text → Change picks another`));
     if (!lastPlace) return run(bundle.hear);
     setBusy(bundle.hear.key);
     try {

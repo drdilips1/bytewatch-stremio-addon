@@ -5,8 +5,16 @@ import { progress } from './store.js';
 import { words, mainTitle } from './match.js';
 import { downloads } from './downloads.js';
 
-const surname = (a) => words(String(a || '').split(/,|&|\band\b/)[0]).slice(-1)[0] || '';
-const titleKey = (b) => words(mainTitle(b?.title || '')).join(' ');
+// The surname, without degrees and suffixes ("Devon Price PhD" is Price).
+const surname = (a) => words(String(a || '').split(/,|&|\band\b/)[0]).filter((w) => !/^(phd|md|dr|jr|sr|ii|iii|iv|mba|msc|dphil|edd|psyd|lcsw)$/.test(w)).slice(-1)[0] || '';
+// "Unlearning Shame by Devon Price" (a file's name) is "Unlearning Shame": a trailing "by <author>"
+// naming this book's author is dropped (Follow the audio found no audiobook for it, 29 Nov).
+const withoutBy = (t, author) => {
+  const m = /^(.+?)\s+by\s+(.+)$/i.exec(String(t || ''));
+  const sn = surname(author);
+  return m && sn && words(m[2]).includes(sn) ? m[1] : t;
+};
+const titleKey = (b) => words(mainTitle(withoutBy(b?.title || '', b?.author))).join(' ');
 // A title with its subtitle after a dash: "Misbehaving - The Making of Behavorial Economics"
 // (an Audiobookshelf copy) is the TorBox "Misbehaving". The part before the dash, only when
 // something title-like follows it.

@@ -767,7 +767,8 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false }
         )}
       </div>
 
-      {doc && !error && <ReaderAudio lifted={chrome} />}
+      {/* Also while it opens: the player is one tap away, never stuck on "Opening…". */}
+      <ReaderAudio lifted={!!doc && chrome} />
       <footer class={'reader-foot' + (chrome ? '' : ' hidden')}>
         <div class="progress-bar">
           <div style={{ width: pct * 100 + '%' }} />
