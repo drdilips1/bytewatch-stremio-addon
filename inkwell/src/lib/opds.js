@@ -110,3 +110,35 @@ export function authHeader(cat) {
   const b64 = btoa(unescape(encodeURIComponent(raw)));
   return { Authorization: `Basic ${b64}` };
 }
+
+/** Whether an answer is an OPDS catalog (an Atom feed or OPDS 2 JSON), not a web page. */
+export function isOpds(text) {
+  const t = String(text || '').trim();
+  if (t.startsWith('{')) {
+    try {
+      const j = JSON.parse(t);
+      return !!(j.navigation || j.publications || j.groups || j.metadata);
+    } catch {
+      return false;
+    }
+  }
+  return /<feed\b/i.test(t.slice(0, 4000));
+}
+
+/**
+ * The catalog addresses to try for what you typed: it first, then where the usual servers keep
+ * their catalog — Calibre's own server and Calibre-Web (/opds), Komga (/opds/v1.2/catalog), COPS
+ * (/feed.php). "http://65.90.11.61:8080" (Calibre's web page) → ".../opds" (29 Nov).
+ */
+export function opdsGuesses(url) {
+  let u;
+  try {
+    u = new URL(/^https?:\/\//i.test(url) ? url : 'http://' + url);
+  } catch {
+    return [url];
+  }
+  const root = u.origin + u.pathname.replace(/\/+$/, '');
+  const out = [u.href, root + '/opds', root + '/opds/v1.2/catalog', root + '/feed.php'];
+  if (u.pathname !== '/') out.push(u.origin + '/opds');
+  return [...new Set(out)];
+}

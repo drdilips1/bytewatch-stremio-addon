@@ -50,3 +50,19 @@ describe('OPDS catalogs', () => {
     expect(authHeader({})).toBeUndefined();
   });
 });
+
+import { isOpds, opdsGuesses } from '../src/lib/opds.js';
+describe('finding the catalog', () => {
+  it("a web page isn't a catalog; a feed or OPDS 2 JSON is", () => {
+    expect(isOpds('<!DOCTYPE html><html><head><title>calibre</title></head></html>')).toBe(false);
+    expect(isOpds('<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>calibre</title></feed>')).toBe(true);
+    expect(isOpds('{"metadata":{"title":"x"},"navigation":[]}')).toBe(true);
+    expect(isOpds('{"hello":1}')).toBe(false);
+  });
+  it("tries Calibre's /opds when you give the server's web address", () => {
+    const g = opdsGuesses('http://65.90.11.61:8080');
+    expect(g[0]).toBe('http://65.90.11.61:8080/');
+    expect(g).toContain('http://65.90.11.61:8080/opds');
+    expect(opdsGuesses('65.90.11.61:8080/opds')[0]).toBe('http://65.90.11.61:8080/opds');
+  });
+});
