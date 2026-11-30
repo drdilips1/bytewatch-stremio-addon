@@ -1,14 +1,14 @@
 # Shared rules (all apps)
 
-## GitHub limits (from 29 Nov 2026 — the account was flagged on 28 Nov after too many builds)
+## GitHub rules (from 29 Nov 2026; the daily push / build limits were removed by the user on 30 Nov)
 
 1. Ideas any time: note them (`inkwell/ROADMAP.md` or the app's handoff file). Coding and testing
    in the session is free.
-2. **Push at most once a day** — collect the day's commits into one push.
+2. Push whenever work is ready (no daily limit, user 30 Nov).
 3. **No builds unless the user says "Build".** The LAST commit of every push carries `[skip ci]`
    (GitHub only looks at the newest one), so nothing builds.
 4. On "Build": one push whose last commit has no `[skip ci]` (with the app's build tag, e.g.
-   `[release brisk]`). At most about **one build a day across all apps together**.
+   `[release brisk]`).
 5. Push refused (403, "flagged", "reconnect"): tell the user once, keep the commits, don't retry.
 6. Now and then: `git bundle create <app>.bundle --all`, `git bundle verify`, send it to the user.
 7. Only publish apps signed with the app's usual key; never a new/different key without asking
@@ -26,10 +26,9 @@
   `Claude-Session: <session link>`.
 - **GitHub safety (the account was flagged on 28 Nov 2026 after many builds in a short time):**
   - Ideas: note them any time (ROADMAP / handoff); code and test changes freely in the session.
-  - Push (= save to GitHub) **at most once a day**, all the day's commits together. The *last*
+  - Push (= save to GitHub) whenever work is ready (no daily limit). The *last*
     commit of every push carries `[skip ci]` (GitHub only reads the newest one), so nothing builds.
   - Build only on the user's "Build": then one push whose last commit has no `[skip ci]`.
-    At most about one build a day across **all** windows/apps.
   - Never retry a refused push (403 / "flagged") again and again. Say so once and keep the commits.
   - Keep an up-to-date bundle backup (`git bundle create <app>.bundle --all`) and send it to the
     user now and then; the Mac kit (`inkwell/mac-kit/`) is the spare if GitHub goes away.
