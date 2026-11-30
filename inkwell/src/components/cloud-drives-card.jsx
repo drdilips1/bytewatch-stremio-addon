@@ -75,13 +75,13 @@ function FolderPicker({ root, list, picked, onDone, onCancel, idOf }) {
   );
 }
 
-function Connected({ src, name, cfg, list, root, idOf }) {
+function Connected({ src, id, name, cfg, list, root, idOf }) {
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState('');
   const scanNow = async () => {
     setBusy('Scanning…');
     try {
-      const books = await cd.scan(src, (t) => setBusy(t));
+      const books = await cd.scan(src, (t) => setBusy(t), id);
       const audio = books.filter((b) => b.kind !== 'text').length;
       toast(`${name}: ${audio} audiobook${audio === 1 ? '' : 's'}${books.length > audio ? ` and ${books.length - audio} ebook${books.length - audio === 1 ? '' : 's'}` : ''} — in Library`);
     } catch (e) {
@@ -98,7 +98,7 @@ function Connected({ src, name, cfg, list, root, idOf }) {
         picked={cfg.folders}
         onCancel={() => setPicking(false)}
         onDone={(sel) => {
-          cd.setFolders(src, sel);
+          cd.setFolders(src, sel, id);
           setPicking(false);
           scanNow();
         }}
@@ -111,6 +111,7 @@ function Connected({ src, name, cfg, list, root, idOf }) {
         <div>
           <b>{name}</b>
           <small>
+            {src === 'wd' && <>{cfg.url.replace(/^https?:\/\//, '').replace(/\/$/, '')} · </>}
             {cfg.folders.length ? `${cfg.folders.length} folder${cfg.folders.length === 1 ? '' : 's'} · ${audio} audiobook${audio === 1 ? '' : 's'}` : 'Connected — choose the folders with your books'}
             {busy ? ` · ${busy}` : ''}
           </small>
@@ -123,7 +124,12 @@ function Connected({ src, name, cfg, list, root, idOf }) {
             {busy ? <span class="spinner small" /> : 'Scan'}
           </button>
         )}
-        <button class="icon-btn" aria-label={`Disconnect ${name}`} onClick={() => confirm(`Disconnect ${name}? Its books leave Library (nothing is deleted there).`) && cd.disconnect(src)}>
+        {src === 'wd' && (
+          <button class="icon-btn" aria-label={`Rename ${name}`} onClick={() => { const n = prompt('Name for this address', name); if (n) cd.renameWebdav(id, n); }}>
+            <Icon name="edit" size={18} />
+          </button>
+        )}
+        <button class="icon-btn" aria-label={`Disconnect ${name}`} onClick={() => confirm(`Disconnect ${name}? Its books leave Library (nothing is deleted there).`) && cd.disconnect(src, id)}>
           <Icon name="trash" size={18} />
         </button>
       </div>
@@ -150,13 +156,30 @@ export function CloudDrivesCard() {
     <div class="drives-card">
       <p class="muted small">Audiobooks and ebooks in your own cloud, streamed — nothing to copy. A folder of audio files is one book; EPUB and PDF open in the reader. Kept on this phone only.</p>
 
-      {d.webdav ? (
-        <Connected src="wd" name="WebDAV" cfg={d.webdav} root={d.webdav.url} list={(u) => cd.davList(u)} idOf={(e) => e.url} />
-      ) : wd ? (
-        <form class="set-form" onSubmit={(e) => (e.preventDefault(), run('wd', async () => (await cd.connectWebdav(wd), setWd(null), toast('WebDAV connected — choose your folders')))())}>
-          <input placeholder="WebDAV address (e.g. https://cloud.example.com/remote.php/dav/files/you/)" value={wd.url} onInput={(e) => setWd({ ...wd, url: e.currentTarget.value })} inputMode="url" autoCapitalize="off" />
-          <input placeholder="User name" value={wd.user} onInput={(e) => setWd({ ...wd, user: e.currentTarget.value })} autoCapitalize="off" />
-          <input type="password" placeholder="App password (kept on this phone)" value={wd.pass} onInput={(e) => setWd({ ...wd, pass: e.currentTarget.value })} />
+      {(d.webdavs || []).map((w) => (
+        <Connected src="wd" id={w.id} name={w.name} cfg={w} root={w.url} list={(u) => cd.davList(u, cd.davHeaders(w.id))} idOf={(e) => e.url} key={w.id} />
+      ))}
+      {wd ? (
+        <form class="set-form" onSubmit={(e) => (e.preventDefault(), run('wd', async () => (await cd.connectWebdav(wd), setWd(null), toast(`${wd.name || 'WebDAV'} connected — choose your folders`)))())}>
+          <div class="chips">
+            {cd.WEBDAV_PRESETS.map((p) => (
+              <button type="button" class={'pill small' + (wd.preset === p.name ? ' active' : '')} onClick={() => setWd({ ...wd, preset: p.name, name: p.name === 'Other' ? '' : p.name, url: p.url })}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+          {(() => {
+            const p = cd.WEBDAV_PRESETS.find((x) => x.name === wd.preset) || cd.WEBDAV_PRESETS[3];
+            return (
+              <>
+                <input placeholder="Name (e.g. TorBox, Home NAS)" value={wd.name} onInput={(e) => setWd({ ...wd, name: e.currentTarget.value })} />
+                {!p.url && <input placeholder={p.hint} value={wd.url} onInput={(e) => setWd({ ...wd, url: e.currentTarget.value })} inputMode="url" autoCapitalize="off" />}
+                {p.url && <p class="muted small">{p.url}</p>}
+                <input placeholder={p.user} value={wd.user} onInput={(e) => setWd({ ...wd, user: e.currentTarget.value })} autoCapitalize="off" inputMode={p.name === 'TorBox' ? 'email' : undefined} />
+                <input type="password" placeholder={`${p.pass} (kept on this phone)`} value={wd.pass} onInput={(e) => setWd({ ...wd, pass: e.currentTarget.value })} />
+              </>
+            );
+          })()}
           <div class="btn-row">
             <button type="button" class="btn ghost" onClick={() => setWd(null)}>
               Cancel
@@ -169,11 +192,11 @@ export function CloudDrivesCard() {
       ) : (
         <div class="set-row">
           <div>
-            <b>WebDAV</b>
-            <small>Nextcloud, ownCloud, Synology, pCloud, Koofr, Box…</small>
+            <b>{d.webdavs?.length ? 'Add a WebDAV address' : 'WebDAV'}</b>
+            <small>TorBox, Nextcloud, ownCloud, Synology, pCloud, Koofr, Box…</small>
           </div>
-          <button class="pill small" onClick={() => setWd({ url: '', user: '', pass: '' })}>
-            Connect
+          <button class="pill small" onClick={() => setWd({ preset: 'TorBox', name: 'TorBox', url: cd.WEBDAV_PRESETS[0].url, user: '', pass: '' })}>
+            {d.webdavs?.length ? 'Add' : 'Connect'}
           </button>
         </div>
       )}

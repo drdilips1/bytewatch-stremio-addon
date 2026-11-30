@@ -14150,3 +14150,11 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .boost-step .icon-btn:disabled {
   opacity: 0.35;
 }
+
+/* Library top (30 Nov): every place in one grid, four a row, a little smaller than the old row. */
+.yours-tiles.yours-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.yours-grid .yours-tile { align-items: center; text-align: center; gap: 2px; padding: 7px 3px 6px; border-radius: 12px; min-width: 0; }
+.yours-grid .yours-i { width: 24px; height: 24px; }
+.yours-grid .yours-i .icon { width: 13px; height: 13px; }
+.yours-grid .yours-tile b { font-size: 14px; line-height: 1.2; }
+.yours-grid .yours-tile small { font-size: 10.5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

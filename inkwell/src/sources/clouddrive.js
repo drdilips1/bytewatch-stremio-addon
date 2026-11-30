@@ -9,19 +9,39 @@ import { parsePropfind, groupBooks, AUDIO_FILE } from '../lib/clouddrive-core.js
 const Web = registerPlugin('InkwellWeb');
 const ANDROID = Capacitor.getPlatform() === 'android';
 
-// webdav: { url, user, pass, folders: [url], books, scannedAt }
+// webdavs: [{ id, name, url, user, pass, folders: [url], books, scannedAt }] — as many addresses as
+//   you like (TorBox, Nextcloud, a NAS…; user, 30 Nov). The old single `webdav` moves in as the first.
 // dropbox: { key, refresh, access, expires, folders: [path], books, scannedAt }; dropboxPending: { key, verifier }
-export const drives = persisted('cloudDrives', { webdav: null, dropbox: null, dropboxPending: null });
+export const drives = persisted('cloudDrives', { webdavs: [], dropbox: null, dropboxPending: null });
+{
+  const d = drives.get();
+  if (d.webdav || !Array.isArray(d.webdavs)) {
+    const old = d.webdav ? [{ id: 'w1', name: /torbox\.app/i.test(d.webdav.url) ? 'TorBox' : 'WebDAV', ...d.webdav, books: (d.webdav.books || []).map((b) => ({ ...b, server: 'w1' })) }] : [];
+    drives.set((x) => ({ ...x, webdavs: [...old, ...(Array.isArray(x.webdavs) ? x.webdavs : [])], webdav: null }));
+  }
+}
+export const webdavs = () => drives.get().webdavs || [];
+export const webdavOf = (id) => webdavs().find((w) => w.id === id);
+// Quick picks when adding an address: the address filled in where it's always the same.
+export const WEBDAV_PRESETS = [
+  { name: 'TorBox', url: 'https://webdav.torbox.app/', user: 'Your TorBox e-mail', pass: 'Your TorBox password' },
+  { name: 'Nextcloud', url: '', hint: 'https://your-cloud/remote.php/dav/files/USERNAME/', user: 'User name', pass: 'App password' },
+  { name: 'Synology', url: '', hint: 'https://your-nas:5006/', user: 'User name', pass: 'Password' },
+  { name: 'Other', url: '', hint: 'WebDAV address', user: 'User name', pass: 'Password' },
+];
 // The app's Dropbox app key (public, PKCE — no secret). Settings asks for one until it's set here.
 export const DROPBOX_APP_KEY = '';
 
 const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
 const basic = (user, pass) => ({ Authorization: 'Basic ' + b64(`${user}:${pass}`) });
-export const davHeaders = () => {
-  const w = drives.get().webdav;
+/** The sign-in for a WebDAV book (or address id): its own server's. */
+export const davHeaders = (of) => {
+  const id = typeof of === 'string' ? of : of?.server;
+  const at = typeof of === 'object' && of ? String(of.file || of.files?.[0]?.id || '') : '';
+  const w = webdavOf(id) || (at && webdavs().find((x) => at.startsWith(x.url))) || webdavs()[0];
   return w ? basic(w.user, w.pass) : {};
 };
-export const webdavConnected = () => !!drives.get().webdav;
+export const webdavConnected = () => webdavs().length > 0;
 export const dropboxConnected = () => !!drives.get().dropbox?.refresh;
 
 // ---- WebDAV ---------------------------------------------------------------------
@@ -41,20 +61,26 @@ export async function davList(url, auth) {
   if (r.status >= 400) throw new Error(`The server answered ${r.status} — is this its WebDAV address?`);
   return parsePropfind(r.text, url);
 }
-export async function connectWebdav({ url, user, pass }) {
+/** Add a WebDAV address (checked first). Returns its id. */
+export async function connectWebdav({ url, user, pass, name }) {
   let u = String(url || '').trim();
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
   if (!u.endsWith('/')) u += '/';
+  if (webdavs().some((w) => w.url === u && w.user === user)) throw new Error('That address is already added');
   await davList(u, basic(user, pass)); // must answer as a WebDAV folder
-  drives.set((d) => ({ ...d, webdav: { url: u, user, pass, folders: [], books: [], scannedAt: 0 } }));
+  const id = 'w' + Date.now().toString(36);
+  const label = String(name || '').trim() || (/torbox\.app/i.test(u) ? 'TorBox' : new URL(u).hostname.replace(/^www\./, ''));
+  drives.set((d) => ({ ...d, webdavs: [...(d.webdavs || []), { id, name: label, url: u, user, pass, folders: [], books: [], scannedAt: 0 }] }));
+  return id;
 }
-async function walkDav(root) {
+export const renameWebdav = (id, name) => drives.set((d) => ({ ...d, webdavs: d.webdavs.map((w) => (w.id === id ? { ...w, name: String(name).trim().slice(0, 40) || w.name } : w)) }));
+async function walkDav(root, auth) {
   const files = [];
   const name = (u) => decodeURIComponent(new URL(u).pathname.replace(/\/+$/, '').split('/').pop() || '');
   const queue = [{ url: root, name: name(root), parent: '', parentName: '', depth: 0 }];
   for (let n = 0; queue.length && n < 500; n++) {
     const f = queue.shift();
-    for (const e of await davList(f.url)) {
+    for (const e of await davList(f.url, auth)) {
       if (e.dir) {
         if (f.depth < 4) queue.push({ url: e.url, name: e.name, parent: f.url, parentName: f.name, depth: f.depth + 1 });
       } else files.push({ id: e.url, name: e.name, size: e.size, folder: f.url, folderName: f.name, parent: f.parent, parentName: f.parentName });
@@ -130,25 +156,29 @@ async function walkDbx(root) {
 export const dbxLink = async (path) => (await dbx('/files/get_temporary_link', { path })).link;
 
 // ---- both -------------------------------------------------------------------------
-const KEY = { wd: 'webdav', dbx: 'dropbox' };
+// A drive's settings: Dropbox, or one WebDAV address (`id`).
+const cfgOf = (src, id) => (src === 'wd' ? webdavOf(id) : drives.get().dropbox);
+const update = (src, id, patch) =>
+  drives.set((d) => (src === 'wd' ? { ...d, webdavs: d.webdavs.map((w) => (w.id === id ? { ...w, ...patch } : w)) } : { ...d, dropbox: { ...d.dropbox, ...patch } }));
 /** Folders you picked → their books, kept until the next scan. */
-export async function scan(src, onStatus = () => {}) {
-  const cfg = drives.get()[KEY[src]];
+export async function scan(src, onStatus = () => {}, id) {
+  const cfg = cfgOf(src, id);
   if (!cfg) throw new Error('Not connected');
   if (!cfg.folders.length) throw new Error('Choose the folders with your books first');
   const files = [];
   for (const f of cfg.folders) {
     onStatus(`Looking in ${decodeURIComponent(String(f).replace(/\/+$/, '').split('/').pop() || f)}…`);
-    files.push(...(src === 'wd' ? await walkDav(f) : await walkDbx(f)));
+    files.push(...(src === 'wd' ? await walkDav(f, basic(cfg.user, cfg.pass)) : await walkDbx(f)));
   }
-  const books = groupBooks(files, src);
-  drives.set((d) => ({ ...d, [KEY[src]]: { ...d[KEY[src]], books, scannedAt: Date.now() } }));
+  const books = groupBooks(files, src).map((b) => (src === 'wd' ? { ...b, server: id } : b));
+  update(src, id, { books, scannedAt: Date.now() });
   return books;
 }
-export const setFolders = (src, folders) => drives.set((d) => ({ ...d, [KEY[src]]: { ...d[KEY[src]], folders } }));
-export const disconnect = (src) => drives.set((d) => ({ ...d, [KEY[src]]: null }));
-export const library = async (src) => drives.get()[KEY[src]]?.books || [];
-const allBooks = () => [...(drives.get().webdav?.books || []), ...(drives.get().dropbox?.books || [])];
+export const setFolders = (src, folders, id) => update(src, id, { folders });
+export const disconnect = (src, id) => drives.set((d) => (src === 'wd' ? { ...d, webdavs: d.webdavs.filter((w) => w.id !== id) } : { ...d, dropbox: null }));
+/** A drive's books: Dropbox, every WebDAV address, or one (`id`). */
+export const library = async (src, id) => (src === 'wd' ? (id ? webdavOf(id)?.books || [] : webdavs().flatMap((w) => w.books || [])) : drives.get().dropbox?.books || []);
+const allBooks = () => [...webdavs().flatMap((w) => w.books || []), ...(drives.get().dropbox?.books || [])];
 
 /** An ebook's file link: WebDAV's address (fetched with your sign-in), Dropbox's short link. */
 export const ebookLink = (book) => (book.source === 'wd' ? Promise.resolve(book.file) : dbxLink(book.file));
@@ -166,7 +196,7 @@ async function details(book) {
       index: i,
       size: f.size || 0,
       ext: (AUDIO_FILE.exec(f.name) || [])[1]?.toLowerCase(), // Dropbox's links carry no file type
-      ...(wd ? { url: f.id, headers: davHeaders() } : { resolve: () => dbxLink(f.id) }),
+      ...(wd ? { url: f.id, headers: davHeaders(b) } : { resolve: () => dbxLink(f.id) }),
     })),
   };
 }

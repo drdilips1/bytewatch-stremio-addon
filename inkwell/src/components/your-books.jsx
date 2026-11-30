@@ -8,7 +8,7 @@ import { persisted, useStore } from '../lib/store.js';
 import { absSrc, cloud, localSrc, enabled } from '../sources/index.js';
 import { MORE, moreConnected, moreLibrary } from '../sources/moredebrid.js';
 import { opdsCatalogs } from '../screens/Opds.jsx';
-import { webdavConnected, dropboxConnected, library as driveLibrary, drives } from '../sources/clouddrive.js';
+import { webdavs, dropboxConnected, library as driveLibrary, drives } from '../sources/clouddrive.js';
 
 const moreServices = () => Object.entries(MORE).filter(([p, m]) => moreConnected(p) && enabled(m.source));
 const audioOnly = (load) => () => load().then((list) => (list || []).filter((b) => b.kind !== 'text'));
@@ -20,12 +20,17 @@ function yourSources() {
   if (cloud.rdConnected() && enabled('rd')) out.push({ k: 'rd', icon: 'cloud', name: 'Real-Debrid', sub: 'Audiobooks in your Real-Debrid cloud', load: audioOnly(cloud.realdebridLibrary) });
   for (const [p, m] of moreServices()) out.push({ k: m.source, icon: 'cloud', name: m.name, sub: `Audiobooks in your ${m.name} cloud`, load: audioOnly(() => moreLibrary(p)) });
   if (absSrc.connected() && enabled('abs')) out.push({ k: 'abs', icon: 'server', name: 'Your server', sub: 'Audiobookshelf · your whole library', load: absSrc.all });
-  if (webdavConnected()) out.push({ k: 'wd', icon: 'cloud', name: 'WebDAV', sub: 'Your WebDAV folders', load: () => driveLibrary('wd') });
+  // One tile per WebDAV address (TorBox, Nextcloud…), named as you named it.
+  for (const w of webdavs()) out.push({ k: 'wd:' + w.id, icon: 'cloud', name: w.name, sub: `Your ${w.name} folders · WebDAV`, load: () => driveLibrary('wd', w.id) });
   if (dropboxConnected()) out.push({ k: 'dbx', icon: 'cloud', name: 'Dropbox', sub: 'Your Dropbox folders', load: () => driveLibrary('dbx') });
   return out;
 }
 const yourCounts = persisted('yourBookCounts', {});
-export function YourBooks({ heading = true }) {
+/**
+ * `more`: places without a count, as tiles that say Open (your phone's files, Libby…):
+ * [{ k, icon, name, open }]. OPDS catalogs (Calibre-Web…) are added here too.
+ */
+export function YourBooks({ heading = true, more = [] }) {
   const counts = useStore(yourCounts);
   const cats = useStore(opdsCatalogs);
   useStore(drives);
@@ -38,7 +43,8 @@ export function YourBooks({ heading = true }) {
         .catch(() => {});
     return () => (alive = false);
   }, [list.map((s) => s.k).join()]);
-  if (!list.length && !cats.length) return null;
+  const opens = [...cats.map((c) => ({ k: 'opds:' + c.id, icon: 'library', name: c.name, open: () => nav.push('opds', { catId: c.id }) })), ...more];
+  if (!list.length && !opens.length) return null;
   return (
     <>
       <section class="d-sec home-yours lib-yours">
@@ -50,8 +56,9 @@ export function YourBooks({ heading = true }) {
             <h3>Your books</h3>
           </div>
         )}
-        {/* One row of small tiles (user, 28 Nov): the count, the place; more than four scroll. */}
-        <div class="yours-tiles yours-row">
+        {/* Every place in one grid, four a row, at the top (user, 30 Nov — was one sideways-
+            scrolling row, with catalogs / Libby / phone files as pills further down). */}
+        <div class="yours-tiles yours-grid">
           {list.map((s) => (
             <button class="yours-tile" onClick={() => nav.push('shelf', { title: s.name, subtitle: s.sub, load: s.load })}>
               <span class="yours-i">
@@ -61,17 +68,16 @@ export function YourBooks({ heading = true }) {
               <small>{s.name}</small>
             </button>
           ))}
+          {opens.map((s) => (
+            <button class="yours-tile" onClick={s.open}>
+              <span class="yours-i">
+                <Icon name={s.icon} size={18} />
+              </span>
+              <b>Open</b>
+              <small>{s.name}</small>
+            </button>
+          ))}
         </div>
-        {/* Your OPDS catalogs (Calibre-Web, Kavita, Komga…): one tap opens it. */}
-        {cats.length > 0 && (
-          <div class="opds-chips">
-            {cats.map((c) => (
-              <button class="pill small" onClick={() => nav.push('opds', { catId: c.id })}>
-                <Icon name="library" size={14} /> {c.name}
-              </button>
-            ))}
-          </div>
-        )}
       </section>
     </>
   );

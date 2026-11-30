@@ -77,7 +77,14 @@ export function LibraryHome({ groups, shelves, stats, libby, openTab, openPhone 
         {stats.books} started · {stats.hours} h listened · {stats.done} finished ›
       </button>
       {/* Where your books are, counted — each tile opens that place's books. */}
-      <YourBooks heading={false} />
+      <YourBooks
+        heading={false}
+        more={[
+          ...(openPhone ? [{ k: 'files', icon: 'headphones', name: 'Phone files', open: openPhone }] : []),
+          ...(libby ? [{ k: 'libby', icon: 'library', name: 'Libby', open: () => openTab('libby') }] : []),
+          ...(!groups.podcasts.length ? [{ k: 'pods', icon: 'mic', name: 'Podcasts', open: () => openTab('podcasts') }] : []),
+        ]}
+      />
       {top && <ContinueCard book={top} />}
       <Shelf title="In progress" count={inProgress.length} items={rest} onAll={() => openTab('progress')} />
       <Shelf title="Read later" count={groups.later.length} items={groups.later} onAll={() => openTab('later')} />
@@ -86,24 +93,6 @@ export function LibraryHome({ groups, shelves, stats, libby, openTab, openPhone 
       <Shelf title="Ebooks" count={groups.text.all.length} items={groups.text.all} onAll={() => openTab('text')} />
       <Shelf title="Podcast episodes" count={groups.podcasts.length} items={groups.podcasts} onAll={() => openTab('podcasts')} />
       <Shelf title="Finished" count={groups.finished.length} items={groups.finished} onAll={() => openTab('finished')} />
-      <div class="lh-links">
-        {/* Your own audiobook / ebook files and folders on the phone, one tap away. */}
-        {openPhone && (
-          <button class="pill small" onClick={openPhone}>
-            <Icon name="headphones" size={14} /> Your files on this phone
-          </button>
-        )}
-        {!groups.podcasts.length && (
-          <button class="pill small" onClick={() => openTab('podcasts')}>
-            <Icon name="mic" size={14} /> Your podcasts
-          </button>
-        )}
-        {libby && (
-          <button class="pill small" onClick={() => openTab('libby')}>
-            <Icon name="library" size={14} /> Libby
-          </button>
-        )}
-      </div>
       {empty && (
         <Empty icon="library" title="Your shelf is empty">
           Tap the heart on any book to save it, or{' '}
