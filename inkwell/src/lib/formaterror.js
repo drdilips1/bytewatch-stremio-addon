@@ -22,7 +22,7 @@ export function explainFormatError(msg, fileName = '') {
 // a book from your server, away from home). Which place didn't answer, and what to try.
 const NET = /failed to fetch|networkerror|network error|load failed|network request failed|err_internet|err_connection|err_name_not_resolved|err_address_unreachable/i;
 const WHERE = {
-  abs: "Can't reach your Audiobookshelf server — away from home? Turn on Tailscale, and check the Mac is awake.",
+  abs: "Can't reach your Audiobookshelf server — away from home? Check your VPN (e.g. Tailscale), and that the server is on.",
   tb: "TorBox didn't answer — check your internet, or try again in a minute.",
   rd: "Real-Debrid didn't answer — check your internet, or try again in a minute.",
   pod: "The podcast didn't answer — check your internet, or try again in a minute.",
