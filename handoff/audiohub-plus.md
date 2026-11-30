@@ -465,3 +465,14 @@ Pushed up to f3f8311 with `[skip ci]` (user: "Yes push"). The suggestion commit 
 - Test on the phone after the next Build: (1) open the 500 MB textbook (download + reopen from Downloads), scroll through pictures; (2) Read aloud in it across a 1,500-paragraph boundary; (3) after a few evenings with one book, the Continue card offers it in the evening; at night ▶ starts the sleep timer.
 - Still pending from before (not in any build): podcast search fix 282711b, Library top grid + several WebDAV, Batch 4 (Java / Swift uncompiled), Batch 5; user's answers on the 1.0.268 checklist and the Batch 4/5 test items.
 - Next: Batch 7 (large, one per window: OneDrive + Google Drive, Plex, SMB, Usenet, related passages).
+
+## Handoff Summary — 30 Nov, end of the Batch 6 window (read this first in the Batch 7 window)
+User: "give it for Batch 7, will follow there". Everything is pushed (`[skip ci]`); nothing built since Android 1.0.268 / iPhone 152. NOT yet in any build (next "Build" = Android inkwell-apk.yml + audiohub-ios.yml):
+1. Podcast search / Top podcasts fix (282711b): check on the phone; if still empty, find why Apple stopped answering.
+2. Library top grid + several WebDAV addresses (7a4005d).
+3. Batch 4 (lock-screen buttons, Ask over the lock screen, 10-band equalizer): Java / Swift not compiled yet; check both build logs first.
+4. Batch 5 (search in a book, people row + details table, combine / split, books from an RSS feed).
+5. Batch 6 (big-EPUB crash fix, Read aloud in windows, time-of-day suggestion): see its summary above.
+- Waiting for the user's "works / doesn't" on the 1.0.268 checklist and the Batch 4 / 5 / 6 test items.
+- On hold (user): welcome + setup, Welcome back after a reinstall, backup reminder, "Finish by…" plans.
+- Batch 7 itself (large, one per window): OneDrive + Google Drive, Plex, SMB, Usenet (SABnzbd / NZBGet), related passages across the library. Ask the user which one first; mock up UI parts first.
