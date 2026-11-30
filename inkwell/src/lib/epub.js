@@ -243,7 +243,7 @@ export async function epubToHtml(bytes) {
 // Books from an OPDS catalog are downloaded the same way (from their file link, with the
 // catalog's sign-in); they weren't counted here, so the reader opened them as a Gutenberg text
 // and showed a blank page (29 Nov).
-export const isCloudEbook = (book) => (/^(tb|rd|ad|pm|dl|en|src|loc|abs):/.test(book?.uid || '') && book.uid.endsWith('#ebook')) || (/^opds:/.test(book?.uid || '') && !!book.ebookUrl);
+export const isCloudEbook = (book) => (/^(tb|rd|ad|pm|dl|en|src|loc|abs|wd|dbx):/.test(book?.uid || '') && book.uid.endsWith('#ebook')) || (/^opds:/.test(book?.uid || '') && !!book.ebookUrl);
 
 // ---- direct ebook links from source addons (e.g. Bookracy) -------------------
 
@@ -497,6 +497,9 @@ async function loadEbook(book, signal) {
   let file = book.ebookFile;
   // Direct links (reopened from Continue): the saved link is all we need.
   if (!file && book.ebookUrl) file = { name: book.ebookName || 'book.epub', format: book.ebookFormat || 'EPUB', resolve: async () => book.ebookUrl };
+  // An ebook in your WebDAV / Dropbox folders.
+  const drive = book.source === 'wd' || book.source === 'dbx' ? await import('../sources/clouddrive.js') : null;
+  if (!file && drive && book.file) file = { name: book.ebookName, format: book.ebookFormat || 'EPUB', resolve: () => drive.ebookLink(book) };
   if (!file) {
     const d = await cloudDetails({ ...book, uid: book.uid.replace(/#ebook$/, ''), kind: 'text' });
     const list = d.ebooks || [];
@@ -505,7 +508,7 @@ async function loadEbook(book, signal) {
   if (!file) throw new Error('This ebook is no longer in your cloud');
   if (file.format !== 'EPUB' && file.format !== 'PDF') throw new Error(`${file.format} files can't be opened in the reader — use Send to Kindle / Open in another app on the book page`);
   // A book from your OPDS catalog: fetched with that catalog's sign-in (kept on this phone).
-  const headers = book.opdsCat ? (await import('./opds.js')).authHeader((await import('../screens/Opds.jsx')).catalogOf(book.opdsCat)) : undefined;
+  const headers = book.opdsCat ? (await import('./opds.js')).authHeader((await import('../screens/Opds.jsx')).catalogOf(book.opdsCat)) : book.source === 'wd' && drive ? drive.davHeaders() : undefined;
   const bytes = await ebookBytes(await file.resolve(), { signal, headers });
   const doc = await toDoc(bytes); // throws before caching if it isn't a readable EPUB / PDF
   // A source's "ebook" that turns out to be fan fiction (a fan-written EPUB under the real title):

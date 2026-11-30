@@ -13968,3 +13968,12 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 /* Genres: Top rated / Best match — the chosen order in the accent, the other quiet. */
 .d-hint .link-btn:not(.on) { color: var(--muted); font-weight: 500; }
 .d-hint .link-btn.on { font-weight: 700; }
+
+/* Settings → Cloud storage: the folder picker. */
+.drive-picker { display: flex; flex-direction: column; gap: 4px; }
+.drive-crumb { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.drive-folder { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.drive-check { width: 24px; height: 24px; flex: none; border-radius: 7px; border: 2px solid var(--muted); display: flex; align-items: center; justify-content: center; color: #fff; }
+.drive-check.on { background: var(--accent); border-color: var(--accent); }
+.drive-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; color: inherit; font-size: 14.5px; }
+.drive-key { width: 110px; font-size: 13px; }

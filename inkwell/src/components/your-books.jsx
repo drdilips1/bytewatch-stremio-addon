@@ -8,6 +8,7 @@ import { persisted, useStore } from '../lib/store.js';
 import { absSrc, cloud, localSrc, enabled } from '../sources/index.js';
 import { MORE, moreConnected, moreLibrary } from '../sources/moredebrid.js';
 import { opdsCatalogs } from '../screens/Opds.jsx';
+import { webdavConnected, dropboxConnected, library as driveLibrary, drives } from '../sources/clouddrive.js';
 
 const moreServices = () => Object.entries(MORE).filter(([p, m]) => moreConnected(p) && enabled(m.source));
 const audioOnly = (load) => () => load().then((list) => (list || []).filter((b) => b.kind !== 'text'));
@@ -19,12 +20,15 @@ function yourSources() {
   if (cloud.rdConnected() && enabled('rd')) out.push({ k: 'rd', icon: 'cloud', name: 'Real-Debrid', sub: 'Audiobooks in your Real-Debrid cloud', load: audioOnly(cloud.realdebridLibrary) });
   for (const [p, m] of moreServices()) out.push({ k: m.source, icon: 'cloud', name: m.name, sub: `Audiobooks in your ${m.name} cloud`, load: audioOnly(() => moreLibrary(p)) });
   if (absSrc.connected() && enabled('abs')) out.push({ k: 'abs', icon: 'server', name: 'Your server', sub: 'Audiobookshelf · your whole library', load: absSrc.all });
+  if (webdavConnected()) out.push({ k: 'wd', icon: 'cloud', name: 'WebDAV', sub: 'Your WebDAV folders', load: () => driveLibrary('wd') });
+  if (dropboxConnected()) out.push({ k: 'dbx', icon: 'cloud', name: 'Dropbox', sub: 'Your Dropbox folders', load: () => driveLibrary('dbx') });
   return out;
 }
 const yourCounts = persisted('yourBookCounts', {});
 export function YourBooks({ heading = true }) {
   const counts = useStore(yourCounts);
   const cats = useStore(opdsCatalogs);
+  useStore(drives);
   const list = yourSources();
   useEffect(() => {
     let alive = true;
