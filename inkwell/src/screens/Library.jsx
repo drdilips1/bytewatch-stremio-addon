@@ -4,6 +4,7 @@ import { Icon } from '../components/icons.jsx';
 import { SpineShelf } from '../components/spine-shelf.jsx';
 import { library, progress, useStore, forgetBook, persisted, clearPodcastHistory, bookTags } from '../lib/store.js';
 import { allTags } from '../components/book-tags.jsx';
+import { categoriesFor } from '../lib/categories.js';
 import { localSrc } from '../sources/index.js';
 import { fmtDuration } from '../lib/format.js';
 import { hoursListened } from '../lib/stats.js';
@@ -178,6 +179,7 @@ const SORTS = [
   ['author', 'Author'],
   ['length', 'Length'],
   ['series', 'Series'],
+  ['category', 'Category'],
 ];
 const surname = (name) => String(name).split(',')[0].trim().split(/\s+/).pop() || '';
 export const libView = persisted('libraryView', { list: false, sort: 'recent', tab: 'progress', where: 'all', open: false });
@@ -282,7 +284,15 @@ export function Library() {
   const tagMap = useStore(bookTags);
   const tagsHere = subs ? allTags(Object.fromEntries(subs.all.filter((b) => tagMap[b.uid]).map((b) => [b.uid, tagMap[b.uid]]))) : [];
   const tagged = (t) => subs.all.filter((b) => (tagMap[b.uid] || []).includes(t));
-  const fresh = subs ? (where.startsWith('tag:') ? tagged(where.slice(4)) : subs[where] || subs.all) : groups[tab] || [];
+  // Categories from the books' details ("cat:Science & Biology"), most books first.
+  const catsHere = useMemo(() => {
+    if (!subs) return [];
+    const n = new Map();
+    for (const b of subs.all) for (const c of catsOf(b)) n.set(c, (n.get(c) || 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [subs]);
+  const inCat = (c) => subs.all.filter((b) => catsOf(b).includes(c));
+  const fresh = subs ? (where.startsWith('tag:') ? tagged(where.slice(4)) : where.startsWith('cat:') ? inCat(where.slice(4)) : subs[where] || subs.all) : groups[tab] || [];
   // Phone books are listed once a folder has been scanned.
   useEffect(() => {
     if ((tab === 'audio' || tab === 'text') && localSrc.connected() && !local.scannedAt) localSrc.rescan().catch(() => {});
@@ -407,6 +417,15 @@ export function Library() {
           ))}
         </div>
       )}
+      {subs && catsHere.length > 0 && (
+        <div class="lib-where lib-cats" aria-label="Categories">
+          {catsHere.map(([c, n]) => (
+            <button class={'pill small cat-filter' + (where === 'cat:' + c ? ' active' : '')} onClick={() => setWhere(where === 'cat:' + c ? 'all' : 'cat:' + c)}>
+              {c} <span class="lib-count">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {tab === 'text' && <EbookSearchBox q={ebookQ} setQ={setEbookQ} />}
       {findingEbook ? (
         <EbookSearchResults q={ebookQ} />
@@ -496,7 +515,7 @@ export function Library() {
           )}
         </div>
       ) : items.length ? (
-        mode === 'shelves' ? <Shelves items={items} by={view.sort === 'series' ? 'series' : 'author'} /> : view.sort === 'series' ? <SeriesGroups items={items} mode={mode} prog={prog} /> : <Books items={items} mode={mode} prog={prog} />
+        mode === 'shelves' ? <Shelves items={items} by={view.sort === 'series' ? 'series' : 'author'} /> : view.sort === 'series' ? <SeriesGroups items={items} mode={mode} prog={prog} /> : view.sort === 'category' ? <CategoryGroups items={items} mode={mode} prog={prog} /> : <Books items={items} mode={mode} prog={prog} />
       ) : (
         tab === 'later' ? (
           <Empty icon="bookmark" title="Nothing to read later yet">
@@ -698,6 +717,45 @@ function seriesLine(books, prog) {
   const done = books.filter((b) => prog?.[b.uid]?.finished).length;
   const going = books.filter((b) => prog?.[b.uid] && !prog[b.uid].finished).length;
   return [`${books.length} book${books.length > 1 ? 's' : ''}`, done && `${done} finished`, going && `${going} in progress`].filter(Boolean).join(' · ');
+}
+
+// A book's categories: from its details' genres (and your server's), cached per details object.
+const catCache = new WeakMap();
+function catsOf(b) {
+  const m = metaNow(b);
+  const key = m || b;
+  if (!catCache.has(key)) catCache.set(key, categoriesFor([...(m?.genres || []), ...(b.genres || [])]));
+  return catCache.get(key);
+}
+
+/** Sort → Category: the books under their first category, most books first; the rest last. */
+function CategoryGroups({ items, mode = 'grid', prog }) {
+  const groups = new Map();
+  const loose = [];
+  for (const b of items) {
+    const c = catsOf(b)[0];
+    if (!c) loose.push(b);
+    else (groups.get(c) || groups.set(c, []).get(c)).push(b);
+  }
+  const list = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  return (
+    <>
+      {list.map(([name, books]) => (
+        <section class="lib-series">
+          <h3 class="section-label pad">
+            {name} <small>{seriesLine(books, prog)}</small>
+          </h3>
+          <Books items={books} mode={mode} prog={prog} />
+        </section>
+      ))}
+      {loose.length > 0 && (
+        <section class="lib-series">
+          <h3 class="section-label pad">{list.length ? 'No category yet' : 'No categories found yet'}</h3>
+          <Books items={loose} mode={mode} prog={prog} />
+        </section>
+      )}
+    </>
+  );
 }
 
 function SeriesGroups({ items, mode = 'grid', prog }) {

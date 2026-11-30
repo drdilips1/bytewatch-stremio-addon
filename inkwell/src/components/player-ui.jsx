@@ -321,6 +321,10 @@ export function FullPlayer() {
   const barModesHere = barModes({ chapters, files: s.tracks.length });
   const barMode = pickMode(st.barMode || 'book', barModesHere);
   const view = barView(barMode, { t: s.time, dur, g, total, chapters });
+  // Book view of a book with its own chapters: faint chapter marks on the bar and a fine line
+  // under it filling through the chapter you're in (to find your place after dozing off).
+  const chLine = barMode === 'book' && barModesHere.includes('chapter') && total > 0 ? barView('chapter', { t: s.time, dur, g, total, chapters }) : null;
+  const ticks = chLine && chapters.length <= 150 ? chapters.slice(1).map((c) => (c.start / total) * 100).filter((x) => x > 0.5 && x < 99.5) : [];
   const pos = scrub ?? view.pos;
   const seekBar = (v) => (view.base == null ? player.seek(v) : player.playAt(view.base + v));
   const showText = useStore(transcriptCfg).open;
@@ -431,6 +435,13 @@ export function FullPlayer() {
         {sweep && (
           <span class="mo-sweep" key={sweep.k} style={{ left: `${Math.min(sweep.from, sweep.to)}%`, width: `${Math.abs(sweep.to - sweep.from)}%`, '--dir': sweep.to >= sweep.from ? 1 : -1 }} />
         )}
+        {ticks.length > 0 && (
+          <div class="fp-ticks" aria-hidden="true">
+            {ticks.map((x) => (
+              <i style={{ left: x + '%' }} />
+            ))}
+          </div>
+        )}
         <input
           type="range"
           min="0"
@@ -457,6 +468,11 @@ export function FullPlayer() {
           onTouchCancel={() => ((held.current = false), setScrub(null))}
           onBlur={() => ((held.current = false), setScrub(null))}
         />
+        {chLine && (
+          <div class="fp-chline" role="progressbar" aria-label="This chapter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((chLine.pos / chLine.max) * 100)}>
+            <i style={{ width: Math.min(100, (chLine.pos / chLine.max) * 100) + '%' }} />
+          </div>
+        )}
         {/* Time | Book · Chapter · File | time left — then one quiet line: the chapter's time left and how far through the book. */}
         <div class="fp-times">
           <span>{fmtTime(pos)}</span>
@@ -724,22 +740,34 @@ export function FullPlayer() {
                     </label>
                     <div class="set-row">
                       <div>
-                        <b>Volume boost</b>
+                        <b>Volume boost · this book</b>
                         <small>Makes quiet recordings louder.</small>
                       </div>
                     </div>
-                    <div class="chips">
-                      {[
-                        [0, 'Off'],
-                        [3, 'Low'],
-                        [6, 'Medium'],
-                        [10, 'High'],
-                      ].map(([db, label]) => (
-                        <button class={'pill small' + ((player.bookPrefs.get()[s.book.uid]?.boost ?? st.boost ?? 0) === db ? ' active' : '')} onClick={() => player.setAudio({ boost: db })}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    {(() => {
+                      const db = player.bookPrefs.get()[s.book.uid]?.boost ?? st.boost ?? 0;
+                      const to = (v) => player.setAudio({ boost: Math.max(0, Math.min(15, v)) });
+                      return (
+                        <>
+                          <div class="boost-step">
+                            <button class="icon-btn" aria-label="Less boost" disabled={db <= 0} onClick={() => to(db - 1)}>
+                              −
+                            </button>
+                            <b aria-live="polite">{db ? `+${db} dB` : 'Off'}</b>
+                            <button class="icon-btn" aria-label="More boost" disabled={db >= 15} onClick={() => to(db + 1)}>
+                              +
+                            </button>
+                          </div>
+                          <div class="chips">
+                            {[0, 3, 6, 10, 15].map((v) => (
+                              <button class={'pill small' + (db === v ? ' active' : '')} onClick={() => to(v)}>
+                                {v ? `+${v}` : 'Off'}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </>
                 )}
               </>

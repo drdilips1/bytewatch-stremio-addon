@@ -2183,7 +2183,7 @@ export function Settings() {
         )}
       </Section>
 
-      <Section icon="headphones" title="Playback" keys="skip speed sleep timer silence boost car">
+      <Section icon="headphones" title="Playback" keys="skip speed sleep timer silence boost car pause rewind">
         <Stepper label="Skip back" value={st.skipBack} options={[5, 10, 15, 30, 60]} fmt={(v) => v + 's'} onChange={(v) => settings.patch({ skipBack: v })} />
         <Stepper label="Skip forward" value={st.skipForward} options={[10, 15, 30, 45, 60]} fmt={(v) => v + 's'} onChange={(v) => settings.patch({ skipForward: v })} />
         <CarPicker st={st} />
@@ -2196,6 +2196,7 @@ export function Settings() {
             <Stepper label="A day or more" value={st.rewindLong ?? 60} options={[0, 30, 60, 120]} fmt={(v) => (!v ? 'none' : v >= 60 ? v / 60 + ' min' : v + 's')} onChange={(v) => settings.patch({ rewindShort: st.rewindShort ?? 5, rewindDay: st.rewindDay ?? 15, rewindLong: v })} />
           </>
         )}
+        <Toggle label="Start at a pause in speech" hint="Android: after a pause (and the rewind you set), steps back to the narrator's last breath, so it never starts mid-word" on={st.startAtPause !== false} onChange={(v) => settings.patch({ startAtPause: v })} />
         <Toggle label="Shake to restart the sleep timer" hint="Android: while the sleep timer runs, or up to 2 minutes after it paused the book, a firm shake starts it again" on={st.shakeSleep !== false} onChange={(v) => settings.patch({ shakeSleep: v })} />
         <Toggle label="Skip credits" hint="Opening and end credits and the publisher's intro are skipped when their chapter starts (going back to one on purpose plays it)" on={st.skipCredits !== false} onChange={(v) => settings.patch({ skipCredits: v })} />
         <Toggle label="Play Up next by itself" hint="When a book ends, the next one in Up next starts (press and hold a book → Add to Up next)" on={st.upNextAuto !== false} onChange={(v) => settings.patch({ upNextAuto: v })} />

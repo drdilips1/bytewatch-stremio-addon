@@ -9847,6 +9847,16 @@ button.notes-book-head {
 .tag-filter {
   white-space: nowrap;
 }
+.cat-filter {
+  white-space: nowrap;
+  border-color: color-mix(in srgb, #b8923a 45%, transparent);
+  background: color-mix(in srgb, #b8923a 10%, transparent);
+}
+.cat-filter.active {
+  background: #a8832f;
+  border-color: #a8832f;
+  color: #fff;
+}
 
 /* Transcript highlights: long-pressed lines, and their quotes in Notes */
 /* Text: select any words (long-press, then drag the handles) → Highlight / Copy. */
@@ -14084,4 +14094,59 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .speech-prep .sp-sub span:last-child {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* Player, Book view (Batch 3): chapter marks on the bar and a fine chapter line under it. */
+.fp-ticks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  pointer-events: none;
+}
+.fp-ticks i {
+  position: absolute;
+  top: 6px;
+  width: 1px;
+  height: 10px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.fp-chline {
+  height: 2px;
+  margin: 3px 0 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  overflow: hidden;
+}
+.fp-chline i {
+  display: block;
+  height: 100%;
+  background: #9fc29a;
+  transition: width 0.4s linear;
+}
+
+/* Speed sheet: volume boost in 1 dB steps. */
+.boost-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+}
+.boost-step b {
+  flex: 1;
+  text-align: center;
+  font-size: 22px;
+  color: var(--gold, #e7d9b4);
+}
+.boost-step .icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  font-size: 22px;
+}
+.boost-step .icon-btn:disabled {
+  opacity: 0.35;
 }
