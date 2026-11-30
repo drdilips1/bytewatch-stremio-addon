@@ -403,3 +403,4 @@ Pushed with `[skip ci]` (the user OK'd a third push today), nothing built. The n
 - Shared `inkwell/src/` changed (Library.jsx, player-ui.jsx, player.js, engine.js, downloads.js, clouddrive.js, Settings.jsx, styles.css, new lib/categories.js and lib/speechpause.js): Hearth / Duet / Audibrisk get it too.
 - Checks: `npx vite build` OK; eslint clean; new tests/speechpause.test.js and tests/categories.test.js; all 395 tests pass (vitest's one "unhandled error" was there before). Not seen on a phone.
 - Next: Batch 4 (Player: more lock-screen buttons, Driving mode Ask on the lock screen, 10-band equalizer per book) in a fresh window.
+- **Built 30 Nov (user's "Build", started by workflow_dispatch, no push):** both passed, so the new Java levels() compiled. Android 1.0.268 (release inkwell-v1.0.268), iPhone 152 (audiohub-ios-152). Carries Batches 1–3.
