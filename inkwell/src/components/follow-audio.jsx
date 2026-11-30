@@ -8,7 +8,7 @@ import { sameWork } from '../lib/works.js';
 import { blockText } from '../lib/tts.js';
 import { toast } from './common.jsx';
 import { useStore, progress, library } from '../lib/store.js';
-import { paragraphFraction, paragraphAt } from '../lib/readlisten.js';
+import { paragraphFraction, paragraphAt, sentenceAround } from '../lib/readlisten.js';
 import { nav } from '../lib/nav.js';
 import { Cover } from './common.jsx';
 import { fmtTime } from '../lib/format.js';
@@ -37,6 +37,14 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
   const aim = useRef(null); // { para, until, tries, wait }
   const lit = useRef(null);
   const touched = useRef(0);
+  // Getting speech recognition ready, step by step: { step: 1 model | 2 audio | 3 first words, at }.
+  const [prep, setPrep] = useState(null);
+  const [, tickSec] = useState(0);
+  useEffect(() => {
+    if (!prep) return;
+    const t = setInterval(() => tickSec((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [!!prep]);
   // The ebook linked to the audiobook that's playing (Get both, Read along, Change in Text) is
   // its text, whatever either title says.
   const [links, setLinks] = useState({});
@@ -88,6 +96,8 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
     // that never turn up in this ebook means it's another book (or a summary of it).
     let lastFound = 0;
     let heardMiss = 0;
+    let found = false; // the narrator found in the text since recognition (re)started
+    const step = (n) => setPrep((p) => (p && p.step === n ? p : { step: n, at: p?.at || Date.now() }));
     (async () => {
       [tr, bt] = await Promise.all([import('../lib/transcript.js'), import('../lib/booktext.js')]);
       if (!alive) return;
@@ -99,8 +109,13 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       unsub = tr.subscribeTranscript((t) => {
         if (!alive) return;
         setNeed(t.status === 'no-model');
+        if (t.status === 'loading') {
+          found = false;
+          step(t.phase === 'audio' ? 2 : 1);
+          setStatus('');
+        } else if (t.status === 'running' && !found) step(3);
+        else if (t.status !== 'running') setPrep(null);
         if (t.status === 'no-model') setStatus('');
-        else if (t.status === 'loading') setStatus('Getting speech recognition ready…');
         else if (t.status === 'error') setStatus(t.error || 'Speech recognition stopped');
       });
     })();
@@ -122,11 +137,12 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
         // another edition — or another language (an Italian ebook for an English audiobook never
         // got this notice: it counted the words of one line, often under 15).
         heardMiss++;
-        if (Date.now() - lastFound > 45000 && heardMiss >= 12) setStatus("The narrator's words aren't in this ebook — it may be another book, a summary, another edition or another language. Change it in the Text view.");
+        if (Date.now() - lastFound > 45000 && heardMiss >= 12) setPrep(null), setStatus("The narrator's words aren't in this ebook — it may be another book, a summary, another edition or another language. Change it in the Text view.");
         return;
       }
       heardMiss = 0;
       lastFound = Date.now();
+      if (!found) (found = true), setPrep(null);
       quiet = 0;
       near.current = r.to;
       const a = aim.current;
@@ -152,6 +168,9 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
         el.parentElement?.classList.add('following-audio'); // the rest of the page dims a little
         lit.current = el;
       }
+      // The sentence being heard, marked inside the paragraph (CSS highlight: the page's own
+      // markup is left alone). Where it can't be (old WebView), the whole paragraph as before.
+      lightSentence(el, r.to - 1 - (w.starts[bt.paraOf(w, r.to - 1)] ?? 0));
       // Keep it in view (unless you've been scrolling yourself just now).
       const box = scroller.current?.getBoundingClientRect();
       const b = el.getBoundingClientRect();
@@ -166,7 +185,10 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       tr?.followInReader(false);
       lit.current?.parentElement?.classList.remove('following-audio');
       lit.current?.classList.remove('listen-now');
+      lit.current?.classList.remove('listen-soft');
       lit.current = null;
+      lightSentence(null);
+      setPrep(null);
     };
   }, [on, playing, ready]);
 
@@ -215,10 +237,60 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       <button class="pill small" onClick={listenHere} aria-label="Move the audiobook to this paragraph">
         Audio to here
       </button>
-      {on && status && <small>{status}</small>}
+      {on && prep && <SpeechPrep prep={prep} />}
+      {on && status && !prep && <small>{status}</small>}
       {on && need && <SpeechModel compact />}
     </div>
   );
+}
+
+const STEPS = ['Loading the speech model', 'Opening the book’s audio', 'Listening for the first words'];
+
+/** "Getting speech recognition ready…": a three-part bar, the step it's on and the seconds so far. */
+function SpeechPrep({ prep }) {
+  const secs = Math.max(0, Math.round((Date.now() - prep.at) / 1000));
+  return (
+    <div class="speech-prep" role="status">
+      <b>Getting speech recognition ready…</b>
+      <div class="sp-steps" aria-hidden="true">
+        {STEPS.map((_, i) => (
+          <i class={i + 1 < prep.step ? 'done' : i + 1 === prep.step ? 'go' : ''} />
+        ))}
+      </div>
+      <div class="sp-sub">
+        <span>
+          Step {prep.step} of 3 · {STEPS[prep.step - 1]}
+        </span>
+        <span>{secs} s</span>
+      </div>
+    </div>
+  );
+}
+
+const canHighlight = typeof CSS !== 'undefined' && !!CSS.highlights && typeof Highlight !== 'undefined';
+/** Mark the sentence holding word `k` of paragraph `el` (null: clear). */
+function lightSentence(el, k) {
+  if (!canHighlight) return;
+  if (!el) return CSS.highlights.delete('listen-sentence');
+  const nodes = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('sup') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  let full = '';
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) nodes.push([n, full.length]), (full += n.nodeValue);
+  const span = sentenceAround(full, k);
+  if (!span) {
+    el.classList.remove('listen-soft');
+    return CSS.highlights.delete('listen-sentence');
+  }
+  const at = (pos) => {
+    let i = nodes.length - 1;
+    while (i > 0 && nodes[i][1] > pos) i--;
+    return [nodes[i][0], Math.min(pos - nodes[i][1], nodes[i][0].nodeValue.length)];
+  };
+  const range = document.createRange();
+  range.setStart(...at(span[0]));
+  range.setEnd(...at(span[1]));
+  CSS.highlights.set('listen-sentence', new Highlight(range));
+  el.classList.add('listen-soft');
 }
 
 /**

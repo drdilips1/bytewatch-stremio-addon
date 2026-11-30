@@ -343,7 +343,8 @@ if (transcriptAvailable) {
   });
   T.addListener('status', (e) => {
     if (e.job !== job) return;
-    set({ status: e.state === 'error' ? 'error' : e.state, error: e.message || '' });
+    // phase: the step a "loading" is on — 'model' (the speech model) or 'audio' (the book's audio).
+    set({ status: e.state === 'error' ? 'error' : e.state, error: e.message || '', phase: e.state === 'loading' ? e.message || '' : '' });
   });
 }
 
@@ -357,7 +358,7 @@ async function startJob(ps, at) {
   job = `${state.key}@${Math.round(at)}-${Date.now()}`;
   jobStart = at;
   // Drop what the new job will produce again.
-  set({ segments: state.segments.filter((s) => s.end <= at + 0.5), status: 'loading', error: '', model: m });
+  set({ segments: state.segments.filter((s) => s.end <= at + 0.5), status: 'loading', error: '', phase: 'model', model: m });
   // A start the phone never answered (not even "loading the model"): offer Try again instead of
   // waiting forever. Slow but reporting starts are left to the native side's own limits.
   const mine = job;
