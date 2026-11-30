@@ -48,10 +48,34 @@ const fromItunes = (r) => ({
   genre: r.primaryGenreName || '',
 });
 
+// Other open podcast directories, asked when Apple's doesn't answer (it refuses when the book
+// lookups that share it have asked too often): fyyd, then gpodder.net. No keys needed.
+const fromFyyd = (r) => ({ feedUrl: r.xmlURL, title: r.title || '', author: r.author || '', cover: (r.imgURL || r.layoutImageURL || '').replace(/^http:/, 'https:'), genre: '' });
+const fromGpodder = (r) => ({ feedUrl: r.url, title: r.title || '', author: r.author || '', cover: (r.logo_url || r.scaled_logo_url || '').replace(/^http:/, 'https:'), genre: '' });
+const shows = (list, map) => (Array.isArray(list) ? list : []).map(map).filter((s) => /^https?:\/\//i.test(s.feedUrl || '') && s.title);
+
+/** Ask each directory in turn; the first with shows wins. Throws only when none could be reached. */
+async function firstWithShows(tries) {
+  let failed = 0;
+  for (const t of tries) {
+    try {
+      const r = await t();
+      if (r.length) return r;
+    } catch {
+      failed++;
+    }
+  }
+  if (failed === tries.length) throw new Error("Couldn't reach the podcast directories — check the connection and try again");
+  return [];
+}
+
 export async function search(term) {
   if (!term.trim()) return [];
-  const d = await getJson('https://itunes.apple.com/search?' + qs({ media: 'podcast', entity: 'podcast', term, limit: 30 }), { timeout: 15000 });
-  return (d.results || []).filter((r) => r.feedUrl).map(fromItunes);
+  return firstWithShows([
+    async () => shows((await getJson('https://itunes.apple.com/search?' + qs({ media: 'podcast', entity: 'podcast', term, limit: 30 }), { timeout: 12000, urgent: true })).results, fromItunes),
+    async () => shows((await getJson('https://api.fyyd.de/0.2/search/podcast?' + qs({ term, count: 30 }), { timeout: 12000 })).data, fromFyyd),
+    async () => shows(await getJson('https://gpodder.net/search.json?' + qs({ q: term }), { timeout: 12000 }), fromGpodder).slice(0, 30),
+  ]);
 }
 
 /** Apple's top podcasts (country from the device language, US as fallback). */
@@ -60,14 +84,15 @@ export async function top(country = (navigator.language || 'en-US').split('-')[1
     const d = await getJson(`https://rss.applemarketingtools.com/api/v2/${cc}/podcasts/top/25/podcasts.json`, { timeout: 15000 });
     const ids = (d.feed?.results || []).map((r) => r.id);
     if (!ids.length) return [];
-    const l = await getJson('https://itunes.apple.com/lookup?' + qs({ id: ids.join(','), entity: 'podcast' }), { timeout: 15000 });
-    return (l.results || []).filter((r) => r.feedUrl).map(fromItunes);
+    const l = await getJson('https://itunes.apple.com/lookup?' + qs({ id: ids.join(','), entity: 'podcast' }), { timeout: 15000, urgent: true });
+    return shows(l.results, fromItunes);
   };
-  try {
-    const r = await load(country);
-    if (r.length) return r;
-  } catch {}
-  return load('us');
+  return firstWithShows([
+    () => load(country),
+    ...(country !== 'us' ? [() => load('us')] : []),
+    async () => shows((await getJson('https://api.fyyd.de/0.2/feature/podcast/hot?' + qs({ count: 25 }), { timeout: 12000 })).data, fromFyyd),
+    async () => shows(await getJson('https://gpodder.net/toplist/25.json', { timeout: 12000 }), fromGpodder),
+  ]);
 }
 
 // ---------------------------------------------------------------- feeds

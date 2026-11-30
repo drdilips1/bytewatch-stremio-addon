@@ -384,6 +384,7 @@ export function Podcasts() {
   const [searching, setSearching] = useState(false);
   const [latest, setLatest] = useState(null);
   const [charts, setCharts] = useState(null);
+  const loadCharts = () => pod.top().then(setCharts).catch((e) => setCharts(Object.assign([], { error: e.message })));
   const [busy, setBusy] = useState(false);
   const fileRef = useRef();
 
@@ -402,7 +403,7 @@ export function Podcasts() {
   }, [p.subs.length]);
   useEffect(() => {
     if (p.subs.length) return;
-    pod.top().then(setCharts).catch(() => setCharts([]));
+    loadCharts();
   }, [p.subs.length]);
   // Search: podcast names, or subscribe directly when a feed address is pasted.
   useEffect(() => {
@@ -414,7 +415,7 @@ export function Podcasts() {
       pod
         .search(term)
         .then((r) => alive && setResults(r))
-        .catch(() => alive && setResults([]))
+        .catch((e) => alive && setResults(Object.assign([], { error: e.message })))
         .finally(() => alive && setSearching(false));
     }, 350);
     return () => {
@@ -469,8 +470,8 @@ export function Podcasts() {
     .filter((e) => (shortLen === '20' ? e.duration < 20 * 60 : shortLen === '45' ? e.duration >= 20 * 60 && e.duration < 45 * 60 : e.duration >= 45 * 60))
     .slice(0, 6);
   useEffect(() => {
-    if (tab !== 'discover' || charts) return;
-    pod.top().then(setCharts).catch(() => setCharts([]));
+    if (tab !== 'discover' || (charts && !charts.error)) return;
+    loadCharts();
   }, [tab]);
   const Head = ({ icon, title, onMore, more = 'See all' }) => (
     <div class="d-head">
@@ -552,7 +553,7 @@ export function Podcasts() {
         <section class="d-sec">
           <Head icon="search" title="Results" />
           <ShowGrid shows={results} />
-          {!results.length && <p class="muted">No podcasts found.</p>}
+          {!results.length && <p class="muted">{results.error || 'No podcasts found.'}</p>}
         </section>
       ) : (
         <>
@@ -686,7 +687,18 @@ export function Podcasts() {
               )}
               <section class="d-sec">
                 <Head icon="grid" title="Top podcasts" />
-                {charts === null ? <p class="muted">Loading…</p> : <ShowGrid shows={charts} />}
+                {charts === null ? (
+                  <p class="muted">Loading…</p>
+                ) : charts.length ? (
+                  <ShowGrid shows={charts} />
+                ) : (
+                  <p class="muted">
+                    {charts.error || 'No top podcasts right now.'}{' '}
+                    <button class="link-btn" onClick={() => (setCharts(null), loadCharts())}>
+                      Try again
+                    </button>
+                  </p>
+                )}
               </section>
             </>
           )}
