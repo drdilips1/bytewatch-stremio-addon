@@ -352,3 +352,8 @@ catchup.jsx / resume.js, quoteshare.js, stats.js, taste.js, series.js, people.js
 
 ## Build 30 Nov
 - "Build" requested: pushed the ~20 unbuilt commits (OPDS, Get both, playable/unpack, WebDAV + Dropbox incl. new Java davRequest) with a build commit; That push only touched handoff/, so the Android path filter did not fire: both inkwell-apk.yml and audiohub-ios.yml were started by hand (workflow_dispatch). Next: check the Android run passed (davRequest compiled), then report the versions and links. davRequest checked by eye: okhttp 4.12 is already a dependency, overloads unambiguous.
+
+## 30 Nov (later) — LiveContainer import + rules
+- iPhone, InkwellLocalPlugin.swift: Add files picks ebooks as iOS's own copy (asCopy, works inside LiveContainer); a failed copy without file access names LiveContainer's "Fix File Picker" setting. Add folder unchanged (folders can only be picked in place). Not built; to port to AudioYam (noted in handoff/audioyam.md).
+- Credit-efficiency rules added to handoff/RULES.md (pushed).
+- Builds of 30 Nov (Android + iPhone) were started by hand; check they passed (davRequest compiled) and report versions/links.

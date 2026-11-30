@@ -668,3 +668,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 7. Signing: publish only apps signed with the app's usual key; never sign with a new or different key
    without asking the user first (a different key won't install over the existing app).
 8. Never put keys, passwords or tokens in chat or in commits.
+
+## Note 30 Nov — LiveContainer import (Reddit, LazzyEviil)
+- Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
+- Fixed first in Audiohub+ (InkwellLocalPlugin.swift, not built yet): ebooks are picked as iOS's own copy (asCopy), which needs no file access; on a failed copy the message names LiveContainer's "Fix File Picker" setting. Port to AudioYam once confirmed in Audiohub+.

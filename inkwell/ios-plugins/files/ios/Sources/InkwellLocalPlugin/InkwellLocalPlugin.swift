@@ -64,7 +64,10 @@ public class InkwellLocalPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDe
                 call.reject("The picker can't open right now")
                 return
             }
-            let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: false)
+            // Ebooks: iOS hands over its own copy, which needs no file access from us — this also
+            // works when the app runs inside LiveContainer, where opening the picked file in place
+            // can fail. Folders can only be picked in place, so Add folder keeps that.
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: books)
             picker.allowsMultipleSelection = true
             picker.delegate = self
             self.picking = (call, books)
@@ -88,6 +91,8 @@ public class InkwellLocalPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDe
                 let target = self.freeName(in: into, for: url.lastPathComponent)
                 do {
                     try self.copyCoordinated(url, to: target)
+                    // iOS's own copy (Add files) sits in our temporary folder: drop it.
+                    if books { try? FileManager.default.removeItem(at: url) }
                     let ext = target.pathExtension.lowercased()
                     added.append([
                         "path": target.path,
@@ -97,6 +102,10 @@ public class InkwellLocalPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDe
                     ])
                 } catch {
                     failed = "Couldn't copy \(url.lastPathComponent): \(error.localizedDescription)"
+                    // No access to the picked item: typical when the app runs inside LiveContainer.
+                    if !scoped {
+                        failed += ". If Audiohub runs inside LiveContainer, turn on Fix File Picker for it in LiveContainer's app settings, or put the books in Audiohub's folder from the Files app."
+                    }
                 }
             }
             if books {
