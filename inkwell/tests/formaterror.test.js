@@ -17,3 +17,13 @@ describe('a file the player can’t read', () => {
     expect(explainFormatError('Network error', 'a.wma')).toBe('Network error');
   });
 });
+
+import { friendlyError } from '../src/lib/formaterror.js';
+describe('no answer from a place', () => {
+  it('names your server, TorBox, or the internet', () => {
+    expect(friendlyError('Failed to fetch', { source: 'abs' })).toMatch(/Audiobookshelf server.*Tailscale/);
+    expect(friendlyError('TypeError: Failed to fetch', { source: 'tb' })).toMatch(/TorBox didn't answer/);
+    expect(friendlyError('Load failed', { source: 'loc' })).toMatch(/No connection/);
+    expect(friendlyError('Something else', { source: 'abs' })).toBe('Something else');
+  });
+});

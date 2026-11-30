@@ -6,7 +6,7 @@ import * as stats from './stats.js';
 import { catchUpFor } from './resume.js';
 import { createEngine } from './engine.js';
 import { adoptPlace } from './nativeplace.js';
-import { explainFormatError } from './formaterror.js';
+import { explainFormatError, friendlyError } from './formaterror.js';
 import { canPlay, markCantPlay } from './playable.js';
 import { progress, bookmarks, settings, summarize, persisted, removeBookmark } from './store.js';
 import { syncProgress, switchTracks, closeSession, serverPlace, mirrorPlace, connected as absConnected } from '../sources/audiobookshelf.js';
@@ -504,7 +504,7 @@ const handlers = {
     if (await recover(msg)) return;
     if (token !== loadToken) return;
     const t = state.tracks[state.index];
-    msg = explainFormatError(msg, t?.name || t?.url || '');
+    msg = friendlyError(msg, { source: state.book?.source, file: t?.name || t?.url || '' });
     set({ loading: false, playing: false, phase: '', error: msg });
     checkCloud(state.index, state.time, msg);
   },
@@ -683,7 +683,7 @@ async function loadTrack(i, startAt = 0, autoplay = true) {
     if (token !== loadToken) return;
     if (await recover(e.message)) return;
     if (token !== loadToken) return;
-    set({ loading: false, playing: false, phase: '', error: e.message || 'Playback failed' });
+    set({ loading: false, playing: false, phase: '', error: friendlyError(e.message || 'Playback failed', { source: state.book?.source }) });
   }
 }
 
@@ -838,7 +838,7 @@ export async function openAndPlay(book, getDetails, opts) {
     return playBook(details, opts);
   } catch (e) {
     if (await playOtherCopy(book, e, opts)) return;
-    set({ loading: false, phase: '', error: e.message || String(e) });
+    set({ loading: false, phase: '', error: friendlyError(e.message || String(e), { source: state.book?.source }) });
   }
 }
 
@@ -1030,7 +1030,7 @@ export async function playBook(details, { index, time, globalStart, percent, aut
       try {
         return await up.unpackBook(details);
       } catch (e) {
-        set({ loading: false, phase: '', error: e.message || String(e) });
+        set({ loading: false, phase: '', error: friendlyError(e.message || String(e), { source: state.book?.source }) });
         throw e;
       }
     }
@@ -1103,7 +1103,7 @@ export async function playBook(details, { index, time, globalStart, percent, aut
     }
   } catch (e) {
     if (await playOtherCopy(details, e, { index, time, globalStart, autoplay })) return;
-    set({ loading: false, phase: '', error: e.message || String(e) });
+    set({ loading: false, phase: '', error: friendlyError(e.message || String(e), { source: state.book?.source }) });
   }
 }
 
