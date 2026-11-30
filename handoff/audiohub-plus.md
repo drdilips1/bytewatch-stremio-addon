@@ -357,3 +357,9 @@ catchup.jsx / resume.js, quoteshare.js, stats.js, taste.js, series.js, people.js
 - iPhone, InkwellLocalPlugin.swift: Add files picks ebooks as iOS's own copy (asCopy, works inside LiveContainer); a failed copy without file access names LiveContainer's "Fix File Picker" setting. Add folder unchanged (folders can only be picked in place). Not built; to port to AudioYam (noted in handoff/audioyam.md).
 - Credit-efficiency rules added to handoff/RULES.md (pushed).
 - Builds of 30 Nov (Android + iPhone) were started by hand; check they passed (davRequest compiled) and report versions/links.
+
+## 30 Nov (end of window) — handoff
+- Done, not built: ebook link never another book containing the title (available.jsx `same` + otherBook: "The Greatest Secret" for "The Secret"); Audio to here nudges the audio onto the paragraph once the narrator is heard (follow-audio.jsx `aim`, up to 3 seeks in 60 s, ±15 words); long-press sheet layout fixed (styles.css `.sheet.book-actions` — it inherited the book page's flex row); LiveContainer ebook import (asCopy).
+- Waiting for go-ahead: LiveContainer folder fallback (alert → Choose files → one book folder named from album tag); Podcasts redesign mock-up https://claude.ai/artifact/QRPqbwpywGyxv9CbcE7qzo (Podcasts tab, episode ⋯/long-press menu, show page; GitHub issue Audiohub #15 items in ROADMAP "Noted 30 Nov").
+- Not checked: no node_modules in the session, so the JS changes weren't built; the next build (or `npm ci && npx vite build` in inkwell/) will check them. 30 Nov Android + iPhone build results still to report.
+- Unpushed: the commits after 978a4f8 (for tomorrow's push, last with [skip ci]).
