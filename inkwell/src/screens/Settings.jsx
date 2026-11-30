@@ -37,6 +37,8 @@ import { UpdateCard, updateAvailable } from '../components/update.jsx';
 import * as qb from '../sources/qbit.js';
 import { QbitListActions } from '../components/qbit-actions.jsx';
 import { TrackerCard } from './Tracker.jsx';
+import { nativeExtras } from '../lib/engine.js';
+import { LOCK_BUTTONS, LOCK_DEFAULT, toggleLock } from '../lib/lockbuttons.js';
 import { pickTorrentFile } from '../lib/torrentfile.js';
 
 // Which sections are open; kept while the app runs so going back to Settings keeps them.
@@ -2197,6 +2199,24 @@ export function Settings() {
           </>
         )}
         <Toggle label="Start at a pause in speech" hint="Android: after a pause (and the rewind you set), steps back to the narrator's last breath, so it never starts mid-word" on={st.startAtPause !== false} onChange={(v) => settings.patch({ startAtPause: v })} />
+        {nativeExtras && (
+          <div class="set-row lock-pick">
+            <div>
+              <b>Lock-screen buttons</b>
+              <small>Up to 3 next to back · play · forward, on the lock screen, the notification and in the car. Ask opens Driving mode over the lock screen.</small>
+              <div class="chips">
+                {LOCK_BUTTONS.map(([id, label]) => {
+                  const cur = Array.isArray(st.lockButtons) ? st.lockButtons : LOCK_DEFAULT;
+                  return (
+                    <button class={'pill small' + (cur.includes(id) ? ' active' : '')} aria-pressed={cur.includes(id)} onClick={() => settings.patch({ lockButtons: toggleLock(cur, id) })}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
         <Toggle label="Shake to restart the sleep timer" hint="Android: while the sleep timer runs, or up to 2 minutes after it paused the book, a firm shake starts it again" on={st.shakeSleep !== false} onChange={(v) => settings.patch({ shakeSleep: v })} />
         <Toggle label="Skip credits" hint="Opening and end credits and the publisher's intro are skipped when their chapter starts (going back to one on purpose plays it)" on={st.skipCredits !== false} onChange={(v) => settings.patch({ skipCredits: v })} />
         <Toggle label="Play Up next by itself" hint="When a book ends, the next one in Up next starts (press and hold a book → Add to Up next)" on={st.upNextAuto !== false} onChange={(v) => settings.patch({ upNextAuto: v })} />

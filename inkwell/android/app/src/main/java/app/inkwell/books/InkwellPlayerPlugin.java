@@ -130,6 +130,7 @@ public class InkwellPlayerPlugin extends Plugin {
                 if (state == Player.STATE_READY) {
                     emitProgress();
                     if (boostMb > 0) applyBoost();
+                    if (eqOn()) applyEq();
                 }
                 if (state == Player.STATE_ENDED) notifyListeners("ended", new JSObject());
             }
@@ -137,6 +138,7 @@ public class InkwellPlayerPlugin extends Plugin {
             // (no @Override: present in Player.Listener on current Media3, harmless otherwise)
             public void onAudioSessionIdChanged(int audioSessionId) {
                 applyBoost();
+                applyEq();
             }
 
             @Override
@@ -591,6 +593,181 @@ public class InkwellPlayerPlugin extends Plugin {
             boostMb = (int) Math.round(Math.max(0, Math.min(15, c.getDouble("db", 0.0))) * 100);
             applyBoost();
             c.resolve();
+        });
+    }
+
+    // ---------------------------------------------------------- equalizer
+    // Ten bands (31 Hz … 16 kHz), set per book by the app. Android 9+: DynamicsProcessing (exact
+    // bands); older phones: the phone's own Equalizer, its bands set from the nearest of ours.
+    static final float[] EQ_FREQ = { 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
+    private final float[] eqGains = new float[10];
+    private android.media.audiofx.DynamicsProcessing eqDp;
+    private android.media.audiofx.Equalizer eqOld;
+    private int eqSession = 0;
+
+    private boolean eqOn() {
+        for (float g : eqGains) if (Math.abs(g) > 0.05f) return true;
+        return false;
+    }
+
+    /** Our curve at any frequency (straight lines between the bands, on a log scale). */
+    private float eqAt(float hz) {
+        if (hz <= EQ_FREQ[0]) return eqGains[0];
+        for (int i = 1; i < 10; i++) {
+            if (hz <= EQ_FREQ[i]) {
+                double f = Math.log(hz / EQ_FREQ[i - 1]) / Math.log(EQ_FREQ[i] / EQ_FREQ[i - 1]);
+                return (float) (eqGains[i - 1] + f * (eqGains[i] - eqGains[i - 1]));
+            }
+        }
+        return eqGains[9];
+    }
+
+    private void applyEq() {
+        try {
+            if (player == null) return;
+            int s = player.getAudioSessionId();
+            if (!eqOn()) {
+                if (eqDp != null) eqDp.setEnabled(false);
+                if (eqOld != null) eqOld.setEnabled(false);
+                return;
+            }
+            if (s == 0) return;
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                if (eqDp == null || eqSession != s) {
+                    if (eqDp != null) eqDp.release();
+                    android.media.audiofx.DynamicsProcessing.Config cfg = new android.media.audiofx.DynamicsProcessing.Config.Builder(
+                        android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, 10, false, 0, false, 0, false
+                    ).build();
+                    eqDp = new android.media.audiofx.DynamicsProcessing(0, s, cfg);
+                    eqSession = s;
+                }
+                float top = 0;
+                for (int i = 0; i < 10; i++) {
+                    float cut = i == 9 ? 20000f : (float) (EQ_FREQ[i] * Math.sqrt(2));
+                    eqDp.setPreEqBandAllChannelsTo(i, new android.media.audiofx.DynamicsProcessing.EqBand(true, cut, eqGains[i]));
+                    top = Math.max(top, eqGains[i]);
+                }
+                // Some headroom, so raised bands don't crackle (the volume boost makes up for it).
+                eqDp.setInputGainAllChannelsTo(-top / 2f);
+                eqDp.setEnabled(true);
+            } else {
+                if (eqOld == null || eqSession != s) {
+                    if (eqOld != null) eqOld.release();
+                    eqOld = new android.media.audiofx.Equalizer(0, s);
+                    eqSession = s;
+                }
+                short n = eqOld.getNumberOfBands();
+                short[] range = eqOld.getBandLevelRange();
+                for (short b = 0; b < n; b++) {
+                    int mb = Math.round(eqAt(eqOld.getCenterFreq(b) / 1000f) * 100);
+                    eqOld.setBandLevel(b, (short) Math.max(range[0], Math.min(range[1], mb)));
+                }
+                eqOld.setEnabled(true);
+            }
+        } catch (Exception ignored) {
+            // A phone without these effects: the book plays as recorded.
+        }
+    }
+
+    /** The ten band gains in dB (−12 … +12); all zero = off. */
+    @PluginMethod
+    public void setEq(PluginCall call) {
+        onMain(call, c -> {
+            com.getcapacitor.JSArray a = c.getArray("gains", new com.getcapacitor.JSArray());
+            for (int i = 0; i < 10; i++) eqGains[i] = (float) Math.max(-12, Math.min(12, a.optDouble(i, 0)));
+            applyEq();
+            c.resolve();
+        });
+    }
+
+    // ------------------------------------------------- lock-screen buttons
+    // Extra buttons on the lock screen / notification (and the car), chosen in Settings.
+    // A tap comes back through the session (CarLibrary.onCustomCommand) to onLockButton.
+    private final java.util.List<String> lockButtons = new java.util.ArrayList<>();
+    private String lockSpeed = "Speed", lockSleep = "Sleep timer";
+
+    static androidx.media3.session.SessionCommand lockCommand(String id) {
+        return new androidx.media3.session.SessionCommand("inkwell." + id, android.os.Bundle.EMPTY);
+    }
+
+    static final String[] LOCK_IDS = { "speed", "sleep", "ask", "bookmark", "nextch", "prevch" };
+
+    private static int lockIcon(String id) {
+        switch (id) {
+            case "speed": return R.drawable.ic_lock_speed;
+            case "sleep": return R.drawable.ic_lock_sleep;
+            case "ask": return R.drawable.ic_lock_ask;
+            case "bookmark": return R.drawable.ic_lock_bookmark;
+            case "nextch": return R.drawable.ic_lock_next_ch;
+            default: return R.drawable.ic_lock_prev_ch;
+        }
+    }
+
+    private String lockLabel(String id) {
+        switch (id) {
+            case "speed": return lockSpeed;
+            case "sleep": return lockSleep;
+            case "ask": return "Ask about the book";
+            case "bookmark": return "Bookmark";
+            case "nextch": return "Next chapter";
+            default: return "Previous chapter";
+        }
+    }
+
+    private void publishLockButtons() {
+        if (session == null) return;
+        com.google.common.collect.ImmutableList.Builder<androidx.media3.session.CommandButton> b = com.google.common.collect.ImmutableList.builder();
+        for (String id : lockButtons) {
+            b.add(
+                new androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
+                    .setCustomIconResId(lockIcon(id))
+                    .setDisplayName(lockLabel(id))
+                    .setSessionCommand(lockCommand(id))
+                    .build()
+            );
+        }
+        session.setMediaButtonPreferences(b.build());
+    }
+
+    /** Which extra buttons (ids in order, up to 3) and what the speed / sleep ones say now. */
+    @PluginMethod
+    public void setLockButtons(PluginCall call) {
+        onMain(call, c -> {
+            com.getcapacitor.JSArray a = c.getArray("buttons", new com.getcapacitor.JSArray());
+            lockButtons.clear();
+            for (int i = 0; i < a.length() && lockButtons.size() < 3; i++) {
+                String id = a.optString(i, "");
+                if (java.util.Arrays.asList(LOCK_IDS).contains(id)) lockButtons.add(id);
+            }
+            lockSpeed = c.getString("speed", "Speed");
+            lockSleep = c.getString("sleep", "Sleep timer");
+            publishLockButtons();
+            c.resolve();
+        });
+    }
+
+    /** A lock-screen button was tapped. Ask opens Driving mode (over the lock screen); the rest go to the app. */
+    static void onLockButton(Context ctx, String id) {
+        InkwellPlayerPlugin p = instance;
+        if ("ask".equals(id)) {
+            if (MainActivity.inFront && p != null) {
+                p.main.post(() -> p.remote("ask"));
+            } else {
+                MainActivity.openOverLock(ctx);
+            }
+            return;
+        }
+        if (p == null) return;
+        wake();
+        p.main.post(() -> p.remote(id));
+    }
+
+    /** Driving mode opened from the lock screen is done: back to the lock screen. */
+    @PluginMethod
+    public void lockDone(PluginCall call) {
+        main.post(() -> {
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).leaveLock();
+            call.resolve();
         });
     }
 

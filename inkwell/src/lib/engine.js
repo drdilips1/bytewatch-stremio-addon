@@ -58,7 +58,7 @@ function nativeEngine(h) {
     playing = false;
     h.error(e.message || e.code || 'Playback failed');
   });
-  Native.addListener('remote', (e) => h.remote(e.action));
+  Native.addListener('remote', (e) => h.remote(e.action, e));
   Native.addListener('shake', () => h.shake?.());
 
   return {
@@ -74,6 +74,12 @@ function nativeEngine(h) {
     setShakeWatch: (on) => (nativeExtras ? Native.setShakeWatch({ on: !!on }).catch(() => {}) : Promise.resolve()),
     setSkipSilence: (on) => Native.setSkipSilence({ on: !!on }),
     setBoost: (db) => Native.setBoost({ db: Number(db) || 0 }),
+    /** Android: the 10-band equalizer, gains in dB (31 Hz … 16 kHz). */
+    setEq: nativeExtras ? (gains) => Native.setEq({ gains }) : undefined,
+    /** Android: extra lock-screen buttons (ids) and what the speed / sleep ones say now. */
+    setLockButtons: nativeExtras ? (o) => Native.setLockButtons(o) : undefined,
+    /** Android: Driving mode opened over the lock screen is done. */
+    lockDone: nativeExtras ? () => Native.lockDone() : undefined,
     /** Android: loudness (dB per 20 ms) of the current file between two points — for the pause finder. */
     levels: nativeExtras ? ({ from, to }) => Native.levels({ from, to }) : undefined,
     /** Skip lengths, so the car's / headset's skip buttons work with the app asleep. */

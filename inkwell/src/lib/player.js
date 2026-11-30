@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import * as stats from './stats.js';
 import { catchUpFor } from './resume.js';
 import { pauseBefore } from './speechpause.js';
+import { LOCK_DEFAULT, nextSpeed, speedLabel, nextSleep, sleepLabel, chapterStep, cleanEq, isFlat } from './lockbuttons.js';
 import { createEngine } from './engine.js';
 import { adoptPlace } from './nativeplace.js';
 import { explainFormatError, friendlyError } from './formaterror.js';
@@ -509,10 +510,11 @@ const handlers = {
     set({ loading: false, playing: false, phase: '', error: msg });
     checkCloud(state.index, state.time, msg);
   },
-  remote(action) {
+  remote(action, e = {}) {
     const s = settings.get();
     if (action === 'next') skip(s.skipForward || 30);
     else if (action === 'previous') skip(-(s.skipBack || 15));
+    else lockButton(action, e);
   },
 };
 const engine = createEngine(handlers);
@@ -538,6 +540,7 @@ export function applyAudio() {
   const boost = prefOf(state.book).boost;
   engine.setSkipSilence?.(!!s.skipSilence)?.catch?.(() => {});
   engine.setBoost?.(boost ?? s.boost ?? 0)?.catch?.(() => {});
+  engine.setEq?.(eqFor(state.book))?.catch?.(() => {});
 }
 applyAudio();
 // The skip lengths, also for the car's and headset's skip buttons (the phone does those itself).
@@ -556,6 +559,61 @@ export function setAudio(patch) {
   if ('boost' in patch) savePref({ boost: patch.boost });
   applyAudio();
 }
+
+// The 10-band equalizer (Android): this book's own curve, else the one for all books.
+export function eqFor(book) {
+  const own = prefOf(book).eq;
+  return cleanEq(own || settings.get().eq);
+}
+/** Set the equalizer for this book (`all`: the default for every book without its own). */
+export function setEq(gains, all = false) {
+  const g = cleanEq(gains);
+  if (all) {
+    settings.patch({ eq: isFlat(g) ? null : g });
+    savePref({ eq: undefined });
+  } else savePref({ eq: g });
+  applyAudio();
+}
+
+// --- lock-screen buttons (Android) ---------------------------------------------------------
+let lockSleepStep = null;
+function lockButton(action, e) {
+  if (action === 'speed') return setRate(e.rate > 0 ? +e.rate : nextSpeed(state.rate));
+  if (action === 'sleep') {
+    if (!state.sleepUntil && !state.sleepEndOfTrack) lockSleepStep = null;
+    lockSleepStep = nextSleep(lockSleepStep);
+    return setSleep(lockSleepStep);
+  }
+  if (action === 'bookmark') return addBookmark();
+  if (action === 'nextch' || action === 'prevch') {
+    const c = chapterStep(chapters(), globalTime(), action === 'nextch' ? 1 : -1);
+    if (!c) return;
+    if (c.track != null) jumpTo(c.track);
+    else seekGlobal(c.start);
+    return;
+  }
+  // Ask with the app on screen: Driving mode, listening.
+  if (action === 'ask') import('../components/drive-mode.jsx').then((m) => m.openDrive(true)).catch(() => {});
+}
+/** Driving mode opened over the lock screen closed: back to the lock screen. */
+export const lockDone = () => engine.lockDone?.()?.catch?.(() => {});
+let lockSent = '';
+function sendLock() {
+  if (!engine.setLockButtons) return;
+  const s = settings.get();
+  const buttons = Array.isArray(s.lockButtons) ? s.lockButtons : LOCK_DEFAULT;
+  const o = { buttons, speed: speedLabel(state.rate), sleep: sleepLabel(state) };
+  const key = JSON.stringify(o);
+  if (key === lockSent) return;
+  lockSent = key;
+  engine.setLockButtons(o)?.catch?.(() => {});
+}
+setTimeout(() => {
+  sendLock();
+  settings.subscribe(sendLock);
+  subscribe(sendLock);
+  setInterval(sendLock, 60e3); // the sleep minutes left
+});
 
 // Per-show podcast settings: own speed, skip the intro / the outro.
 let showPrefsFor = () => null;

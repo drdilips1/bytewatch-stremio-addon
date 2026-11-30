@@ -14158,3 +14158,16 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .yours-grid .yours-i .icon { width: 13px; height: 13px; }
 .yours-grid .yours-tile b { font-size: 14px; line-height: 1.2; }
 .yours-grid .yours-tile small { font-size: 10.5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 10-band equalizer (Batch 4, speed sheet): ten upright sliders, a dashed 0 dB line. */
+.eq-panel { margin-top: 10px; }
+.eq-bands { position: relative; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; height: 190px; margin: 12px 0 2px; }
+.eq-bands::before { content: ''; position: absolute; left: 0; right: 0; top: calc((100% - 18px) / 2); border-top: 1px dashed color-mix(in srgb, currentColor 25%, transparent); pointer-events: none; }
+.eq-band { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.eq-band input[type='range'] { writing-mode: vertical-lr; direction: rtl; flex: 1; width: 28px; margin: 0; padding: 0; accent-color: var(--sage, #7f9a7a); background: none; }
+.eq-band span { font-size: 10px; opacity: 0.7; }
+.eq-scale { display: flex; justify-content: space-between; font-size: 11px; opacity: 0.65; }
+.eq-seg { display: flex; margin-top: 10px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 999px; overflow: hidden; }
+.eq-seg button { flex: 1; padding: 9px 4px; font-size: 13px; min-height: 40px; }
+.eq-seg button.active { background: var(--sage, #7f9a7a); color: #fff; font-weight: 600; }
+.lock-pick .chips { margin-top: 8px; }

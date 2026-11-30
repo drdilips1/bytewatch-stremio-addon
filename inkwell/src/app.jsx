@@ -76,7 +76,8 @@ function openShortcut(url) {
   const m = /^app\.inkwell\.books:\/\/(drivescene|drive|ask|scene)/.exec(url || '');
   if (!m) return;
   if (m[1] === 'scene') return setTimeout(() => openScene(true), 400);
-  setTimeout(() => openDrive(m[1] === 'ask' ? true : m[1] === 'drivescene' ? 'scene' : false), 300);
+  // ://ask?lock=1: the lock screen's Ask button (Driving mode over the lock screen).
+  setTimeout(() => openDrive(m[1] === 'ask' ? true : m[1] === 'drivescene' ? 'scene' : false, { lock: /[?&]lock=1/.test(url) }), 300);
 }
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('appUrlOpen', ({ url }) => openShortcut(url));

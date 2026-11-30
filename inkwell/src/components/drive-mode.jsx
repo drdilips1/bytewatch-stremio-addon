@@ -37,9 +37,16 @@ const CMD = (
 );
 
 let pendingListen = false;
+// Opened by the lock screen's Ask button (shown over the lock screen): closes itself after the answer.
+let overLock = false;
 /** Open driving mode; `listenNow` starts listening for a question straight away ('scene': for a scene to play). */
-export function openDrive(listenNow = false) {
+export function openDrive(listenNow = false, { lock = false } = {}) {
   pendingListen = listenNow;
+  if (lock) overLock = true;
+  if (nav.state().overlay === 'drive') {
+    if (listenNow) window.dispatchEvent(new CustomEvent('drive-ask'));
+    return;
+  }
   nav.openOverlay('drive');
 }
 
@@ -70,8 +77,15 @@ export function DriveMode() {
     document.addEventListener('visibilitychange', onVis);
     if (pendingListen) setTimeout(() => (pendingListen === 'scene' ? sceneNow() : askNow()), 500);
     pendingListen = false;
+    const again = () => setTimeout(() => askNow(), 300);
+    window.addEventListener('drive-ask', again);
     return () => {
       alive.current = false;
+      window.removeEventListener('drive-ask', again);
+      if (overLock) {
+        overLock = false;
+        player.lockDone();
+      }
       document.removeEventListener('visibilitychange', onVis);
       lock?.release?.().catch(() => {});
       stopAnswer();
@@ -164,6 +178,16 @@ export function DriveMode() {
   };
   const sceneNow = (preset = '') => voice('book', false, null, preset);
   const askNow = () => voice('book');
+
+  // From the lock screen: once the answer is done (and no follow-up), back to the lock screen.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (!overLock) return;
+    if (phase !== 'idle') return void (wasBusy.current = true);
+    if (!wasBusy.current) return;
+    const t = setTimeout(() => overLock && nav.state().overlay === 'drive' && nav.closeOverlay(), 1500);
+    return () => clearTimeout(t);
+  }, [phase]);
 
   const book = s.book;
   const ch = book ? player.chapters().find((c) => player.globalTime() >= c.start && player.globalTime() < (c.end || Infinity)) : null;

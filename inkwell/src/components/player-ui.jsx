@@ -19,6 +19,7 @@ import { nav, useBackClose } from '../lib/nav.js';
 import { bookmarks, settings, useStore } from '../lib/store.js';
 import { metaFixes, fixFor } from '../lib/meta.js';
 import { openDrive } from './drive-mode.jsx';
+import { EqPanel } from './eq-panel.jsx';
 import { COMPANION, rememberHere, chapterSummary, chapterSummaries } from '../lib/askbook.js';
 import { Answer } from '../screens/Ask.jsx';
 import { aiReady, aiHint, aiOn } from '../lib/ai.js';
@@ -768,6 +769,7 @@ export function FullPlayer() {
                         </>
                       );
                     })()}
+                    <EqPanel book={s.book} />
                   </>
                 )}
               </>

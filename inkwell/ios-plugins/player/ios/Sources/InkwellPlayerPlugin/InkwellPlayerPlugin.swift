@@ -413,6 +413,17 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         // Next / previous track buttons (car, some headphones): the same skips, as on Android.
         c.nextTrackCommand.addTarget { [weak self] _ in self?.skip(self?.skipForward ?? 30, "next"); return .success }
         c.previousTrackCommand.addTarget { [weak self] _ in self?.skip(-(self?.skipBack ?? 15), "previous"); return .success }
+        // Speed button on the lock screen / Control Center: the app sets it (and keeps it per book).
+        c.changePlaybackRateCommand.supportedPlaybackRates = [0.8, 1, 1.25, 1.5, 1.75, 2]
+        c.changePlaybackRateCommand.isEnabled = true
+        c.changePlaybackRateCommand.addTarget { [weak self] e in
+            guard let self = self, let e = e as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
+            self.rate = e.playbackRate
+            if let p = self.player, p.timeControlStatus != .paused || self.wantPlay { p.rate = self.rate }
+            self.updateNowPlaying()
+            self.notifyListeners("remote", data: ["action": "speed", "rate": Double(e.playbackRate)])
+            return .success
+        }
         c.changePlaybackPositionCommand.addTarget { [weak self] e in
             guard let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             self?.player?.seek(to: CMTime(seconds: e.positionTime, preferredTimescale: 600))
