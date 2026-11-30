@@ -1,4 +1,4 @@
-// Settings → Your books → Cloud storage: connect WebDAV (Nextcloud, Synology, pCloud…) or
+// Settings → Your books → Cloud storage: connect WebDAV (Nextcloud, Synology, pCloud…), home shares (SMB) or
 // Dropbox, choose the folders with your books, scan them. Kept on this phone only.
 import { useState } from 'preact/hooks';
 import { Icon } from './icons.jsx';
@@ -112,6 +112,7 @@ function Connected({ src, id, name, cfg, list, root, idOf }) {
           <b>{name}</b>
           <small>
             {src === 'wd' && <>{cfg.url.replace(/^https?:\/\//, '').replace(/\/$/, '')} · </>}
+            {src === 'smb' && <>{cfg.host} / {cfg.share} · </>}
             {cfg.folders.length ? `${cfg.folders.length} folder${cfg.folders.length === 1 ? '' : 's'} · ${audio} audiobook${audio === 1 ? '' : 's'}` : 'Connected — choose the folders with your books'}
             {busy ? ` · ${busy}` : ''}
           </small>
@@ -124,8 +125,8 @@ function Connected({ src, id, name, cfg, list, root, idOf }) {
             {busy ? <span class="spinner small" /> : 'Scan'}
           </button>
         )}
-        {src === 'wd' && (
-          <button class="icon-btn" aria-label={`Rename ${name}`} onClick={() => { const n = prompt('Name for this address', name); if (n) cd.renameWebdav(id, n); }}>
+        {(src === 'wd' || src === 'smb') && (
+          <button class="icon-btn" aria-label={`Rename ${name}`} onClick={() => { const n = prompt(src === 'smb' ? 'Name for this share' : 'Name for this address', name); if (n) cd.renameDrive(src, id, n); }}>
             <Icon name="edit" size={18} />
           </button>
         )}
@@ -140,6 +141,7 @@ function Connected({ src, id, name, cfg, list, root, idOf }) {
 export function CloudDrivesCard() {
   const d = useStore(cd.drives);
   const [wd, setWd] = useState(null); // { url, user, pass } while connecting
+  const [sm, setSm] = useState(null); // { host, share, user, pass, name } while adding a home share
   const [key, setKey] = useState(d.dropbox?.key || cd.DROPBOX_APP_KEY);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState('');
@@ -197,6 +199,50 @@ export function CloudDrivesCard() {
           </div>
           <button class="pill small" onClick={() => setWd({ preset: 'TorBox', name: 'TorBox', url: cd.WEBDAV_PRESETS[0].url, user: '', pass: '' })}>
             {d.webdavs?.length ? 'Add' : 'Connect'}
+          </button>
+        </div>
+      )}
+
+      <p class="drive-head">Home shares (SMB)</p>
+      {(d.smbs || []).map((x) => (
+        <Connected src="smb" id={x.id} name={x.name} cfg={x} root="" list={(p) => cd.smbList(x, p)} idOf={(e) => e.id} key={x.id} />
+      ))}
+      {sm ? (
+        <form class="set-form" onSubmit={(e) => (e.preventDefault(), run('smb', async () => (await cd.connectSmb(sm), setSm(null), toast(`${sm.name || cd.smbAddress(sm.host, sm.share).share} connected — choose your folders`)))())}>
+          <input placeholder="Computer or NAS (e.g. 192.168.1.20 or nas.local)" value={sm.host} onInput={(e) => setSm({ ...sm, host: e.currentTarget.value })} inputMode="url" autoCapitalize="off" autoCorrect="off" />
+          <input placeholder="Shared folder (e.g. Media)" value={sm.share} onInput={(e) => setSm({ ...sm, share: e.currentTarget.value })} autoCapitalize="off" autoCorrect="off" />
+          {!sm.guest && (
+            <>
+              <input placeholder="Username" value={sm.user} onInput={(e) => setSm({ ...sm, user: e.currentTarget.value })} autoCapitalize="off" autoCorrect="off" />
+              <input type="password" placeholder="Password (kept on this phone)" value={sm.pass} onInput={(e) => setSm({ ...sm, pass: e.currentTarget.value })} />
+            </>
+          )}
+          <input placeholder="Name (e.g. Synology, Study PC)" value={sm.name} onInput={(e) => setSm({ ...sm, name: e.currentTarget.value })} />
+          <label class="set-row">
+            <div>
+              <b>Guest</b>
+              <small>For shares open without a sign-in</small>
+            </div>
+            <input type="checkbox" class="switch" checked={!!sm.guest} onChange={(e) => setSm({ ...sm, guest: e.currentTarget.checked, user: '', pass: '' })} />
+          </label>
+          <p class="muted small">Works on your home Wi-Fi, or anywhere with Tailscale (use the computer's Tailscale name). Plays straight from the share; Download keeps a book for offline.</p>
+          <div class="btn-row">
+            <button type="button" class="btn ghost" onClick={() => setSm(null)}>
+              Cancel
+            </button>
+            <button class="btn primary" disabled={busy === 'smb' || !sm.host.trim() || !(sm.share.trim() || /[\\/]/.test(sm.host.replace(/^smb:\/\//i, '')))}>
+              {busy === 'smb' ? <span class="spinner small" /> : 'Connect'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div class="set-row">
+          <div>
+            <b>{d.smbs?.length ? 'Add a home share' : 'Home share'}</b>
+            <small>{cd.smbAvailable() ? 'A NAS or a computer\'s shared folder (Synology, QNAP, Windows, Mac)' : 'In the Audiohub app (Android / iPhone)'}</small>
+          </div>
+          <button class="pill small" disabled={!cd.smbAvailable()} onClick={() => setSm({ host: '', share: '', user: '', pass: '', name: '', guest: false })}>
+            {d.smbs?.length ? 'Add' : 'Connect'}
           </button>
         </div>
       )}

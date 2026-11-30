@@ -51,7 +51,9 @@ jobs:
           npm pkg set "dependencies.inkwell-downloads-ios=file:ios-plugins/downloads"
           # iPhone-only: Apple's own voices (Enhanced / Premium too) for reading aloud and Listen.
           npm pkg set "dependencies.inkwell-tts-ios=file:ios-plugins/tts"
-          npm i --install-links --no-audit --no-fund "@capacitor/ios@$CORE" ./ios-plugins/transcribe ./ios-plugins/files ./ios-plugins/player ./ios-plugins/unpack ./ios-plugins/mail ./ios-plugins/downloads ./ios-plugins/tts
+          # iPhone-only: home shares (SMB) through AMSMB2, the same calls as Android's InkwellSmb.
+          npm pkg set "dependencies.inkwell-smb-ios=file:ios-plugins/smb"
+          npm i --install-links --no-audit --no-fund "@capacitor/ios@$CORE" ./ios-plugins/transcribe ./ios-plugins/files ./ios-plugins/player ./ios-plugins/unpack ./ios-plugins/mail ./ios-plugins/downloads ./ios-plugins/tts ./ios-plugins/smb
 
       - name: Build the screens
         env:
@@ -85,7 +87,7 @@ jobs:
           pb "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true"
           pb "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent bool true"
           pb "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true"
-          pb "Add :NSLocalNetworkUsageDescription string Audiohub connects to your home server (Audiobookshelf, qBittorrent)."
+          pb "Add :NSLocalNetworkUsageDescription string Audiohub connects to your home server (Audiobookshelf, qBittorrent, SABnzbd, shared folders)."
           pb "Add :NSMicrophoneUsageDescription string Ask questions about your book by voice, and record your own voice notes in a book."
           pb "Add :NSSpeechRecognitionUsageDescription string Shows the words of your audiobook as it plays (Text), and lets you ask questions by voice."
           pb "Add :ITSAppUsesNonExemptEncryption bool false"

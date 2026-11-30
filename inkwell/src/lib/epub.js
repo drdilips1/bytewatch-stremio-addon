@@ -581,7 +581,7 @@ async function loadEbook(book, signal, forBook = null) {
   // Direct links (reopened from Continue): the saved link is all we need.
   if (!file && book.ebookUrl) file = { name: book.ebookName || 'book.epub', format: book.ebookFormat || 'EPUB', resolve: async () => book.ebookUrl };
   // An ebook in your WebDAV / Dropbox folders.
-  const drive = book.source === 'wd' || book.source === 'dbx' ? await import('../sources/clouddrive.js') : null;
+  const drive = book.source === 'wd' || book.source === 'dbx' || book.source === 'smb' ? await import('../sources/clouddrive.js') : null;
   if (!file && drive && book.file) file = { name: book.ebookName, format: book.ebookFormat || 'EPUB', resolve: () => drive.ebookLink(book) };
   if (!file) {
     const d = await cloudDetails({ ...book, uid: book.uid.replace(/#ebook$/, ''), kind: 'text' });

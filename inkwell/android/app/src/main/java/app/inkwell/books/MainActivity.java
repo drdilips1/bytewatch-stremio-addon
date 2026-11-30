@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InkwellReadAloudPlugin.class);
         registerPlugin(InkwellListenPlugin.class);
         registerPlugin(InkwellLocalPlugin.class);
+        registerPlugin(InkwellSmbPlugin.class);
         super.onCreate(savedInstanceState);
         keepAwakeInBackground();
         voice(getIntent());

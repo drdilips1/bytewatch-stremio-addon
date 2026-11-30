@@ -8,7 +8,7 @@ import { persisted, useStore } from '../lib/store.js';
 import { absSrc, cloud, localSrc, enabled } from '../sources/index.js';
 import { MORE, moreConnected, moreLibrary } from '../sources/moredebrid.js';
 import { opdsCatalogs } from '../screens/Opds.jsx';
-import { webdavs, dropboxConnected, library as driveLibrary, drives } from '../sources/clouddrive.js';
+import { webdavs, smbs, dropboxConnected, library as driveLibrary, drives } from '../sources/clouddrive.js';
 
 const moreServices = () => Object.entries(MORE).filter(([p, m]) => moreConnected(p) && enabled(m.source));
 const audioOnly = (load) => () => load().then((list) => (list || []).filter((b) => b.kind !== 'text'));
@@ -22,6 +22,8 @@ function yourSources() {
   if (absSrc.connected() && enabled('abs')) out.push({ k: 'abs', icon: 'server', name: 'Your server', sub: 'Audiobookshelf · your whole library', load: absSrc.all });
   // One tile per WebDAV address (TorBox, Nextcloud…), named as you named it.
   for (const w of webdavs()) out.push({ k: 'wd:' + w.id, icon: 'cloud', name: w.name, sub: `Your ${w.name} folders · WebDAV`, load: () => driveLibrary('wd', w.id) });
+  // One tile per home share (SMB), as you named it.
+  for (const x of smbs()) out.push({ k: 'smb:' + x.id, icon: 'home', name: x.name, sub: `${x.host} / ${x.share} · home share`, load: () => driveLibrary('smb', x.id) });
   if (dropboxConnected()) out.push({ k: 'dbx', icon: 'cloud', name: 'Dropbox', sub: 'Your Dropbox folders', load: () => driveLibrary('dbx') });
   return out;
 }

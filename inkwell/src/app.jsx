@@ -124,6 +124,8 @@ export function App() {
     // Hand new cloud audiobooks to the home server, if that's switched on.
     const go = () => qbit.autoForward().then((msg) => msg && toast(msg));
     const t = setTimeout(go, 4000);
+    // Usenet sent home (SABnzbd / NZBGet) still downloading: keep an eye on it (rescans when done).
+    import('./sources/homenzb.js').then((h) => (h.homeSent.get().items || []).some((x) => x.state !== 'done' && x.state !== 'failed') && h.watchHome(toast));
     const onResume = () => document.visibilityState === 'visible' && go();
     document.addEventListener('visibilitychange', onResume);
     // Also every 5 minutes while the app is open (auto-send runs at most every 3).

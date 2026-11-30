@@ -7,12 +7,15 @@ import { persisted } from '../lib/store.js';
 import { parsePropfind, groupBooks, AUDIO_FILE } from '../lib/clouddrive-core.js';
 
 const Web = registerPlugin('InkwellWeb');
+const Smb = registerPlugin('InkwellSmb');
 const ANDROID = Capacitor.getPlatform() === 'android';
 
 // webdavs: [{ id, name, url, user, pass, folders: [url], books, scannedAt }] — as many addresses as
 //   you like (TorBox, Nextcloud, a NAS…; user, 30 Nov). The old single `webdav` moves in as the first.
 // dropbox: { key, refresh, access, expires, folders: [path], books, scannedAt }; dropboxPending: { key, verifier }
-export const drives = persisted('cloudDrives', { webdavs: [], dropbox: null, dropboxPending: null });
+// smbs: [{ id, name, host, share, user, pass, domain, folders: [path], books, scannedAt }] — home shares
+//   (a NAS or a computer's shared folder, SMB 2/3) through the app's InkwellSmb plugin (Batch 7).
+export const drives = persisted('cloudDrives', { webdavs: [], smbs: [], dropbox: null, dropboxPending: null });
 {
   const d = drives.get();
   if (d.webdav || !Array.isArray(d.webdavs)) {
@@ -42,6 +45,10 @@ export const davHeaders = (of) => {
   return w ? basic(w.user, w.pass) : {};
 };
 export const webdavConnected = () => webdavs().length > 0;
+export const smbs = () => drives.get().smbs || [];
+export const smbOf = (id) => smbs().find((x) => x.id === id);
+export const smbConnected = () => smbs().length > 0;
+export const smbAvailable = () => Capacitor.isPluginAvailable('InkwellSmb');
 export const dropboxConnected = () => !!drives.get().dropbox?.refresh;
 
 // ---- WebDAV ---------------------------------------------------------------------
@@ -87,6 +94,68 @@ async function walkDav(root, auth) {
     }
   }
   return files;
+}
+
+// ---- Home shares (SMB) ------------------------------------------------------------
+const signIn = (x) => ({ host: x.host, share: x.share, user: x.user || '', pass: x.pass || '', domain: x.domain || '' });
+/** A share folder's contents ("" = the share's top): [{ id: path, name, dir, size }]. */
+export async function smbList(x, path = '') {
+  if (!smbAvailable()) throw new Error('Home shares work in the Audiohub app (Android / iPhone)');
+  const { items } = await Smb.list({ ...signIn(x), path });
+  return (items || []).map((e) => ({ id: path ? `${path}/${e.name}` : e.name, name: e.name, dir: !!e.dir, size: Number(e.size) || 0 }));
+}
+/**
+ * What you typed → { host, share }: "192.168.1.20" + "Media", "smb://nas.local/Media",
+ * "\\\\NAS\\Media\\Books" (a deeper path keeps only the share; you pick folders after).
+ */
+export function smbAddress(host, share = '') {
+  const parts = String(host || '').trim().replace(/^smb:\/\//i, '').replace(/\\/g, '/').replace(/^\/+/, '').split('/').filter(Boolean);
+  const sh = String(share || '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').split('/')[0] || parts[1] || '';
+  return { host: parts[0] || '', share: sh };
+}
+/** Add a home share (checked first). Returns its id. */
+export async function connectSmb({ host, share, user = '', pass = '', name = '' }) {
+  const a = smbAddress(host, share);
+  if (!a.host) throw new Error('Type the computer or NAS address (e.g. 192.168.1.20)');
+  if (!a.share) throw new Error('Type the shared folder name (e.g. Media)');
+  const u = String(user).trim();
+  const domain = u.includes('\\') ? u.split('\\')[0] : '';
+  const cfg = { ...a, user: domain ? u.split('\\')[1] : u, pass, domain };
+  if (smbs().some((x) => x.host.toLowerCase() === cfg.host.toLowerCase() && x.share.toLowerCase() === cfg.share.toLowerCase() && x.user === cfg.user)) throw new Error('That share is already added');
+  await smbList(cfg, ''); // must open
+  const id = 's' + Date.now().toString(36);
+  drives.set((d) => ({ ...d, smbs: [...(d.smbs || []), { id, name: String(name).trim().slice(0, 40) || cfg.share, ...cfg, folders: [], books: [], scannedAt: 0 }] }));
+  return id;
+}
+async function walkSmb(x, root) {
+  const files = [];
+  const last = (p) => String(p).split('/').pop() || x.share;
+  const queue = [{ path: root, name: last(root), parent: '', parentName: '', depth: 0 }];
+  for (let n = 0; queue.length && n < 500; n++) {
+    const f = queue.shift();
+    for (const e of await smbList(x, f.path)) {
+      if (e.dir) {
+        if (f.depth < 4) queue.push({ path: e.id, name: e.name, parent: f.path, parentName: f.name, depth: f.depth + 1 });
+      } else files.push({ id: e.id, name: e.name, size: e.size, folder: f.path, folderName: f.name, parent: f.parent, parentName: f.parentName });
+    }
+  }
+  return files;
+}
+// The app's own small server hands share files to the player / downloads / reader as http links
+// (127.0.0.1 with a random token). Started on first use; told again when shares change.
+let smbBase = null;
+drives.subscribe?.(() => (smbBase = null));
+async function smbUrl(server, path) {
+  if (!smbAvailable()) throw new Error('Home shares play in the Audiohub app (Android / iPhone)');
+  if (!smbBase) smbBase = Smb.serve({ servers: smbs().map((x) => ({ id: x.id, ...signIn(x) })) }).then((r) => r.base);
+  let base;
+  try {
+    base = await smbBase;
+  } catch (e) {
+    smbBase = null;
+    throw e;
+  }
+  return `${base}/${encodeURIComponent(server)}/${String(path).split('/').map(encodeURIComponent).join('/')}`;
 }
 
 // ---- Dropbox --------------------------------------------------------------------
@@ -157,9 +226,15 @@ export const dbxLink = async (path) => (await dbx('/files/get_temporary_link', {
 
 // ---- both -------------------------------------------------------------------------
 // A drive's settings: Dropbox, or one WebDAV address (`id`).
-const cfgOf = (src, id) => (src === 'wd' ? webdavOf(id) : drives.get().dropbox);
+const LIST = { wd: 'webdavs', smb: 'smbs' };
+const cfgOf = (src, id) => (src === 'wd' ? webdavOf(id) : src === 'smb' ? smbOf(id) : drives.get().dropbox);
 const update = (src, id, patch) =>
-  drives.set((d) => (src === 'wd' ? { ...d, webdavs: d.webdavs.map((w) => (w.id === id ? { ...w, ...patch } : w)) } : { ...d, dropbox: { ...d.dropbox, ...patch } }));
+  drives.set((d) => (LIST[src] ? { ...d, [LIST[src]]: (d[LIST[src]] || []).map((w) => (w.id === id ? { ...w, ...patch } : w)) } : { ...d, dropbox: { ...d.dropbox, ...patch } }));
+/** Rename a WebDAV address or home share. */
+export const renameDrive = (src, id, name) => {
+  const w = cfgOf(src, id);
+  if (w) update(src, id, { name: String(name).trim().slice(0, 40) || w.name });
+};
 /** Folders you picked → their books, kept until the next scan. */
 export async function scan(src, onStatus = () => {}, id) {
   const cfg = cfgOf(src, id);
@@ -168,26 +243,32 @@ export async function scan(src, onStatus = () => {}, id) {
   const files = [];
   for (const f of cfg.folders) {
     onStatus(`Looking in ${decodeURIComponent(String(f).replace(/\/+$/, '').split('/').pop() || f)}…`);
-    files.push(...(src === 'wd' ? await walkDav(f, basic(cfg.user, cfg.pass)) : await walkDbx(f)));
+    files.push(...(src === 'wd' ? await walkDav(f, basic(cfg.user, cfg.pass)) : src === 'smb' ? await walkSmb(cfg, f) : await walkDbx(f)));
   }
-  const books = groupBooks(files, src).map((b) => (src === 'wd' ? { ...b, server: id } : b));
+  // Share paths repeat between shares: a home share's books carry its id in their uid.
+  const books = groupBooks(files, src).map((b) => (src === 'wd' ? { ...b, server: id } : src === 'smb' ? { ...b, server: id, uid: b.uid.replace(/^smb:/, `smb:${id}/`) } : b));
   update(src, id, { books, scannedAt: Date.now() });
   return books;
 }
 export const setFolders = (src, folders, id) => update(src, id, { folders });
-export const disconnect = (src, id) => drives.set((d) => (src === 'wd' ? { ...d, webdavs: d.webdavs.filter((w) => w.id !== id) } : { ...d, dropbox: null }));
+export const disconnect = (src, id) => drives.set((d) => (LIST[src] ? { ...d, [LIST[src]]: (d[LIST[src]] || []).filter((w) => w.id !== id) } : { ...d, dropbox: null }));
 /** A drive's books: Dropbox, every WebDAV address, or one (`id`). */
-export const library = async (src, id) => (src === 'wd' ? (id ? webdavOf(id)?.books || [] : webdavs().flatMap((w) => w.books || [])) : drives.get().dropbox?.books || []);
-const allBooks = () => [...webdavs().flatMap((w) => w.books || []), ...(drives.get().dropbox?.books || [])];
+export const library = async (src, id) => {
+  if (!LIST[src]) return drives.get().dropbox?.books || [];
+  const all = drives.get()[LIST[src]] || [];
+  return id ? all.find((w) => w.id === id)?.books || [] : all.flatMap((w) => w.books || []);
+};
+const allBooks = () => [...webdavs().flatMap((w) => w.books || []), ...smbs().flatMap((w) => w.books || []), ...(drives.get().dropbox?.books || [])];
 
 /** An ebook's file link: WebDAV's address (fetched with your sign-in), Dropbox's short link. */
-export const ebookLink = (book) => (book.source === 'wd' ? Promise.resolve(book.file) : dbxLink(book.file));
+export const ebookLink = (book) => (book.source === 'wd' ? Promise.resolve(book.file) : book.source === 'smb' ? smbUrl(book.server, book.file) : dbxLink(book.file));
 
 async function details(book) {
   const b = allBooks().find((x) => x.uid === book.uid) || book;
   if (b.kind === 'text') return { ...book, ...b };
   if (!b.files?.length) throw new Error('This book is no longer in your cloud folders — scan again in Settings → Cloud storage');
   const wd = b.source === 'wd';
+  const smb = b.source === 'smb' ? await Promise.all(b.files.map((f) => smbUrl(b.server, f.id))) : null;
   return {
     ...book,
     ...b,
@@ -196,7 +277,7 @@ async function details(book) {
       index: i,
       size: f.size || 0,
       ext: (AUDIO_FILE.exec(f.name) || [])[1]?.toLowerCase(), // Dropbox's links carry no file type
-      ...(wd ? { url: f.id, headers: davHeaders(b) } : { resolve: () => dbxLink(f.id) }),
+      ...(wd ? { url: f.id, headers: davHeaders(b) } : smb ? { url: smb[i] } : { resolve: () => dbxLink(f.id) }),
     })),
   };
 }
@@ -205,4 +286,5 @@ const searchIn = (src) => async (q) => {
   return (await library(src)).filter((b) => w.every((x) => `${b.title} ${b.author}`.toLowerCase().includes(x)));
 };
 export const webdavSrc = { search: searchIn('wd'), details, connected: webdavConnected };
+export const smbSrc = { search: searchIn('smb'), details, connected: smbConnected };
 export const dropboxSrc = { search: searchIn('dbx'), details, connected: dropboxConnected };

@@ -469,7 +469,7 @@ back to Psychology, Science and History. Recommended rows are non-fiction only. 
 - No builds until credits are back.
 
 ## Usenet (noted 17 Nov, requested on Reddit) — both apps
-- ✓ (21 Nov, Audiohub+, not yet built) Easynews (search + play with sign-in, multi-part grouped) and Newznab indexers → TorBox Usenet; book-page Usenet box; Settings → Usenet. Not yet: SABnzbd / NZBGet, AudioYam.
+- ✓ (21 Nov, Audiohub+, not yet built) Easynews (search + play with sign-in, multi-part grouped) and Newznab indexers → TorBox Usenet; book-page Usenet box; Settings → Usenet. SABnzbd / NZBGet ✓ (30 Nov, Batch 7, not yet built: Home button, Settings → Usenet → Home downloader, rescans the home share when done). Not yet: AudioYam.
 - Settings: add a Newznab indexer (URL + API key); several allowed. Asked for: NZBgeek, NinjaCentral,
   Treasure Maps (check it is Newznab).
 - Search the audiobook (3030) and ebook (7020) categories; results on the book page beside the others,
@@ -566,7 +566,7 @@ Seen in a TV app (cast circles, ratings row, show details, trailers, More like t
   - **Bookmark button on the lock screen / notification** (with the lock-screen controls above).
   - **Auto-update Goodreads / Hardcover** when you start or finish a book, with choices of when and what (Hardcover status sync exists; Goodreads has no open API — likely Hardcover only, Goodreads via its export file).
   - **Combine / split files into one book** by hand (pick files → "these are one book", or split a big file at chapters) for phone folders and downloads.
-  - **SMB / WebDAV on the home network**, especially for iPhone (with Cloud storage above).
+  - **SMB / WebDAV on the home network**, especially for iPhone (with Cloud storage above). ✓ SMB (30 Nov, Batch 7, not yet built): Settings → Cloud storage → Home shares, Android (smbj) + iPhone (AMSMB2 3.4.0).
   - **Group / filter the library by category and tags** (tags exist; add a filter row and grouping in Library).
   - **Download a book from an RSS feed** (LibriVox, Audiobookshelf and private feeds give a book as an RSS feed): paste the feed → its files as one book (the podcast feed reader can be reused), stream or download.
   - Wishlist (far off): pause when a smartwatch says you're asleep; replace phrases like "he said" with your own clip; crackle / pop reduction for old tape recordings.

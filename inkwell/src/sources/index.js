@@ -1,6 +1,6 @@
 import * as se from './standardebooks.js';
 import { madeBook, isRss, madeDetails } from '../lib/madebooks.js';
-import { webdavSrc, dropboxSrc } from './clouddrive.js';
+import { webdavSrc, dropboxSrc, smbSrc } from './clouddrive.js';
 import { mergeMeta } from '../lib/mergemeta.js';
 import * as ia from './archive.js';
 import * as lv from './librivox.js';
@@ -40,6 +40,7 @@ export const SOURCES = {
   gbk: { name: 'Google Books', short: 'Google Books', hue: 220, kind: 'Discover', blurb: 'Listings for almost every book in print', impl: googleBooks },
   loc: { name: 'On this phone', short: 'Phone', hue: 160, kind: 'Listen', blurb: 'Audiobook files already on your phone', impl: localSrc },
   wd: { name: 'WebDAV', short: 'WebDAV', hue: 175, kind: 'Listen', blurb: 'Your books in Nextcloud, Synology, pCloud and other WebDAV storage', impl: webdavSrc },
+  smb: { name: 'Home share', short: 'Home share', hue: 150, kind: 'Listen', blurb: 'Your books in a NAS or computer shared folder (SMB)', impl: smbSrc },
   dbx: { name: 'Dropbox', short: 'Dropbox', hue: 214, kind: 'Listen', blurb: 'Your books in your Dropbox', impl: dropboxSrc },
   abs: { name: 'Audiobookshelf', short: 'My Server', hue: 265, kind: 'Listen', blurb: 'Your self-hosted audiobook server', impl: absSrc },
   tb: { name: 'TorBox', short: 'TorBox', hue: 130, kind: 'Cloud', blurb: 'Stream audiobooks from your TorBox cloud', impl: cloud },
@@ -168,6 +169,7 @@ export function searchAll(term, onResult) {
     ['tb', () => cloud.search(term).then((r) => r.filter((b) => b.source === 'tb')), cloud.tbConnected()],
     ['wd', () => webdavSrc.search(term), webdavSrc.connected()],
     ['dbx', () => dropboxSrc.search(term), dropboxSrc.connected()],
+    ['smb', () => smbSrc.search(term), smbSrc.connected()],
     ['rd', () => cloud.search(term).then((r) => r.filter((b) => b.source === 'rd')), cloud.rdConnected()],
     ['addon', () => addonSrc.search(term), true],
     ['ia', () => ia.search(term), true],
@@ -313,7 +315,7 @@ export async function findOwned(book) {
   const cloudHits = (enabled('tb') && cloud.tbConnected()) || (enabled('rd') && cloud.rdConnected()) ? await safe(cloud.search(plain)) : [];
   const server = await Promise.race([serverJob, late(cloudHits.length ? 4000 : 12000)]);
   // Your WebDAV / Dropbox folders count as your cloud too (already scanned: no waiting).
-  const drives = [...(webdavSrc.connected() ? await webdavSrc.search(plain).catch(() => []) : []), ...(dropboxSrc.connected() ? await dropboxSrc.search(plain).catch(() => []) : [])].filter((b) => b.kind !== 'text');
+  const drives = [...(webdavSrc.connected() ? await webdavSrc.search(plain).catch(() => []) : []), ...(dropboxSrc.connected() ? await dropboxSrc.search(plain).catch(() => []) : []), ...(smbSrc.connected() ? await smbSrc.search(plain).catch(() => []) : [])].filter((b) => b.kind !== 'text');
   return { server: byTitle(server), cloud: byTitle([...cloudHits, ...drives]) };
 }
 

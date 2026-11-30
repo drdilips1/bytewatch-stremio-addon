@@ -1,6 +1,9 @@
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { OpdsCard } from '../components/opds-card.jsx';
 import { CloudDrivesCard } from '../components/cloud-drives-card.jsx';
+import * as cd from '../sources/clouddrive.js';
+import * as hn from '../sources/homenzb.js';
+import * as player from '../lib/player.js';
 import { createContext } from 'preact';
 import { nav, useBackClose } from '../lib/nav.js';
 import { GROUPS, groupOf, soloGroup } from '../lib/settingsgroups.js';
@@ -232,7 +235,133 @@ function UsenetCard() {
           {busy === 'ix' ? <span class="spinner" /> : <Icon name="plus" size={16} />} Add indexer
         </button>
       </form>
-      <p class="muted small">Indexer results are sent to TorBox's Usenet downloader (connect TorBox above), then play like any TorBox book.</p>
+      <p class="muted small">Indexer results are sent to TorBox's Usenet downloader (connect TorBox above), then play like any TorBox book — or home, below.</p>
+      <HomeNzbCard />
+    </>
+  );
+}
+
+/** Usenet → your own SABnzbd / NZBGet; finished books show up in a home share you pick (Batch 7). */
+function HomeNzbCard() {
+  const c = useStore(hn.homeNzb);
+  const sent = useStore(hn.homeSent).items || [];
+  const d = useStore(cd.drives);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState('');
+  useEffect(() => {
+    hn.refreshHome().catch(() => {});
+    hn.watchHome(toast);
+  }, []);
+  const places = [...(d.smbs || []).map((x) => ({ k: 'smb:' + x.id, name: `${x.name} (home share)` })), ...(d.webdavs || []).map((x) => ({ k: 'wd:' + x.id, name: `${x.name} (WebDAV)` }))];
+  const f = form || c;
+  const set = (patch) => setForm({ ...f, ...patch });
+  const play = async (item) => {
+    setBusy(item.id);
+    try {
+      const b = await hn.bookFor(item);
+      if (!b) throw new Error('Not found in that place yet — scan it in Cloud storage');
+      const { getDetails } = await import('../sources/index.js');
+      nav.openOverlay('player');
+      player.playBook(await getDetails(b), { exact: true });
+    } catch (e) {
+      toast(e.message);
+    }
+    setBusy('');
+  };
+  const STATE = { queued: 'Waiting', downloading: 'Downloading', working: 'Unpacking', done: 'Done', failed: 'Failed' };
+  return (
+    <>
+      <b class="set-sub">Home downloader (SABnzbd / NZBGet)</b>
+      <form
+        class="set-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const next = { ...f, url: f.url.trim(), lanUrl: f.lanUrl.trim(), apikey: (f.apikey || '').trim(), user: (f.user || '').trim(), category: (f.category || '').trim() };
+          const prev = hn.homeNzb.get();
+          hn.homeNzb.set(next);
+          setBusy('test');
+          try {
+            toast(`${await hn.testHome()} — connected`);
+            setForm(null);
+          } catch (err) {
+            hn.homeNzb.set(prev);
+            toast(err.message);
+          }
+          setBusy('');
+        }}
+      >
+        <div class="chips">
+          {Object.entries(hn.KINDS).map(([k, name]) => (
+            <button type="button" class={'pill small' + (f.kind === k ? ' active' : '')} onClick={() => set({ kind: k })}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <input value={f.lanUrl} placeholder={`Address on home Wi-Fi (e.g. http://192.168.1.20:${f.kind === 'nzbget' ? 6789 : 8080})`} inputMode="url" autocapitalize="off" autocorrect="off" spellcheck={false} onInput={(e) => set({ lanUrl: e.currentTarget.value })} />
+        <input value={f.url} placeholder="Address away from home (Tailscale), optional" inputMode="url" autocapitalize="off" autocorrect="off" spellcheck={false} onInput={(e) => set({ url: e.currentTarget.value })} />
+        {f.kind === 'nzbget' ? (
+          <>
+            <input value={f.user} placeholder="ControlUsername" autocapitalize="off" autocorrect="off" spellcheck={false} onInput={(e) => set({ user: e.currentTarget.value })} />
+            <input type="password" value={f.pass} placeholder="ControlPassword (kept on this phone)" onInput={(e) => set({ pass: e.currentTarget.value })} />
+          </>
+        ) : (
+          <input type="password" value={f.apikey} placeholder="API key (Config → General; kept on this phone)" autocapitalize="off" autocorrect="off" spellcheck={false} onInput={(e) => set({ apikey: e.currentTarget.value })} />
+        )}
+        <input value={f.category} placeholder="Category (e.g. audiobooks)" autocapitalize="off" autocorrect="off" spellcheck={false} onInput={(e) => set({ category: e.currentTarget.value })} />
+        <label class="muted small">Finished books show up in</label>
+        <select value={f.dest} onChange={(e) => set({ dest: e.currentTarget.value })}>
+          <option value="">Nowhere here (Audiobookshelf picks them up)</option>
+          {places.map((p) => (
+            <option value={p.k}>{p.name}</option>
+          ))}
+        </select>
+        {!places.length && <p class="muted small">Add the share your downloader saves into under Cloud storage (Home shares), then tick its finished folder.</p>}
+        <div class="btn-row">
+          {hn.homeOn() && (
+            <button type="button" class="btn ghost" onClick={() => confirm(`Remove ${hn.homeName()}?`) && (hn.homeNzb.set({ kind: 'sab', url: '', lanUrl: '', apikey: '', user: '', pass: '', category: 'audiobooks', dest: '' }), setForm(null))}>
+              Remove
+            </button>
+          )}
+          <button class="btn primary" disabled={busy === 'test' || !(f.lanUrl.trim() || f.url.trim()) || (f.kind === 'nzbget' ? !(f.user || '').trim() : !(f.apikey || '').trim())}>
+            {busy === 'test' ? <span class="spinner" /> : 'Save and test'}
+          </button>
+        </div>
+      </form>
+      {sent.length > 0 && (
+        <>
+          <b class="set-sub">Sent home</b>
+          {sent.slice(0, 10).map((x) => (
+            <div class="set-row">
+              <div>
+                <b>{x.title}</b>
+                <small>
+                  {STATE[x.state] || x.state}
+                  {x.state === 'downloading' && x.sizeMB ? ` · ${Math.round(x.sizeMB - x.leftMB)} MB of ${Math.round(x.sizeMB)} MB` : ''}
+                  {x.note ? ` · ${x.note}` : ''}
+                </small>
+                {x.state === 'downloading' && (
+                  <div class="home-prog">
+                    <i style={{ width: `${Math.min(100, x.pct || 0)}%` }} />
+                  </div>
+                )}
+              </div>
+              {x.state === 'done' && c.dest && (
+                <button class="pill small active" disabled={!!busy} onClick={() => play(x)}>
+                  {busy === x.id ? <span class="spinner small" /> : <Icon name="play" size={14} />} Play
+                </button>
+              )}
+              {x.state === 'failed' && (
+                <button class="pill small" disabled={!!busy} onClick={() => hn.sendHome(x.nzb, x.title).then(() => toast('Sent again'), (e) => toast(e.message))}>
+                  Retry
+                </button>
+              )}
+            </div>
+          ))}
+          <button class="link-btn" onClick={() => hn.homeSent.set({ items: sent.filter((x) => x.state !== 'done' && x.state !== 'failed') })}>
+            Clear finished
+          </button>
+        </>
+      )}
     </>
   );
 }
@@ -2020,7 +2149,7 @@ export function Settings() {
       <Section icon="server" title="Audiobookshelf" keys="server files library abs sign in">
         <AbsCard />
       </Section>
-      <Section icon="cloud" title="Cloud storage" keys="cloud storage webdav dropbox nextcloud owncloud synology pcloud koofr box drive">
+      <Section icon="cloud" title="Cloud storage" keys="cloud storage webdav dropbox nextcloud owncloud synology pcloud koofr box drive smb samba nas share home shared folder qnap windows">
         <CloudDrivesCard />
       </Section>
       <Section icon="library" title="OPDS catalogs" keys="opds calibre calibre-web kavita komga cops ebook server catalog library">
@@ -2049,7 +2178,7 @@ export function Settings() {
         </Section>
       ))}
       <PreferredDebrid />
-      <Section icon="cloud" title="Usenet (Easynews, indexers)" keys="usenet easynews newznab nzb nzbgeek ninja ninjacentral treasure maps indexer german">
+      <Section icon="cloud" title="Usenet (Easynews, indexers)" keys="usenet easynews newznab nzb nzbgeek ninja ninjacentral treasure maps indexer german sabnzbd nzbget home downloader">
         <UsenetCard />
       </Section>
       <Section icon="search" title="Finding your books" keys="order phone cloud server first copy">

@@ -14213,3 +14213,9 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .feed-chapters li { padding: 5px 0; border-bottom: 1px solid var(--border); }
 .feed-chapters li i { float: right; font-style: normal; color: var(--muted); font-size: 12px; }
 .now-pick .cb-text b { font-weight: 600; }
+
+/* Settings → Cloud storage: "Home shares (SMB)" heading (Batch 7). */
+.drive-head { margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+/* Settings → Usenet → Sent home: download progress (Batch 7). */
+.home-prog { height: 4px; border-radius: 2px; background: var(--border); margin-top: 5px; overflow: hidden; }
+.home-prog i { display: block; height: 100%; background: var(--accent); }
