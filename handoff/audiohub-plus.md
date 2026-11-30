@@ -449,3 +449,7 @@ Committed, NOT pushed yet (rules: ask "Push?" first). Nothing built since Androi
 - Still pending from before (not in any build): podcast search fix 282711b, Library top grid + several WebDAV (7a4005d), Batch 4 (Java / Swift not compiled yet — check both build logs first), and the user's answers on the 1.0.268 checklist + Batch 4 test items.
 - Next: Batch 6 (First run: welcome screen + setup, after a reinstall, listening plans + suggestions by time of day) in a fresh window.
 - **Bug for Batch 6 (user, 30 Nov):** Audiohub+ crashes opening very large EPUB textbooks (~500 MB). Fix in Batch 6 first: likely the whole file is read into memory (fetch → ArrayBuffer → unzip all → one big HTML string in epub.js / loadCloudEbook / Reader). Look at reading the ZIP lazily (only the OPF + the chapter being shown, images on demand / downscaled), not keeping the bytes in memory or localStorage, and a clear message instead of a crash when a book is too big. Check both Android and iPhone.
+
+## Batch 6 notes (30 Nov, in progress)
+- **On hold (user, 30 Nov: "people don't like too much walk around"):** welcome screen + setup, and Welcome back after a reinstall (remembered folders, backup reminder). Drawn in mock-up https://claude.ai/artifact/VzaQWsjf63JPsH7X51g5eY parts 1–2; don't build unless asked.
+- Still to do in Batch 6: listening plans + suggestions by time of day (mock-up part 3), waiting for the user's OK.
