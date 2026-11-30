@@ -45,13 +45,37 @@ function follow(elements, { onIndex, onDone, onError, onState } = {}) {
   return ctl;
 }
 
+// A big book's text in one message to the native engine is more than the app's memory (Narrato hit
+// the same with a 61,000-paragraph book). Big books go over a window at a time: the paragraphs outside
+// it are sent empty (so the numbers still match the page), and the next window follows at its end.
+const BIG = 3000;
+const WINDOW = 1500;
+
 function nativeReadAloud(elements, from, handlers, meta) {
   // meta.paras / meta.voice: what to say and in which voice, when not the page as shown (a translation).
-  const paras = meta?.paras || elements.map((el) => blockText(el));
+  const all = meta?.paras || null;
+  const textOf = (i) => (all ? all[i] || '' : blockText(elements[i]));
+  const total = all ? all.length : elements.length;
   const chapters = [];
   elements.forEach((el, i) => /^H[1-3]$/.test(el.tagName) && chapters.push({ para: i, title: speakable(el.textContent).slice(0, 80) }));
-  const ctl = follow(elements, handlers);
-  Reader.start({ uid: meta?.uid || '', title: meta?.title || '', paras, from, chapters, rate: ttsCfg.get().rate || 1, voice: meta?.voice || voiceSpec() }).catch((e) => handlers.onError?.(e));
+  const big = total > BIG;
+  let lo = 0;
+  let hi = total;
+  const start = (at) => {
+    if (big) (lo = at), (hi = Math.min(total, at + WINDOW));
+    const paras = big ? Array.from({ length: hi }, (_, i) => (i < lo ? '' : textOf(i))) : Array.from({ length: total }, (_, i) => textOf(i));
+    Reader.start({ uid: meta?.uid || '', title: meta?.title || '', paras, from: at, chapters, rate: ttsCfg.get().rate || 1, voice: meta?.voice || voiceSpec() }).catch((e) => handlers.onError?.(e));
+  };
+  // "finished" comes with every state message until the next window starts: act on it once.
+  let next = false;
+  const onState = (st) => (!st.finished && (next = false), handlers.onState?.(st));
+  const onDone = () => (next ? null : big && hi < total ? ((next = true), start(hi)) : handlers.onDone?.());
+  const ctl = follow(elements, { ...handlers, onState, onDone });
+  if (big) {
+    const seek = ctl.seek;
+    ctl.seek = (i) => (i >= lo && i < hi ? seek(i) : start(i));
+  }
+  start(from);
   return ctl;
 }
 
