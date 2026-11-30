@@ -45,3 +45,20 @@
   is shared by Audiohub+, Hearth, Duet and Audibrisk — say so before changing it).
 - After a build: report the version and link; if an iPhone build queues for lack of a Mac runner
   (private repo minutes), say so and don't re-run.
+
+## Credit efficiency (all apps, from 30 Nov 2026)
+
+1. Inspect only the files the task needs; never scan the whole project unless truly necessary.
+2. Skip node_modules, build folders, generated files and caches.
+3. Reuse existing architecture, components, functions and utilities; no needless rewrites of working code.
+4. Don't modify unrelated files or add unnecessary dependencies.
+5. Short explanations, no repeated summaries; don't re-read files already read.
+6. Targeted tests first; a full build only when needed, and no redundant tests/builds.
+   ("Full build" = a local build in the session. GitHub builds still happen only on the user's "Build".)
+7. Missing information: ask one consolidated question rather than guess.
+8. Plan related changes together; make the smallest complete, reliable change.
+9. Never trade away functionality, security, accessibility or code quality to save credits.
+
+Workflow: inspect relevant code → find root cause / requirements → brief plan (mock-up first for UI
+changes) → implement the full feature → targeted validation → report changed files, tests and open
+issues briefly. Keep tool calls, file reads and conversation turns to a minimum.
