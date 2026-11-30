@@ -31,6 +31,10 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
   const [need, setNeed] = useState(false); // no speech model on this phone yet
   const index = useRef(null);
   const near = useRef(null);
+  // "Audio to here": the paragraph asked for. The first jump is an estimate (the share of the text
+  // before it), so it often started lines or pages early (30 Nov); once the narrator is found in
+  // the text, the audio is nudged to that paragraph — a few tries within a minute.
+  const aim = useRef(null); // { para, until, tries, wait }
   const lit = useRef(null);
   const touched = useRef(0);
   // The ebook linked to the audiobook that's playing (Get both, Read along, Change in Text) is
@@ -125,6 +129,19 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       lastFound = Date.now();
       quiet = 0;
       near.current = r.to;
+      const a = aim.current;
+      if (a && Date.now() > a.until) aim.current = null;
+      else if (a && Date.now() > a.wait) {
+        // Words between where the narrator is and the paragraph asked for; ~2.5 words a second.
+        const gap = (w.starts[a.para] ?? r.to) - r.to;
+        if (Math.abs(gap) <= 15 || a.tries >= 3) aim.current = null;
+        else {
+          a.tries++;
+          a.wait = Date.now() + 7000; // let the recogniser hear the new place first
+          player.seekGlobal(Math.max(0, player.globalTime() + gap / 2.5));
+          return;
+        }
+      }
       const el = list[bt.paraOf(w, r.to - 1)];
       if (!el) return;
       setStatus('');
@@ -161,6 +178,8 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
     const list = blocks();
     const i = Math.max(0, here ? here() : 0);
     const frac = paragraphFraction(list.map((el) => blockText(el).length), i);
+    aim.current = { para: i, until: Date.now() + 60000, tries: 0, wait: Date.now() + 5000 };
+    near.current = index.current?.w?.starts?.[i] ?? null;
     if (copy.playing) {
       const total = player.totalDuration();
       if (total > 0) player.seekGlobal(frac * total);

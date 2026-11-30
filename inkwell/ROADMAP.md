@@ -582,3 +582,13 @@ Large: cloud storage (mocked up) · Plex · SMB · Usenet to SABnzbd / NZBGet ·
 ## Built 29 Nov (Android 1.0.266 + iPhone)
 Read along (Read button, reader audio strip, Audiobook + ebook), Up next drag + Play next, your own auto-rewind, 0.5× speed, 1-minute skip back, shake to restart the sleep timer (Android), LibriVox readers / length, free library covers, Pause for another copy, copies named by source, smoother sheets, readable reader buttons, ebook download progress, not-the-same-ebook notice, summaries after the real book, backup that saves a file.
 - **Unpack .zip / .rar audiobooks from TorBox / Real-Debrid** (AudioYam issue #14 "auto unzip of audiobooks", 29 Nov): Audiohub+ already downloads and unpacks Mobilism archives on the phone (lib/unpack.js, Android + iPhone plugins) and plays them as a download; debrid.js still says archives "can't be streamed" (lines ~403 / ~488). Use unpackAndPlay for debrid archive books too (offer "Download & unpack"), then port to AudioYam.
+
+## Noted 30 Nov (user + GitHub issue Audiohub #15, tehrzky)
+- Exact ebook for an audiobook every time: after download, check the EPUB's own title/author/ISBN (OPF metadata) against the audiobook's; ISBN/ASIN from the catalogue when known; reject on mismatch.
+- Get both, optional: download the ebook for every audiobook in the library automatically, saved locally or to your cloud (ask which once).
+- Follow the audio: highlight the sentence (or line) being read, not the whole paragraph.
+- "Getting speech recognition ready…" is slow: show progress / time estimate so it doesn't look stuck.
+- Podcasts tab redesign (mock-up first): main buttons Queue + Download, the rest in ⋯ / long-press; one Filter & Sort row; tapping an in-progress episode plays it, show title/cover opens the show; long-press on show covers; show page sort newest/oldest + hide played; one card per show in progress, smaller cards option; podcast player: episode list, tap show title, auto-play next.
+- Podcast mix-ups (#15): Continue on an episode can say "no audiobook found"; Chapters on a podcast should open the show's episodes; Mark played should clear the progress bar.
+- Structure idea (#15): Home = Continue (audio, podcasts, ebooks) + new episodes; Discover = audiobooks, ebooks and podcasts (subscribed shows left out); Library = audiobooks, ebooks, podcasts; Podcasts tab could become Downloads/Queue.
+- Per-book volume boost (+dB), saved per book (#15).

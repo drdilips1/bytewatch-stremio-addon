@@ -10219,6 +10219,12 @@ button.notes-book-head {
 }
 
 /* ---- Long-press book actions ---- */
+/* The sheet shares its class with the book page's button row (a wrapping flex row), which put the
+   handle and the cover side by side — handle at the left, cover pushed right (30 Nov). A plain sheet. */
+.sheet.book-actions {
+  display: block;
+  padding: 10px 18px calc(var(--safe-bottom) + 24px);
+}
 .book-actions .ba-book {
   display: flex;
   align-self: stretch;

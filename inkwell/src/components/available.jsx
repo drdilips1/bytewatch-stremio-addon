@@ -9,7 +9,7 @@ import { getDetails, findOwned, localSrc, absSrc } from '../sources/index.js';
 import * as qb from '../sources/qbit.js';
 import { downloads } from '../lib/downloads.js';
 import { savedEbooks, cloudReaderBook, badEbooks, isBadEbook } from '../lib/epub.js';
-import { mainTitle, matches } from '../lib/match.js';
+import { mainTitle, matches, otherBook } from '../lib/match.js';
 import { useQuickSources, quickPlay, readerBookFor } from './source-results.jsx';
 import { wait } from '../lib/waitlist.js';
 import { surname } from '../lib/match.js';
@@ -83,7 +83,8 @@ export function Available({ book, editions }) {
     const t = mainTitle(book.title || '');
     if (!t) return [];
     const sn = surname(book.author);
-    const same = (b) => b && b.uid !== book.uid && matches(t, `${b.title || ''} ${b.rawName || ''}`) && (!sn || !b.author || surname(b.author) === sn || String(b.author).toLowerCase().includes(sn));
+    // Not another book that contains this title: "The Greatest Secret" was linked for "The Secret" (30 Nov).
+    const same = (b) => b && b.uid !== book.uid && matches(t, `${b.title || ''} ${b.rawName || ''}`) && !otherBook(b.title || b.rawName || '', t, book.author || '') && (!sn || !b.author || surname(b.author) === sn || String(b.author).toLowerCase().includes(sn));
     const out = [];
     // Never a copy that can't play here (WMA, Audible files, one that failed before).
     const add = (c) => !out.some((x) => x.key === c.key) && !isBadEbook(c.act?.book) && !(c.act?.kind === 'listen' && !canPlay(c.act.book)) && out.push(c);
