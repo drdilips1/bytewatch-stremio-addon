@@ -74,6 +74,8 @@ function nativeEngine(h) {
     setShakeWatch: (on) => (nativeExtras ? Native.setShakeWatch({ on: !!on }).catch(() => {}) : Promise.resolve()),
     setSkipSilence: (on) => Native.setSkipSilence({ on: !!on }),
     setBoost: (db) => Native.setBoost({ db: Number(db) || 0 }),
+    /** Android: loudness (dB per 20 ms) of the current file between two points — for the pause finder. */
+    levels: nativeExtras ? ({ from, to }) => Native.levels({ from, to }) : undefined,
     /** Skip lengths, so the car's / headset's skip buttons work with the app asleep. */
     setSkips: (forward, back) => Native.setSkips({ forward: Number(forward) || 30, back: Number(back) || 15 }),
     /** The parts after the current one, played next by the phone itself. */

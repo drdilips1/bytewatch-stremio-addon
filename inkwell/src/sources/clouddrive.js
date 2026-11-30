@@ -165,6 +165,7 @@ async function details(book) {
       title: f.name.replace(AUDIO_FILE, ''),
       index: i,
       size: f.size || 0,
+      ext: (AUDIO_FILE.exec(f.name) || [])[1]?.toLowerCase(), // Dropbox's links carry no file type
       ...(wd ? { url: f.id, headers: davHeaders() } : { resolve: () => dbxLink(f.id) }),
     })),
   };

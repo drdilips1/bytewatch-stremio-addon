@@ -594,6 +594,136 @@ public class InkwellPlayerPlugin extends Plugin {
         });
     }
 
+    /**
+     * How loud the current file is between `from` and `to` (seconds), in 20 ms steps (dB, 0 = full
+     * scale): the app finds the narrator's pauses in it, so resuming starts at a breath, not mid-word.
+     * Reads the file again on its own (the playing copy is untouched); gives up after 4 s.
+     */
+    @PluginMethod
+    public void levels(PluginCall call) {
+        onMain(call, c -> {
+            MediaItem item = player.getCurrentMediaItem();
+            if (item == null || item.localConfiguration == null) {
+                c.reject("Nothing playing");
+                return;
+            }
+            final Uri uri = item.localConfiguration.uri;
+            final Map<String, String> headers = new HashMap<>(requestHeaders);
+            final double from = Math.max(0, c.getDouble("from", 0.0));
+            final double to = c.getDouble("to", from + 10);
+            new Thread(() -> {
+                android.media.MediaExtractor ex = new android.media.MediaExtractor();
+                android.media.MediaCodec codec = null;
+                try {
+                    String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+                    if (scheme.startsWith("http")) ex.setDataSource(uri.toString(), headers);
+                    else ex.setDataSource(getContext(), uri, null);
+                    int track = -1;
+                    android.media.MediaFormat fmt = null;
+                    for (int i = 0; i < ex.getTrackCount(); i++) {
+                        android.media.MediaFormat f = ex.getTrackFormat(i);
+                        String mime = f.getString(android.media.MediaFormat.KEY_MIME);
+                        if (mime != null && mime.startsWith("audio/")) {
+                            track = i;
+                            fmt = f;
+                            break;
+                        }
+                    }
+                    if (track < 0) throw new Exception("No audio");
+                    ex.selectTrack(track);
+                    ex.seekTo((long) (from * 1e6), android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+                    codec = android.media.MediaCodec.createDecoderByType(fmt.getString(android.media.MediaFormat.KEY_MIME));
+                    codec.configure(fmt, null, null, 0);
+                    codec.start();
+                    android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+                    int rate = fmt.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE);
+                    int channels = fmt.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT);
+                    boolean floatPcm = false;
+                    java.util.ArrayList<Double> out = new java.util.ArrayList<>();
+                    double winStart = -1, sum = 0;
+                    int n = 0, per = 0;
+                    long deadline = System.currentTimeMillis() + 4000;
+                    boolean inputDone = false, done = false;
+                    while (!done && System.currentTimeMillis() < deadline) {
+                        if (!inputDone) {
+                            int ib = codec.dequeueInputBuffer(10000);
+                            if (ib >= 0) {
+                                java.nio.ByteBuffer buf = codec.getInputBuffer(ib);
+                                int size = ex.readSampleData(buf, 0);
+                                if (size < 0 || ex.getSampleTime() > to * 1e6) {
+                                    codec.queueInputBuffer(ib, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                    inputDone = true;
+                                } else {
+                                    codec.queueInputBuffer(ib, 0, size, ex.getSampleTime(), 0);
+                                    ex.advance();
+                                }
+                            }
+                        }
+                        int ob = codec.dequeueOutputBuffer(info, 10000);
+                        if (ob == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            android.media.MediaFormat of = codec.getOutputFormat();
+                            rate = of.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE);
+                            channels = of.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT);
+                            floatPcm = of.containsKey(android.media.MediaFormat.KEY_PCM_ENCODING)
+                                && of.getInteger(android.media.MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT;
+                        } else if (ob >= 0) {
+                            if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) done = true;
+                            java.nio.ByteBuffer buf = codec.getOutputBuffer(ob);
+                            if (buf != null && info.size > 0) {
+                                buf.position(info.offset);
+                                buf.limit(info.offset + info.size);
+                                java.nio.ByteBuffer le = buf.slice().order(java.nio.ByteOrder.nativeOrder());
+                                int bytes = floatPcm ? 4 : 2;
+                                int frames = info.size / (bytes * channels);
+                                per = Math.max(1, rate / 50); // 20 ms
+                                double t0 = info.presentationTimeUs / 1e6;
+                                for (int f = 0; f < frames; f++) {
+                                    double t = t0 + (double) f / rate;
+                                    double v = 0;
+                                    for (int ch = 0; ch < channels; ch++) {
+                                        int at = (f * channels + ch) * bytes;
+                                        v += floatPcm ? le.getFloat(at) : le.getShort(at) / 32768.0;
+                                    }
+                                    v /= channels;
+                                    if (t < from) continue;
+                                    if (t > to) {
+                                        done = true;
+                                        break;
+                                    }
+                                    if (winStart < 0) winStart = t;
+                                    sum += v * v;
+                                    if (++n == per) {
+                                        out.add(10 * Math.log10(sum / n + 1e-12));
+                                        sum = 0;
+                                        n = 0;
+                                    }
+                                }
+                            }
+                            codec.releaseOutputBuffer(ob, false);
+                        }
+                    }
+                    com.getcapacitor.JSArray arr = new com.getcapacitor.JSArray();
+                    for (Double d : out) arr.put(Math.round(d * 10) / 10.0);
+                    JSObject r = new JSObject();
+                    r.put("start", winStart < 0 ? from : winStart);
+                    r.put("step", 0.02);
+                    r.put("db", arr);
+                    c.resolve(r);
+                } catch (Exception e) {
+                    c.reject(e.getMessage() == null ? "Couldn't read the audio" : e.getMessage());
+                } finally {
+                    try {
+                        if (codec != null) {
+                            codec.stop();
+                            codec.release();
+                        }
+                    } catch (Exception ignored) {}
+                    ex.release();
+                }
+            }).start();
+        });
+    }
+
     @PluginMethod
     public void setVolume(PluginCall call) {
         onMain(call, c -> {

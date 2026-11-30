@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 // delegated to an engine (native Media3 on Android, <audio> on the web).
 import * as stats from './stats.js';
 import { catchUpFor } from './resume.js';
+import { pauseBefore } from './speechpause.js';
 import { createEngine } from './engine.js';
 import { adoptPlace } from './nativeplace.js';
 import { explainFormatError, friendlyError } from './formaterror.js';
@@ -424,7 +425,7 @@ const handlers = {
     // Back after a break: a few seconds again, so the sentence you were in isn't lost
     // (5 s after a call or a notification, 30 s after a pause of hours). Not after a jump.
     if (on) catchUp();
-    else if (state.book && !paused) paused = { at: Date.now(), g: globalTime(), call: !!state.interrupted };
+    else if (state.book && !paused) paused = listenBefore({ at: Date.now(), g: globalTime(), call: !!state.interrupted });
     set({ playing: on, ...(on ? { loading: false, error: null, phase: '', interrupted: false } : {}) });
     if (on) clearTimeout(resumeTimer), clearTimeout(stallTimer), (stallTimer = null);
     if (!on) saveProgress(true), stats.tick(false);
@@ -459,7 +460,7 @@ const handlers = {
     if (state.loading) set({ loading: false, phase: '' });
   },
   interrupted(on) {
-    if (on && state.book) paused = { at: paused?.at || Date.now(), g: paused?.g ?? globalTime(), call: true };
+    if (on && state.book) paused = paused ? { ...paused, call: true } : listenBefore({ at: Date.now(), g: globalTime(), call: true });
     if (on) set({ playing: false, loading: false, phase: '', interrupted: true });
     else set({ interrupted: false });
   },
@@ -1143,6 +1144,19 @@ let resumeTimer = null;
 
 // Where and when the book stopped, and whether a call / notification stopped it.
 let paused = null;
+
+// Start at a pause in speech (Settings → Playback, on unless turned off; Android): on pausing, the
+// loudness of the stretch before is read in the background, so resuming can step back to the
+// narrator's last breath before where it would start.
+function listenBefore(p) {
+  const st = settings.get();
+  if (!engine.levels || st.startAtPause === false || !(state.time > 1)) return p;
+  const own = [st.rewindShort, st.rewindDay, st.rewindLong].filter((x) => x != null);
+  const span = Math.min(65, Math.max(30, ...own)) + 5;
+  const t = state.time;
+  return { ...p, index: state.index, t, levels: engine.levels({ from: Math.max(0, t - span), to: t }).catch(() => null) };
+}
+
 function catchUp() {
   const p = paused;
   paused = null;
@@ -1150,10 +1164,22 @@ function catchUp() {
   // Only where it stopped: after you've moved (a jump, a chapter, another book) it plays from there.
   if (Math.abs(globalTime() - p.g) > 3) return;
   const back = catchUpFor(p, Date.now(), settings.get());
+  const target = Math.max(0, state.time - back);
   if (back > 0 && state.time > 1) {
-    seekTo(Math.max(0, state.time - back));
+    seekTo(target);
     window.dispatchEvent(new CustomEvent('inkwell-toast', { detail: `⏪ Back ${back} s to pick up the thread` }));
   }
+  // Then to the breath just before (up to 4 s more; 3 s when there was no rewind).
+  if (!p.levels || Date.now() - p.at < 1500) return;
+  const book = state.book;
+  const asked = Date.now();
+  p.levels.then((lv) => {
+    if (!lv || state.book !== book || state.index !== p.index) return;
+    const at = pauseBefore(lv, target, { back: back > 0 ? 4 : 3 });
+    // Still about where it started (allowing for the moment it took): step back to the breath.
+    const drift = (Date.now() - asked) / 1000 + 1;
+    if (at != null && at < target && state.time >= target - 0.5 && state.time <= target + drift + 1) seekTo(at);
+  });
 }
 
 export function toggle() {
