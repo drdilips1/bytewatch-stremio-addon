@@ -679,6 +679,15 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   4. Appearance: cover-colour tint on the book page header that follows the theme (already done for the player) for one look across screens.
   5. OPDS catalogs: a "New in your library" row on Home when your Calibre / Kavita adds books.
 
+## STATE FOR A NEW WINDOW (30 Nov) — read this first
+- AudioYam code: drdilips1/Audiohub branch `work` @ 5370f50 (all pushed). `main` = v1.0.56 (released 27 Nov). Not yet released to Android: everything after 2b40e39 (ebook Pages and recap, Premiumize Usenet, both Audiohub+ ports incl. OPDS, store edition, iPhone fixes).
+- Last builds: Android test APK #59 and iPhone ios-22 (from 443b071). The 29 Nov port (OPDS, podcasts, calmer Home) is NOT built yet.
+- GitHub rules (handoff/RULES.md, top): one push a day with the last commit [skip ci]; builds only on the user's "Build" (Android = push work → test without [skip ci]; iPhone = run ios.yml with edition full). About one build a day across all apps.
+- Port base for Audiohub+ → AudioYam: up to a9383856 / d242d5b8 (29 Nov). Never port: Libby, MyAnonamouse, Mobilism, Anna's, Bookshare, tracker additions, own encrypted sync (cf backend), the Cloudflare update channel / Mac kit (the user said no).
+- Waiting on the user: Ko-fi / Sponsors link; TestFlight secrets and app record; the Supabase setup SQL re-run (Delete my account); test feedback; release; Reddit replies.
+- Daily check-in: scheduled task trig_01PCpiyjJTBAffk5JnV6Rknr (9:23 am IST), fires into the OLD session (session_01LZ6EjLVFgCitgwJTqHv1Tr). Re-create it from the new window if wanted.
+- Also waiting: the LiveContainer import fix (note below) — port from Audiohub+ once confirmed there.
+
 ## Note 30 Nov — LiveContainer import (Reddit, LazzyEviil)
 - Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
 - Fixed first in Audiohub+ (InkwellLocalPlugin.swift, not built yet): ebooks are picked as iOS's own copy (asCopy), which needs no file access; on a failed copy the message names LiveContainer's "Fix File Picker" setting. Port to AudioYam once confirmed in Audiohub+.
