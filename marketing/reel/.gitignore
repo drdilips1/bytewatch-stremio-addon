@@ -1,0 +1,9 @@
+audio/
+frames/
+mix.wav
+timing.json
+timing.js
+test_*.jpg
+*.mp4
+assets/*.ttf
+assets/icon-1024.png

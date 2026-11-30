@@ -1,0 +1,254 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: DMSerif; src: url(assets/dm_serif_display.ttf); }
+@font-face { font-family: Literata; src: url(assets/reader_literata.ttf); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: #0e1116; }
+body { font-family: Inter, sans-serif; color: #f3eee4; }
+#stage { position: absolute; inset: 0; overflow: hidden;
+  background: radial-gradient(1200px 900px at 50% 18%, #1f2a4a 0%, #121827 45%, #0b0e14 100%); }
+.glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; filter: blur(120px); opacity: .3; }
+.scene { position: absolute; inset: 0; opacity: 0; }
+.serif { font-family: DMSerif, serif; }
+.center { position: absolute; left: 0; right: 0; text-align: center; }
+.accent { color: #7c9bff; }
+/* phone */
+.phone { position: absolute; left: 50%; width: 600px; height: 1298px; margin-left: -300px; border-radius: 82px;
+  background: #05070b; padding: 20px; box-shadow: 0 60px 140px rgba(0,0,0,.65), 0 0 0 3px #2a3142 inset; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 64px; overflow: hidden; background: #0e1116; }
+.screen img { width: 100%; display: block; }
+.notch { position: absolute; top: 16px; left: 50%; width: 170px; height: 46px; margin-left: -85px; background: #05070b; border-radius: 30px; z-index: 5; }
+/* reader */
+.rd-top { height: 150px; padding: 86px 34px 0; display: flex; align-items: center; gap: 18px; border-bottom: 1px solid #222838; }
+.rd-title { font-weight: 600; font-size: 24px; } .rd-sub { font-size: 19px; color: #a3aab8; }
+.rd-body { padding: 34px 38px; }
+.rd-ch { font-family: DMSerif; font-size: 50px; text-align: center; margin: 4px 0 26px; }
+.para { font-family: Literata, serif; font-size: 31px; line-height: 1.62; color: #d9d4ca; padding: 14px 18px; border-radius: 22px; position: relative; margin-bottom: 18px; }
+.para.on { background: #1a2030; box-shadow: inset 6px 0 0 #9fb59a; }
+.w { transition: none; border-radius: 6px; }
+.w.done { color: #f3eee4; }
+.w.now { background: #7c9bff; color: #0e1116; box-shadow: 0 0 0 3px #7c9bff; }
+.dock { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; background: #141922; border-top: 1px solid #222838; padding: 28px 40px; }
+.bar { height: 8px; background: #2a3142; border-radius: 4px; position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7c9bff; border-radius: 4px; }
+.ctrl { display: flex; align-items: center; justify-content: center; gap: 90px; margin-top: 34px; }
+.play { width: 120px; height: 120px; border-radius: 50%; background: linear-gradient(#f3f4f8, #c9cdd8); display: flex; align-items: center; justify-content: center; }
+.pill { position: absolute; left: 50%; transform: translateX(-50%); background: #9fb59a; color: #fff; font-weight: 600; font-size: 28px;
+  padding: 20px 38px; border-radius: 50px; white-space: nowrap; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: flex; gap: 14px; align-items: center; }
+.ripple { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 6px solid rgba(255,255,255,.9); }
+.finger { position: absolute; width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,.35); border: 3px solid rgba(255,255,255,.85); }
+/* captions */
+#cap { position: absolute; left: 90px; right: 90px; top: 1440px; text-align: center; }
+#cap span { display: inline; font-weight: 700; font-size: 50px; line-height: 1.45; background: rgba(8,10,16,.72);
+  box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 6px 20px; border-radius: 16px; }
+#cap b { color: #a9bcff; }
+.badge { position: absolute; left: 140px; right: 140px; height: 150px; border-radius: 40px; background: rgba(23,27,34,.92);
+  border: 2px solid #2b3346; display: flex; align-items: center; gap: 34px; padding: 0 44px; font-size: 54px; font-weight: 700; }
+.badge .ic { width: 84px; height: 84px; border-radius: 24px; background: #7c9bff22; display: flex; align-items: center; justify-content: center; }
+.vc { position: absolute; width: 270px; height: 300px; border-radius: 40px; background: #171b22; border: 2px solid #2b3346; text-align: center; padding-top: 34px; }
+.av { width: 130px; height: 130px; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-family: DMSerif; font-size: 64px; color: #0e1116; }
+.vn { font-size: 40px; font-weight: 700; }
+.wave { display: flex; gap: 7px; justify-content: center; align-items: center; height: 50px; margin-top: 10px; }
+.wave i { width: 9px; border-radius: 5px; background: #7c9bff; }
+.med { position: absolute; left: 110px; right: 110px; height: 190px; border-radius: 40px; background: #171b22; border: 2px solid #2b3346; padding: 30px 44px; }
+.med .a { font-family: Literata; font-size: 48px; color: #f3eee4; }
+.med .b { font-size: 40px; color: #a9bcff; font-weight: 600; margin-top: 10px; }
+.cta { position: absolute; left: 50%; transform: translateX(-50%); background: #f3eee4; color: #0e1116; font-weight: 800; font-size: 50px;
+  padding: 34px 64px; border-radius: 70px; white-space: nowrap; display: flex; align-items: center; gap: 22px; }
+</style></head>
+<body>
+<div id="stage">
+  <div class="glow" id="g1" style="background:#3f5fd6"></div>
+  <div class="glow" id="g2" style="background:#9fb59a"></div>
+
+  <!-- 1 hook -->
+  <div class="scene" id="s1">
+    <img id="s1icon" src="assets/icon-1024.png" style="position:absolute;left:390px;top:430px;width:300px;height:300px;border-radius:70px;box-shadow:0 30px 90px rgba(63,95,214,.5)">
+    <div class="center serif" id="s1a" style="top:860px;font-size:150px;line-height:1">Any book.</div>
+    <div class="center serif accent" id="s1b" style="top:1030px;font-size:150px;line-height:1">Read aloud.</div>
+  </div>
+
+  <!-- 2 intro: home screen -->
+  <div class="scene" id="s2">
+    <div class="center serif" id="s2h" style="top:150px;font-size:96px;line-height:1.05">This is <span class="accent">Narrato.</span></div>
+    <div class="phone" id="s2p" style="top:420px"><div class="screen"><div class="notch"></div><img src="assets/ios-home-dark.png" style="margin-top:40px"></div></div>
+  </div>
+
+  <!-- 3 demo: reader with highlighted words -->
+  <div class="scene" id="s3">
+    <div class="center serif" id="s3h" style="top:140px;font-size:88px;line-height:1.05">Sounds <span class="accent">human.</span></div>
+    <div class="center" id="s3s" style="top:255px;font-size:38px;color:#a3aab8">Henry reads <i>Pride and Prejudice</i></div>
+    <div class="phone" id="s3p" style="top:380px"><div class="screen"><div class="notch"></div>
+      <div class="rd-top"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f3eee4" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg>
+        <div><div class="rd-title">Pride and Prejudice</div><div class="rd-sub">Jane Austen</div></div></div>
+      <div class="rd-body">
+        <div class="rd-ch">Chapter 1</div>
+        <div class="para on" id="demoPara"></div>
+        <div class="para">However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families…</div>
+      </div>
+      <div class="dock"><div class="bar"><i id="prog" style="width:3%"></i></div>
+        <div class="ctrl">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="#f3eee4"><path d="M6 5h2v14H6zM20 5L9 12l11 7z"/></svg>
+          <div class="play"><svg width="48" height="48" viewBox="0 0 24 24" fill="#0e1116"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></div>
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="#f3eee4"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg>
+        </div></div>
+    </div></div>
+  </div>
+
+  <!-- 4 offline -->
+  <div class="scene" id="s4">
+    <div class="center serif" id="s4h" style="top:330px;font-size:120px;line-height:1.05">No internet<br><span class="accent">needed.</span></div>
+    <div class="badge" id="b1" style="top:720px"><div class="ic"><svg width="52" height="52" viewBox="0 0 24 24" fill="#a9bcff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></div>Works offline</div>
+    <div class="badge" id="b2" style="top:900px"><div class="ic"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#a9bcff" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/><path d="M3 3l18 18"/></svg></div>No account</div>
+    <div class="badge" id="b3" style="top:1080px"><div class="ic"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#a9bcff" stroke-width="2.2"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 7 18z"/><path d="M3 3l18 18"/></svg></div>No cloud</div>
+  </div>
+
+  <!-- 5 tap to play -->
+  <div class="scene" id="s5">
+    <div class="center serif" id="s5h" style="top:140px;font-size:88px;line-height:1.05">Tap. <span class="accent">Play from there.</span></div>
+    <div class="phone" id="s5p" style="top:330px"><div class="screen"><div class="notch"></div>
+      <div class="rd-top"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f3eee4" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg>
+        <div><div class="rd-title">Frankenstein</div><div class="rd-sub">Mary Shelley</div></div></div>
+      <div class="rd-body">
+        <div class="rd-ch">Letter 1</div>
+        <div class="para">You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings.</div>
+        <div class="para" id="tapPara">I am already far north of London, and as I walk in the streets of Petersburgh, I feel a cold northern breeze play upon my cheeks, which braces my nerves and fills me with delight.</div>
+        <div class="para">Do you understand this feeling? This breeze, which has travelled from the regions towards which I am advancing…</div>
+      </div>
+      <div class="pill" id="tapPill" style="top:770px"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M6 4l14 8-14 8z"/></svg>Play from here</div>
+      <div class="ripple" id="rip"></div><div class="finger" id="fing"></div>
+    </div></div>
+  </div>
+
+  <!-- 6 voices -->
+  <div class="scene" id="s6">
+    <div class="center serif" id="s6h" style="top:250px;font-size:110px;line-height:1.05">Choose your<br><span class="accent">voice.</span></div>
+    <div id="cards"></div>
+  </div>
+
+  <!-- 7 medical -->
+  <div class="scene" id="s7">
+    <div class="center serif" id="s7h" style="top:230px;font-size:104px;line-height:1.05">Medical papers,<br><span class="accent">read right.</span></div>
+    <div class="med" id="m1" style="top:620px"><div class="a">Metformin 500 mg b.i.d.</div><div class="b">→ “five hundred milligrams twice daily”</div></div>
+    <div class="med" id="m2" style="top:850px"><div class="a">Dose: 10 mg/kg</div><div class="b">→ “ten milligrams per kilogram”</div></div>
+    <div class="med" id="m3" style="top:1080px"><div class="a">Glucose 110 mg/dL</div><div class="b">→ “milligrams per deciliter”</div></div>
+  </div>
+
+  <!-- 8 call to action -->
+  <div class="scene" id="s8">
+    <img id="s8icon" src="assets/icon-1024.png" style="position:absolute;left:380px;top:420px;width:320px;height:320px;border-radius:76px;box-shadow:0 30px 90px rgba(63,95,214,.55)">
+    <div class="center serif" id="s8a" style="top:800px;font-size:170px;line-height:1">Narrato<span class="accent">.</span></div>
+    <div class="center" id="s8b" style="top:1010px;font-size:52px;color:#c9cfdc">Any book, read aloud.</div>
+    <div class="cta" id="s8c" style="top:1150px"><svg width="54" height="54" viewBox="0 0 24 24"><path fill="#34a853" d="M4 3l10 9-10 9c-.6-.3-1-1-1-1.7V4.7C3 4 3.4 3.3 4 3z"/><path fill="#fbbc04" d="M17.5 8.7L14 12l3.5 3.3 3-1.7c1.2-.7 1.2-2.5 0-3.2z"/><path fill="#4285f4" d="M4 3l10 9 3.5-3.3L6 2.2C5.3 1.8 4.6 2.6 4 3z"/><path fill="#ea4335" d="M4 21l10-9 3.5 3.3L6 21.8c-.7.4-1.4.4-2-.8z"/></svg>Get it on Google Play</div>
+  </div>
+
+  <div id="cap"><span id="capt"></span></div>
+</div>
+<script src="timing.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const eo = x => 1 - Math.pow(1 - cl(x), 3);
+const eb = x => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const inn = (t, s, d = .5) => cl((t - s) / d);
+// scene windows [start, end]
+const SC = { s1: [0, 2.35], s2: [2.25, 8.75], s3: [8.65, 16.05], s4: [15.95, 19.45], s5: [19.35, 22.35],
+             s6: [22.25, 28.65], s7: [28.55, 31.95], s8: [31.85, 36.5] };
+function vis(id, t) { const [a, b] = SC[id]; const o = Math.min(cl((t - a) / .3), cl((b - t) / .3)); $(id).style.opacity = o; return o > 0; }
+const tr = (el, s) => { $(el).style.transform = s; };
+const op = (el, o) => { $(el).style.opacity = o; };
+
+// demo words
+const dp = $('demoPara');
+T.demo_words.forEach((w, i) => { const s = document.createElement('span'); s.className = 'w'; s.id = 'dw' + i; s.textContent = w[0]; dp.appendChild(s); dp.appendChild(document.createTextNode(' ')); });
+
+// voice cards
+const VOICES = [['Maya', '#f4b6a6'], ['Theo', '#9fc3ff'], ['Lily', '#f7d48b'], ['Daniel', '#a6e3c6'], ['Grace', '#d7b8f7'], ['Henry', '#ffc9a1']];
+const pos = [[120, 620], [405, 620], [690, 620], [120, 970], [405, 970], [690, 970]];
+VOICES.forEach(([n, c], i) => {
+  const d = document.createElement('div'); d.className = 'vc'; d.id = 'vc' + i; d.style.left = pos[i][0] + 'px'; d.style.top = pos[i][1] + 'px';
+  d.innerHTML = `<div class="av" style="background:${c}">${n[0]}</div><div class="vn">${n}</div><div class="wave" id="wv${i}">${'<i></i>'.repeat(7)}</div>`;
+  $('cards').appendChild(d);
+});
+
+const CAPS = [
+  ['hook', 'Any book, read aloud to you.'],
+  ['intro', 'This is Narrato, for your <b>books, PDFs</b> and <b>articles</b>, in a voice that sounds human.'],
+  ['offline', 'It works offline, with no account and no cloud.'],
+  ['tap', 'Tap any paragraph, and it plays from there.'],
+  ['voices', 'Then choose the voice you love the most.'],
+  ['voice2', '<b>Daniel:</b> “Hi, I’m Daniel, and I could read to you.”'],
+  ['voice3', '<b>Lily:</b> “Or I could read to you instead.”'],
+  ['medical', 'Even medical papers are read the way doctors say them.'],
+];
+
+function render(t) {
+  // background glows drift
+  tr('g1', `translate(${-200 + 120 * Math.sin(t / 5)}px, ${-250 + 80 * Math.cos(t / 6)}px)`);
+  tr('g2', `translate(${450 + 100 * Math.cos(t / 7)}px, ${1300 + 90 * Math.sin(t / 4)}px)`);
+
+  if (vis('s1', t)) {
+    const k = eb(inn(t, .05, .6)); tr('s1icon', `scale(${.3 + .7 * k})`); op('s1icon', cl(k * 1.5));
+    const a = eo(inn(t, .5, .45)); op('s1a', a); tr('s1a', `translateY(${40 * (1 - a)}px)`);
+    const b = eo(inn(t, 1.3, .45)); op('s1b', b); tr('s1b', `translateY(${40 * (1 - b)}px)`);
+  }
+  if (vis('s2', t)) {
+    const h = eo(inn(t, 2.35, .5)); op('s2h', h); tr('s2h', `translateY(${-30 * (1 - h)}px)`);
+    const p = eo(inn(t, 2.4, .8)); tr('s2p', `translateY(${700 * (1 - p) - 60 * cl((t - 3.2) / 5)}px) scale(${.92 + .08 * p})`);
+  }
+  if (vis('s3', t)) {
+    const h = eo(inn(t, 8.7, .5)); op('s3h', h); op('s3s', eo(inn(t, 8.9, .5)));
+    const p = eo(inn(t, 8.7, .7)); tr('s3p', `translateY(${600 * (1 - p)}px)`);
+    T.demo_words.forEach((w, i) => {
+      const next = i + 1 < T.demo_words.length ? T.demo_words[i + 1][1] : T.demo[1];
+      $('dw' + i).className = 'w' + (t >= next ? ' done' : t >= w[1] ? ' now' : '');
+    });
+    $('prog').style.width = (3 + 4 * cl((t - 8.9) / 7)) + '%';
+  }
+  if (vis('s4', t)) {
+    const h = eo(inn(t, 16.0, .5)); op('s4h', h); tr('s4h', `scale(${.9 + .1 * h})`);
+    [['b1', T.offline_words[0][1]], ['b2', T.offline_words[4][1]], ['b3', T.offline_words[7][1]]].forEach(([id, s]) => {
+      const k = eb(inn(t, s - .1, .45)); op(id, cl(k)); tr(id, `translateX(${(1 - k) * -500}px)`);
+    });
+  }
+  if (vis('s5', t)) {
+    const h = eo(inn(t, 19.4, .5)); op('s5h', h);
+    const p = eo(inn(t, 19.4, .6)); tr('s5p', `translateY(${600 * (1 - p)}px)`);
+    const tap = 20.5, fx = 330, fy = 640;
+    const f = eo(inn(t, 19.8, .6)); $('fing').style.left = (fx + 200 * (1 - f)) + 'px'; $('fing').style.top = (fy + 300 * (1 - f)) + 'px';
+    const press = t > tap && t < tap + .18 ? .85 : 1; tr('fing', `scale(${press})`); op('fing', t < tap + 1.0 ? f : cl(1 - (t - tap - 1.0) / .4));
+    const r = cl((t - tap) / .6); $('rip').style.left = (fx + 18 - 140 * r) + 'px'; $('rip').style.top = (fy + 18 - 140 * r) + 'px';
+    $('rip').style.width = $('rip').style.height = (60 + 280 * r) + 'px'; op('rip', t > tap ? (1 - r) : 0);
+    $('tapPara').className = 'para' + (t > tap ? ' on' : '');
+    const pl = eb(inn(t, tap + .1, .4)); op('tapPill', cl(pl)); $('tapPill').style.transform = `translateX(-50%) scale(${.6 + .4 * pl})`;
+  }
+  if (vis('s6', t)) {
+    const h = eo(inn(t, 22.3, .5)); op('s6h', h);
+    const speaking = t >= T.voice3[0] - .1 && t < T.voice3[1] + .2 ? 2 : t >= T.voice2[0] - .1 && t < T.voice2[1] + .2 ? 3 : t < T.voices[1] + .2 ? 0 : -1;
+    VOICES.forEach((v, i) => {
+      const k = eb(inn(t, 22.45 + i * .12, .45)); const on = i === speaking;
+      $('vc' + i).style.opacity = cl(k); $('vc' + i).style.transform = `translateY(${80 * (1 - k)}px) scale(${on ? 1.08 : 1})`;
+      $('vc' + i).style.borderColor = on ? '#7c9bff' : '#2b3346'; $('vc' + i).style.boxShadow = on ? '0 0 60px rgba(124,155,255,.45)' : 'none';
+      [...$('wv' + i).children].forEach((b, j) => { b.style.height = (on ? 10 + 36 * Math.abs(Math.sin(t * 9 + j * 1.3) * Math.sin(t * 5.3 + j)) : 8) + 'px'; b.style.opacity = on ? 1 : .35; });
+    });
+  }
+  if (vis('s7', t)) {
+    const h = eo(inn(t, 28.6, .5)); op('s7h', h);
+    ['m1', 'm2', 'm3'].forEach((id, i) => { const k = eo(inn(t, 28.9 + i * .55, .5)); op(id, k); tr(id, `translateY(${60 * (1 - k)}px)`); });
+  }
+  if (vis('s8', t)) {
+    const k = eb(inn(t, 31.95, .6)); tr('s8icon', `scale(${.3 + .7 * k})`); op('s8icon', cl(k * 1.5));
+    const a = eo(inn(t, 32.2, .5)); op('s8a', a); tr('s8a', `translateY(${40 * (1 - a)}px)`);
+    op('s8b', eo(inn(t, 32.6, .5)));
+    const c = eb(inn(t, 33.0, .5)); op('s8c', cl(c)); $('s8c').style.transform = `translateX(-50%) scale(${(.7 + .3 * c) * (1 + .03 * Math.sin(Math.max(0, t - 33.7) * 4))})`;
+  }
+  // captions
+  let cap = '';
+  for (const [k, txt] of CAPS) if (t >= T[k][0] - .05 && t < T[k][1] + .35) cap = txt;
+  $('capt').innerHTML = cap; $('cap').style.opacity = cap ? 1 : 0;
+}
+window.render = render;
+render(0);
+</script>
+</body></html>

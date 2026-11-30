@@ -218,3 +218,14 @@ does not support the minimum OS Version specified in the Info.plist". Fix in nar
 target is raised to the engine frameworks' real minimum iOS, and each embedded framework's Info.plist MinimumOSVersion
 is set from its binary. Check Apple's verdict any time with a push whose message has `[testflight-status]`
 (workflow narrato-testflight-status.yml, script .github/scripts/asc_status.py); every iPhone build now ends with it too.
+
+## Social media (30 Nov 2026)
+- Reel template in `marketing/reel/` (README there): `./make.sh` makes a 36 s 1080×1920 reel with Narrato's
+  own voices (Maya narrates, Henry reads Austen, Daniel and Lily), music made in code, subtitles. Make each
+  voice line one flowing sentence (a lone "Hello." came out repeated).
+- Advice given: 3–5 posts a week, steady; rotate "listen to this" clips, problem→fix, voice showdown,
+  medical students/doctors, battery/offline, founder story. Store link in bio (in-video text isn't
+  clickable). Claude can't post to Instagram/TikTok; options: weekly batch the user schedules (Meta Business
+  Suite, TikTok scheduler), or the Buffer connector (OAuth; never passwords).
+- Offered: next week's batch of 5 short reels; an ending "Search Narrato on Google Play"; an App Store ending
+  once the iPhone app is live; a neutral name instead of "Good afternoon, Dr" in the home screenshot.
