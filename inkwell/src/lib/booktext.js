@@ -265,7 +265,7 @@ export function ebooksOnHand(book, query = '', { all: everything = false } = {})
 export async function keepFoundEbook(audioUid, hit, book = null, onStatus) {
   stopAutoEbook();
   const eb = await readyHit(hit, book || hit.book, onStatus);
-  await loadCloudEbook(eb, { fresh: true });
+  await loadCloudEbook(eb, { fresh: true, forBook: book });
   linkEbook(audioUid, eb);
 }
 
@@ -327,8 +327,7 @@ async function lookEverywhere(book) {
     const file = files.find((f) => f.format === 'EPUB') || files.find((f) => f.format === 'PDF');
     if (!file) return null;
     const rb = cloudReaderBook(d, file);
-    await loadCloudEbook(rb);
-    return rb;
+    return loadCloudEbook(rb, { forBook: book }).then(() => rb, () => null);
   };
   for (const place of findOrder('ebook')) {
     try {
@@ -349,7 +348,7 @@ async function lookEverywhere(book) {
           let slow = false;
           const timer = new Promise((res) => setTimeout(() => res((slow = true)), 25000));
           if (ctrl.signal.aborted) return null;
-          const got = await Promise.race([loadCloudEbook(hit.book, { signal: ctrl.signal }).then(() => hit.book, () => null), timer]);
+          const got = await Promise.race([loadCloudEbook(hit.book, { signal: ctrl.signal, forBook: book }).then(() => hit.book, () => null), timer]);
           if (got && got !== true) return got;
           if (slow) break;
         }

@@ -182,14 +182,19 @@ export function Available({ book, editions }) {
   const lastPlace = last && prog[last.uid] && !prog[last.uid].finished && prog[last.uid].book ? prog[last.uid] : null;
   const getBoth = async () => {
     const eb = bundle.text.act.book;
-    const { linkEbook } = await import('../lib/booktext.js');
-    for (const uid of new Set([book.uid, bundle.hear.act.book?.uid, lastPlace && last.uid].filter(Boolean))) linkEbook(uid, eb);
+    const { linkEbook, ebookLinks } = await import('../lib/booktext.js');
+    const uids = [...new Set([book.uid, bundle.hear.act.book?.uid, lastPlace && last.uid].filter(Boolean))];
+    for (const uid of uids) linkEbook(uid, eb);
     // Downloaded now, not when you tap Read (it said "attached" and then sat on "Opening…").
+    // Its own details (title / author / ISBN) must be this book's, else it's unlinked again.
     toast('Getting the ebook…');
     import('../lib/epub.js')
-      .then((m) => m.loadCloudEbook(eb))
+      .then((m) => m.loadCloudEbook(eb, { forBook: book }))
       .then(() => toast('Ebook ready — tap Read in the player to read along'))
-      .catch((e) => toast(`The ebook didn't download (${e.message || e}) — in the player, Text → Change picks another`));
+      .catch((e) => {
+        if (e?.mismatch) ebookLinks.set((all) => Object.fromEntries(Object.entries(all).filter(([uid, x]) => !(uids.includes(uid) && x?.uid === eb.uid))));
+        toast(`${e?.mismatch ? e.message : `The ebook didn't download (${e?.message || e})`} — in the player, Text → Change picks another`);
+      });
     if (!lastPlace) return run(bundle.hear);
     setBusy(bundle.hear.key);
     try {
