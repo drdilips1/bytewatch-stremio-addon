@@ -98,8 +98,7 @@ const toBase64 = (u8) => {
 async function ebookCover(b) {
   if (b.ebookFormat === 'PDF') return { pdf: b.path || b.ebookUri || '' };
   const { epubCover } = await import('../lib/epub.js');
-  const bytes = new Uint8Array(await (await fetch(b.ebookUrl)).arrayBuffer());
-  const img = await epubCover(bytes);
+  const img = await epubCover(await (await fetch(b.ebookUrl)).blob()); // read lazily: big textbooks too
   return img ? { data: toBase64(img) } : {};
 }
 async function makeCovers() {

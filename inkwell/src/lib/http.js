@@ -286,8 +286,11 @@ export async function getText(url, opts = {}) {
 const byteSubs = new Set();
 export const onDownloadProgress = (f) => (byteSubs.add(f), () => byteSubs.delete(f));
 const tell = (p) => byteSubs.forEach((f) => f(p));
+/** Download progress from elsewhere (the phone's own downloader), for the same watchers. */
+export const reportBytes = tell;
 
-export async function getBytes(url, { timeout = 180000, signal, headers } = {}) {
+// blob: a Blob instead of one big array (big ebooks: the browser can keep it out of the app's memory).
+export async function getBytes(url, { timeout = 180000, signal, headers, blob = false } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeout);
   // Someone else can stop it too (the transcript's own search, when you pick a file yourself).
@@ -296,7 +299,7 @@ export async function getBytes(url, { timeout = 180000, signal, headers } = {}) 
     const res = await fetch(url, { signal: ctrl.signal, ...(headers ? { headers } : {}) });
     if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
     const total = Number(res.headers.get('Content-Length')) || 0;
-    if (!res.body?.getReader || !byteSubs.size) return new Uint8Array(await res.arrayBuffer());
+    if (!res.body?.getReader || !byteSubs.size) return blob ? await res.blob() : new Uint8Array(await res.arrayBuffer());
     // Read it in pieces, telling anyone watching how far it's got.
     const reader = res.body.getReader();
     const parts = [];
@@ -309,6 +312,10 @@ export async function getBytes(url, { timeout = 180000, signal, headers } = {}) 
       got += value.length;
       tell({ url, got, total });
     }
+    if (blob) {
+      tell({ url, got, total, done: true });
+      return new Blob(parts);
+    }
     const out = new Uint8Array(got);
     let at = 0;
     for (const v of parts) out.set(v, at), (at += v.length);
@@ -316,6 +323,7 @@ export async function getBytes(url, { timeout = 180000, signal, headers } = {}) 
     return out;
   } catch (e) {
     if (e.name === 'AbortError') throw new Error(signal?.aborted ? 'stopped' : 'The download took too long — try again');
+    if (e instanceof RangeError) throw new Error('This file is too big to load on this phone');
     throw e;
   } finally {
     clearTimeout(t);

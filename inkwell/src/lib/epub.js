@@ -1,12 +1,13 @@
 // EPUB → reader HTML: unzip in the app, follow the spine (reading order) and
 // turn the chapters into one sanitized document with inline images, in the
 // same { html, headings } shape the reader uses for Gutenberg books.
-import { sharedOk, writeToDownloads, folderFor, fileName, mimeOf, fileUrl } from './sharedfiles.js';
+import { sharedOk, writeToDownloads, folderFor, fileName, mimeOf, fileUrl, removeFile } from './sharedfiles.js';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { openZip } from './zipblob.js';
 import { isbnsIn, ebookFits } from './ebookcheck.js';
 import { isFanfic } from './fanfic.js';
-import { unzip, strFromU8 } from 'fflate';
 import { details as cloudDetails } from '../sources/debrid.js';
-import { getBytes } from './http.js';
+import { getBytes, reportBytes } from './http.js';
 import { persisted, summarize, progress } from './store.js';
 import { textBlocks, speakable } from './tts.js';
 import { downloadLink as annasLink } from '../sources/annas.js';
@@ -115,22 +116,66 @@ function skipKind(body, m, guideType, docTitle) {
 const DROP_ATTRS = /^(on|style$|class$|epub:|xmlns|width$|height$|align$|valign$|border$|cellpadding$|cellspacing$|bgcolor$|color$|face$|size$|dir$|xml:)/;
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
-/** Unzip without blocking the app (fflate unpacks in a background worker). */
-const unzipAsync = (bytes) =>
-  new Promise((resolve, reject) =>
-    unzip(bytes, (err, files) => (err ? reject(new Error("This file isn't a readable EPUB")) : resolve(files)))
-  );
+// Chapters' text (unpacked) above this would not fit in the reader on a phone: a clear message
+// instead of a crash. Pictures don't count — they're only unpacked when you scroll to them.
+const TEXT_LIMIT = 150 * 2 ** 20;
+const tooBig = (mb) => Object.assign(new Error(`This book is too big for the app's reader (${mb} MB of text) — open it in another app from the book's ⋯ menu`), { tooBig: true });
 
-/** The cover picture inside an EPUB (Uint8Array), or null. Unpacks only the files it needs. */
-export async function epubCover(bytes) {
-  const pick = (want) =>
-    new Promise((resolve) => unzip(bytes, { filter: (f) => want(f.name) }, (err, files) => resolve(err ? {} : files)));
-  const meta = await pick((n) => n === 'META-INF/container.xml' || n.endsWith('.opf'));
-  const text = (p) => (meta[p] ? strFromU8(meta[p]) : '');
-  const opfPath = parseXml(text('META-INF/container.xml')).querySelector('rootfile')?.getAttribute('full-path') || Object.keys(meta).find((f) => f.endsWith('.opf'));
+/** Big pictures (textbook figures, scans) made phone-sized: wider than 1600 px or over 600 KB. */
+async function shrink(bytes, type) {
+  const blob = new Blob([bytes], { type });
+  if (bytes.length < 600000 || /svg|gif/.test(type) || typeof createImageBitmap !== 'function') return blob;
+  try {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 1600 / bmp.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    return out && out.size < blob.size ? out : blob;
+  } catch {
+    return blob;
+  }
+}
+
+/**
+ * The book's pictures are unpacked only when they come near the screen (a 500 MB textbook is
+ * mostly pictures). Call with the reader's text element after showing doc.html; returns a stop.
+ */
+export function fillImages(root, doc) {
+  const imgs = root && doc?.image ? root.querySelectorAll('img[data-iw-img]') : [];
+  if (!imgs.length) return () => {};
+  let io = null;
+  const load = (img) => {
+    io?.unobserve(img);
+    const path = img.getAttribute('data-iw-img');
+    img.removeAttribute('data-iw-img');
+    doc.image(path).then((u) => (u ? (img.src = u) : img.remove())).catch(() => img.remove());
+  };
+  if (typeof IntersectionObserver === 'undefined') {
+    imgs.forEach(load);
+    return () => {};
+  }
+  io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && load(e.target)), { rootMargin: '2000px' });
+  imgs.forEach((i) => io.observe(i));
+  return () => io.disconnect();
+}
+
+/** The cover picture inside an EPUB (a Blob, or Uint8Array) as a Uint8Array, or null. Reads only the files it needs. */
+export async function epubCover(data) {
+  let zip;
+  try {
+    zip = await openZip(data instanceof Blob ? data : new Blob([data]));
+  } catch {
+    return null;
+  }
+  const text = (p) => (zip.has(p) ? zip.text(p) : '');
+  const opfPath = parseXml(await text('META-INF/container.xml')).querySelector('rootfile')?.getAttribute('full-path') || zip.names.find((f) => f.endsWith('.opf'));
   let href = '';
-  if (opfPath && meta[opfPath]) {
-    const opf = parseXml(text(opfPath));
+  if (opfPath && zip.has(opfPath)) {
+    const opf = parseXml(await text(opfPath));
     const items = [...opf.querySelectorAll('manifest > item')];
     const img = (it) => /^image\//.test(it.getAttribute('media-type') || '');
     const id = opf.querySelector('meta[name="cover"]')?.getAttribute('content');
@@ -140,19 +185,26 @@ export async function epubCover(bytes) {
       items.find((x) => img(x) && /cover/i.test(`${x.getAttribute('id')} ${x.getAttribute('href')}`));
     if (it) href = join(opfPath, it.getAttribute('href') || '');
   }
-  const files = await pick((n) => (href ? n === href : /cover[^/]*\.(jpe?g|png|gif|webp)$/i.test(n)));
-  return files[href] || Object.values(files)[0] || null;
+  const name = zip.has(href) ? href : zip.names.find((n) => /cover[^/]*\.(jpe?g|png|gif|webp)$/i.test(n));
+  return name ? zip.read(name).catch(() => null) : null;
 }
 
 /**
- * Returns { html, headings, title, author, urls }. `bytes` is the EPUB file
- * (Uint8Array). Works in small steps so a big book never freezes the app.
+ * Returns { html, headings, title, author, urls, image }. `data` is the EPUB file (a Blob, or
+ * Uint8Array). The ZIP is read lazily: only the book's own files and chapters, one at a time;
+ * pictures later, on demand (fillImages). Works in small steps so a big book never freezes the app.
  */
-export async function epubToHtml(bytes) {
-  const files = await unzipAsync(bytes);
-  const text = (path) => (files[path] ? strFromU8(files[path]) : '');
+export async function epubToHtml(data) {
+  const zip = await openZip(data instanceof Blob ? data : new Blob([data]));
+  const files = Object.fromEntries(zip.names.map((n) => [n, 1]));
+  const texts = new Map(); // the few files read up front (container, OPF, contents, first pages)
+  const text = (path) => texts.get(path) || '';
+  const preload = async (path) => path && files[path] && !texts.has(path) && texts.set(path, await zip.text(path));
+  await preload('META-INF/container.xml');
   const container = parseXml(text('META-INF/container.xml'));
-  const opfPath = container.querySelector('rootfile')?.getAttribute('full-path') || Object.keys(files).find((f) => f.endsWith('.opf'));
+  const opfPath = container.querySelector('rootfile')?.getAttribute('full-path') || zip.names.find((f) => f.endsWith('.opf'));
+  await preload(opfPath);
+  await preload('META-INF/encryption.xml');
   if (!opfPath || !files[opfPath]) throw new Error("This EPUB has no table of contents (OPF) — it can't be read in the app");
   if (files['META-INF/encryption.xml'] && /EncryptedData/.test(text('META-INF/encryption.xml')) && !/font/i.test(text('META-INF/encryption.xml')))
     throw new Error('This EPUB is DRM-protected, so it can only be opened in the store app it came from');
@@ -164,14 +216,31 @@ export async function epubToHtml(bytes) {
   opf.querySelectorAll('guide > reference').forEach((r) => (guide[join(opfPath, (r.getAttribute('href') || '').split('#')[0])] = (r.getAttribute('type') || '').toLowerCase()));
   const order = [...opf.querySelectorAll('spine > itemref')].map((r) => manifest[r.getAttribute('idref')]).filter((m) => m && /html/.test(m.type) && files[m.href]);
   if (!order.length) throw new Error('This EPUB has no readable chapters');
+  const textSize = order.reduce((n, m) => n + zip.size(m.href), 0);
+  if (textSize > TEXT_LIMIT) throw tooBig(Math.round(textSize / 2 ** 20));
+  // findBodyStart looks at the contents page and the first pages only.
+  await preload(Object.values(manifest).find((m) => /\bnav\b/.test(m.props))?.href);
+  for (const m of order.slice(0, Math.max(13, Math.floor(order.length * 0.4) + 1))) await preload(m.href);
   // Where the book itself starts (Chapter 1 / Prologue…): pages before it are front matter.
   const bodyStart = findBodyStart(order, manifest, guide, files, opfPath, text);
 
-  const urls = new Map(); // image path -> blob URL
-  const imageUrl = (path) => {
-    if (!files[path]) return '';
-    if (!urls.has(path)) urls.set(path, URL.createObjectURL(new Blob([files[path]], { type: IMG_TYPES[path.split('.').pop().toLowerCase()] || 'image/*' })));
-    return urls.get(path);
+  const urls = []; // blob URLs made so far (freed with the book)
+  const made = new Map(); // image path -> promise of its blob URL
+  const image = (path) => {
+    if (!files[path]) return Promise.resolve('');
+    if (!made.has(path))
+      made.set(
+        path,
+        zip
+          .read(path)
+          .then((b) => shrink(b, IMG_TYPES[path.split('.').pop().toLowerCase()] || 'image/*'))
+          .then((blob) => {
+            const u = URL.createObjectURL(blob);
+            urls.push(u);
+            return u;
+          })
+      );
+    return made.get(path);
   };
 
   const out = document.createElement('div');
@@ -179,7 +248,8 @@ export async function epubToHtml(bytes) {
   for (let ci = 0; ci < order.length; ci++) {
     const m = order[ci];
     if (ci % 4 === 3) await nextFrame(); // let the app breathe between chapters
-    const raw = text(m.href);
+    const raw = texts.get(m.href) ?? (await zip.text(m.href));
+    texts.delete(m.href);
     let doc = new DOMParser().parseFromString(raw, 'application/xhtml+xml');
     if (doc.querySelector('parsererror') || !doc.body) doc = new DOMParser().parseFromString(raw, 'text/html');
     const body = doc.body || doc.documentElement;
@@ -190,10 +260,9 @@ export async function epubToHtml(bytes) {
       if (tag === 'img' || tag === 'image') {
         const src = el.getAttribute('src') || el.getAttribute('href') || el.getAttribute('xlink:href') || '';
         const img = document.createElement('img');
-        const u = src && !/^[a-z]+:/i.test(src) ? imageUrl(join(m.href, src)) : '';
-        if (!u) return el.remove();
-        img.src = u;
-        img.loading = 'lazy';
+        const path = src && !/^[a-z]+:/i.test(src) ? join(m.href, src) : '';
+        if (!files[path]) return el.remove();
+        img.setAttribute('data-iw-img', path); // unpacked when it nears the screen (fillImages)
         img.alt = el.getAttribute('alt') || '';
         el.replaceWith(img);
         return;
@@ -232,7 +301,7 @@ export async function epubToHtml(bytes) {
     .filter((h) => h.text && h.text.length < 120);
   const meta = (sel) => opf.getElementsByTagName(sel)[0]?.textContent?.trim() || '';
   const all = (sel) => [...opf.getElementsByTagName(sel)].map((e) => e.textContent || '').join(' ');
-  return { html: out.innerHTML, headings, paras, title: meta('dc:title'), author: meta('dc:creator'), creators: [...opf.getElementsByTagName('dc:creator')].map((e) => (e.textContent || '').trim()).join(' ; '), isbns: isbnsIn(all('dc:identifier')), urls: [...urls.values()], fanfic: isFanfic(`${all('dc:publisher')} ${all('dc:source')} ${all('dc:subject')} ${all('dc:identifier')}`) };
+  return { html: out.innerHTML, headings, paras, title: meta('dc:title'), author: meta('dc:creator'), creators: [...opf.getElementsByTagName('dc:creator')].map((e) => (e.textContent || '').trim()).join(' ; '), isbns: isbnsIn(all('dc:identifier')), urls, image, fanfic: isFanfic(`${all('dc:publisher')} ${all('dc:source')} ${all('dc:subject')} ${all('dc:identifier')}`) };
 }
 
 // ---- ebooks in your TorBox / Real-Debrid -------------------------------------
@@ -376,8 +445,8 @@ async function cachedBytes(uid) {
     try {
       const r = await fetch(fileUrl(kept.fileUri));
       if (r.ok) {
-        const bytes = new Uint8Array(await r.arrayBuffer());
-        if (bytes.length) return bytes;
+        const blob = await r.blob(); // a Blob, not one big array: a 500 MB textbook must not crash the app
+        if (blob.size) return blob;
       }
     } catch {}
     savedEbooks.set((all) => {
@@ -389,7 +458,7 @@ async function cachedBytes(uid) {
   }
   try {
     const hit = await (await caches.open(CACHE)).match(cacheKey(uid));
-    return hit ? new Uint8Array(await hit.arrayBuffer()) : null;
+    return hit ? await hit.blob() : null;
   } catch {
     return null;
   }
@@ -445,7 +514,7 @@ async function keepBytes(book, bytes, format) {
     try {
       const folder = folderFor(format);
       const fileUri = await writeToDownloads(bytes, { name: fileName(book, format), folder, mime: mimeOf(format) });
-      savedEbooks.set((all) => ({ ...all, [book.uid]: { book: { ...summarize(book), kind: 'text' }, format, size: bytes.length, at: Date.now(), fileUri, folder } }));
+      savedEbooks.set((all) => ({ ...all, [book.uid]: { book: { ...summarize(book), kind: 'text' }, format, size: bytes.size ?? bytes.length, at: Date.now(), fileUri, folder } }));
       return;
     } catch {
       // No room in Downloads, or no permission: kept inside the app as before.
@@ -453,7 +522,7 @@ async function keepBytes(book, bytes, format) {
   }
   try {
     await (await caches.open(CACHE)).put(cacheKey(book.uid), new Response(bytes, { headers: { 'Content-Type': format === 'PDF' ? 'application/pdf' : 'application/epub+zip' } }));
-    savedEbooks.set((all) => ({ ...all, [book.uid]: { book: { ...summarize(book), kind: 'text' }, format, size: bytes.length, at: Date.now() } }));
+    savedEbooks.set((all) => ({ ...all, [book.uid]: { book: { ...summarize(book), kind: 'text' }, format, size: bytes.size ?? bytes.length, at: Date.now() } }));
     // Ask Android not to clear the app's stored files when space runs low.
     navigator.storage?.persist?.().catch(() => {});
   } catch {}
@@ -496,8 +565,10 @@ function mismatch(doc, forBook) {
 
 // PDFs: pdf.js loads only now (it's big). The bytes stay with the doc for the Pages view.
 const isPdf = (bytes) => bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
-async function toDoc(bytes) {
-  if (!isPdf(bytes)) return epubToHtml(bytes);
+async function toDoc(data) {
+  const blob = data instanceof Blob;
+  if (!isPdf(blob ? new Uint8Array(await data.slice(0, 4).arrayBuffer()) : data)) return epubToHtml(data);
+  const bytes = blob ? new Uint8Array(await data.arrayBuffer()) : data;
   const { pdfToDoc } = await import('./pdf.js');
   const doc = await pdfToDoc(bytes);
   return { ...doc, bytes };
@@ -521,15 +592,53 @@ async function loadEbook(book, signal, forBook = null) {
   if (file.format !== 'EPUB' && file.format !== 'PDF') throw new Error(`${file.format} files can't be opened in the reader — use Send to Kindle / Open in another app on the book page`);
   // A book from your OPDS catalog: fetched with that catalog's sign-in (kept on this phone).
   const headers = book.opdsCat ? (await import('./opds.js')).authHeader((await import('../screens/Opds.jsx')).catalogOf(book.opdsCat)) : book.source === 'wd' && drive ? drive.davHeaders(book) : undefined;
-  const bytes = await ebookBytes(await file.resolve(), { signal, headers });
-  const doc = await toDoc(bytes); // throws before caching if it isn't a readable EPUB / PDF
-  mismatch(doc, forBook); // another book under this one's name: not kept
-  // A source's "ebook" that turns out to be fan fiction (a fan-written EPUB under the real title):
-  // not kept, and not offered again for this book.
-  if (doc.fanfic && book.uid.startsWith('src:')) {
-    markBadEbook(book.uid);
-    throw new Error("This file is fan fiction, not the book — it won't be offered again. Try another copy.");
+  const url = await file.resolve();
+  // Straight to a file on the phone (the app's own downloader), then read from there in pieces:
+  // a big textbook never passes through the app's memory as one piece.
+  const onPhone = book.uid.startsWith('loc:') ? null : await nativeEbook(book, url, file.format, headers, signal);
+  const bytes = onPhone ? onPhone.blob : await ebookBytes(url, { signal, headers, blob: true });
+  let doc;
+  try {
+    doc = await toDoc(bytes); // throws before keeping it if it isn't a readable EPUB / PDF
+    mismatch(doc, forBook); // another book under this one's name: not kept
+    // A source's "ebook" that turns out to be fan fiction (a fan-written EPUB under the real title):
+    // not kept, and not offered again for this book.
+    if (doc.fanfic && book.uid.startsWith('src:')) {
+      markBadEbook(book.uid);
+      throw new Error("This file is fan fiction, not the book — it won't be offered again. Try another copy.");
+    }
+  } catch (e) {
+    if (onPhone) removeFile(onPhone.uri).catch(() => {});
+    throw e;
   }
-  if (!book.uid.startsWith('loc:')) keepBytes(book, bytes, isPdf(bytes) ? 'PDF' : 'EPUB'); // phone files are already on the phone
+  const format = doc.bytes ? 'PDF' : 'EPUB';
+  if (onPhone) savedEbooks.set((all) => ({ ...all, [book.uid]: { book: { ...summarize(book), kind: 'text' }, format, size: bytes.size, at: Date.now(), fileUri: onPhone.uri, folder: onPhone.folder } }));
+  else if (!book.uid.startsWith('loc:')) keepBytes(book, bytes, format); // phone files are already on the phone
   return remember(book.uid, doc);
+}
+
+const Dl = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('InkwellDownloads') ? registerPlugin('InkwellDownloads') : null;
+let ebookJobs = 0;
+/** Download an ebook with the phone's own downloader (Android + iPhone): { uri, folder, blob }, or null to fetch it in the app instead. */
+async function nativeEbook(book, url, format, headers, signal) {
+  if (!Dl || !/^https?:/i.test(url || '')) return null;
+  const job = `ebook-${Date.now()}-${ebookJobs++}`;
+  const folder = folderFor(format);
+  const stop = () => Dl.cancel({ job }).catch(() => {});
+  signal?.addEventListener('abort', stop, { once: true });
+  const sub = await Dl.addListener('progress', (p) => p.job === job && reportBytes({ url, got: p.received || 0, total: p.total || 0 })).catch(() => null);
+  try {
+    const r = await Dl.download({ url, headers: headers || {}, name: fileName(book, format === 'PDF' ? 'PDF' : 'EPUB'), folder, target: 'public', job, mime: mimeOf(format) });
+    reportBytes({ url, got: r.size || 0, total: r.size || 0, done: true });
+    const res = await fetch(fileUrl(r.uri));
+    if (!res.ok) throw new Error('read back failed');
+    return { uri: r.uri, folder, blob: await res.blob() };
+  } catch (e) {
+    if (signal?.aborted || e?.message === 'cancelled') throw new Error('stopped');
+    reportBytes({ url, got: 0, total: 0, done: true });
+    return null; // the in-app download below tries (it also knows LibGen's fallback)
+  } finally {
+    signal?.removeEventListener('abort', stop);
+    sub?.remove?.();
+  }
 }
