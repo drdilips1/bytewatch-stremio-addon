@@ -1335,7 +1335,7 @@ export function setSleep(mode) {
   else if (!mode) set({ sleepUntil: null, sleepEndOfTrack: false, sleepChapterEnd: null });
   else set({ sleepUntil: Date.now() + mode * 60e3, sleepEndOfTrack: false, sleepChapterEnd: null });
   // Shake to restart: on with a timer of minutes, off otherwise.
-  if (typeof mode === 'number' && mode > 0) lastSleepMin = mode;
+  if (typeof mode === 'number' && mode > 0) (lastSleepMin = mode), settings.get().lastSleepMin !== mode && settings.patch({ lastSleepMin: mode }); // also Home's bedtime pick
   watchShake(typeof mode === 'number' && mode > 0);
 }
 

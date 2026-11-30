@@ -34,6 +34,8 @@ import { getDetails } from '../sources/index.js';
 import * as player from '../lib/player.js';
 import { comeBackTo, comeBackDismissed, wantRecap, awayText } from '../lib/resurrect.js';
 import { bookmarks } from '../lib/store.js';
+import { playHistory } from '../lib/history.js';
+import { pickForNow, slotWords, slotNow, dayKey } from '../lib/timeofday.js';
 import { aiOn, aiReady } from '../lib/ai.js';
 import { rollTheme, previousLook } from '../lib/theme.js';
 
@@ -562,9 +564,61 @@ function ContinueRow() {
           <Hide p={top} />
         </button>
         <ComeBackCard slim />
+        <NowPick skip={items.slice(0, 1).map(([u]) => u)} />
       </div>
 
     </section>
+  );
+}
+
+// "Not now" on the time-of-day pick: hidden for the rest of that day. uid -> dayKey
+const nowPickHidden = persisted('nowPickHidden', {});
+
+/**
+ * The unfinished book you usually play at this time of day (learned from your play history), as a
+ * slim line in the Continue card. At night it offers the sleep timer you last used (else 30 min).
+ */
+function NowPick({ skip }) {
+  const prog = useStore(progress);
+  const hist = useStore(playHistory);
+  const hidden = useStore(nowPickHidden);
+  const hour = new Date().getHours();
+  const pick = useMemo(() => pickForNow(hist, prog, { skip, hidden }), [prog, hist, hidden, skip.join(), hour]);
+  if (!pick) return null;
+  const night = pick.slot === 'night' && pick.book.kind !== 'text';
+  const go = () => {
+    if (pick.book.kind === 'text') return nav.push('reader', { book: pick.book });
+    nav.openOverlay('player');
+    const started = Promise.resolve(player.openAndPlay(pick.book, getDetails));
+    // After it has started (opening a book could reset the timer).
+    if (night)
+      started.then(() => {
+        const min = settings.get().lastSleepMin || 30;
+        player.setSleep(min);
+        toast(`Sleep timer: ${min} min`);
+      }).catch(() => {});
+  };
+  const p = prog[pick.uid];
+  const left = p?.total ? ` · ${fmtDuration(p.total - p.global)} left` : '';
+  return (
+    <div class="cb-line now-pick">
+      <Cover book={pick.book} class="cb-cover" />
+      <div class="cb-text">
+        <span>
+          <b>{pick.book.title}</b> {slotNow[pick.slot]}?
+        </span>
+        <small>
+          You often play it {slotWords[pick.slot]}
+          {left}
+        </small>
+      </div>
+      <button class="pill small active cb-play" aria-label={night ? 'Play with the sleep timer' : `Play ${pick.book.title}`} onClick={go}>
+        <Icon name={night ? 'moon' : pick.book.kind === 'text' ? 'book' : 'play'} size={14} />
+      </button>
+      <button class="icon-btn cb-x" aria-label="Not now" onClick={() => nowPickHidden.set((h) => ({ ...Object.fromEntries(Object.entries(h).slice(-50)), [pick.uid]: dayKey(Date.now()) }))}>
+        <Icon name="close" size={15} />
+      </button>
+    </div>
   );
 }
 

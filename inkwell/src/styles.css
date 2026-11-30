@@ -14212,3 +14212,4 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .feed-chapters { margin: 12px 0 0; padding-left: 22px; font-size: 13.5px; }
 .feed-chapters li { padding: 5px 0; border-bottom: 1px solid var(--border); }
 .feed-chapters li i { float: right; font-style: normal; color: var(--muted); font-size: 12px; }
+.now-pick .cb-text b { font-weight: 600; }
