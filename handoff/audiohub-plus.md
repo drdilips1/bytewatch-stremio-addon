@@ -427,3 +427,12 @@ Committed, NOT pushed (today's pushes were already used; waiting for the user's 
 - Checks: `npx vite build` OK; eslint clean; new tests/lockbuttons.test.js; all 401 tests pass. Media3 calls checked against the real 1.8.0 library (javap). **Java / Swift not compiled here — check the build logs.** Not seen on a phone.
 - Test on the phone after the next Build: (1) the 3 extra buttons on the lock screen and notification, each one doing its job; (2) Ask from the locked phone opens Driving mode, answers, goes back to the lock; (3) an equalizer preset clearly changes the sound and stays with that book; (4) podcast search + Top podcasts (fix 282711b) — if still empty, find out why Apple stopped answering.
 - Next: Batch 5 (Library: search inside a book, people row + book details table, combine / split files, books from an RSS feed) in a fresh window.
+
+## Handoff Summary — 30 Nov, end of the Batch 4 window (read this first in the Batch 5 window)
+User: "Give all pending to Batch 5". Nothing built since Android 1.0.268 / iPhone 152. NOT yet in any build (next "Build" = Android inkwell-apk.yml + audiohub-ios.yml):
+1. **Podcast search / Top podcasts fix** (282711b). Check on the phone after the next Build; if still empty, find out why Apple stopped answering.
+2. **Library top grid + several WebDAV addresses** (7a4005d).
+3. **Batch 4** (lock-screen buttons, Ask over the lock screen, 10-band equalizer, iPhone speed button). Java / Swift not compiled yet — check both build logs first.
+- Batch 4 commits may still be unpushed: if `git log origin/claude/books-tbm-apk-enhancement-h1p51j` lacks "Batch 4", apply the bundle the user has (audiohub-batch4.bundle) or ask.
+- Still waiting for the user's "works / doesn't" on the 21-item checklist for 1.0.268, and the 4 Batch 4 test items (Batch 4 summary).
+- Batch 5 itself (see the plan): search inside a book, people row + book details table, combine / split files, books from an RSS feed. Mock up the UI parts first.
