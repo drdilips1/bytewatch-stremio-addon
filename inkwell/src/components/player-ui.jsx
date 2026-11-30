@@ -34,6 +34,8 @@ import { HighlightCards, AudioNotes, useBookNoteCount } from './book-notes.jsx';
 import { HistorySheet } from './history-sheet.jsx';
 import { UpNextList } from './up-next.jsx';
 import { transcriptCfg, stopTranscript } from '../lib/transcript.js';
+// A podcast episode's show page (from the player).
+const openShow = (book) => (nav.closeOverlay(), nav.push('podcast', { show: { feedUrl: book.feedUrl, title: book.author } }));
 import { sleepDetectAvailable, setSleepDetect } from '../lib/sleepdetect.js';
 
 export function usePlayer() {
@@ -384,7 +386,14 @@ export function FullPlayer() {
       <div class="fp-meta">
         <h2>{s.book.title}</h2>
         <p>
-          {s.book.author}
+          {/* A podcast: the show's name opens the show (its episodes). */}
+          {s.book.source === 'pod' && s.book.feedUrl ? (
+            <button class="fp-show-link" onClick={() => openShow(s.book)}>
+              {s.book.author}
+            </button>
+          ) : (
+            s.book.author
+          )}
           {s.book.narrator ? ` · read by ${String(s.book.narrator).split(',')[0]}` : ''}
         </p>
         {/* The chapter (or part) you're in, one line in the accent colour — tap for the list.
@@ -656,10 +665,18 @@ export function FullPlayer() {
                     Story
                   </button>
                 )}
-                <button onClick={() => setSheet('chapters')}>
-                  <Icon name="list" size={22} />
-                  Chapters · {chapters.length}
-                </button>
+                {/* A podcast without its own chapters: the show's episodes instead (issue #15). */}
+                {s.book.source === 'pod' && chapters.length <= 1 ? (
+                  <button onClick={() => (setSheet(null), openShow(s.book))}>
+                    <Icon name="list" size={22} />
+                    Episodes
+                  </button>
+                ) : (
+                  <button onClick={() => setSheet('chapters')}>
+                    <Icon name="list" size={22} />
+                    Chapters · {chapters.length}
+                  </button>
+                )}
                 <button onClick={() => setSheet('bookmarks')}>
                   <Icon name="bookmark" size={22} />
                   Notes · {noteCount}
@@ -809,6 +826,11 @@ export function FullPlayer() {
                     );
                   })}
                 </ol>
+                {s.book.source === 'pod' && s.book.feedUrl && (
+                  <button class="btn ghost-wide" onClick={() => (setSheet(null), openShow(s.book))}>
+                    <Icon name="list" size={16} /> All episodes of {s.book.author}
+                  </button>
+                )}
               </>
             )}
             {sheet === 'history' && <HistorySheet book={s.book} close={() => setSheet(null)} />}

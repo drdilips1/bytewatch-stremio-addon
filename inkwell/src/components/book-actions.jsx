@@ -20,7 +20,8 @@ const sheet = { get: () => current, set: (v) => ((current = v), subs.forEach((f)
 export const openBookActions = (book) => book?.uid && sheet.set(book);
 
 /** Long-press handlers for a card: `{ onPointerDown, …, onClickCapture }` (a hold doesn't also open the book). */
-export function longPress(getBook) {
+// `onHold`: what a hold does (the book's actions sheet unless given — Podcasts opens its own menus).
+export function longPress(getBook, onHold = openBookActions) {
   let timer = null;
   let fired = false;
   let start = null;
@@ -33,7 +34,7 @@ export function longPress(getBook) {
       timer = setTimeout(() => {
         fired = true;
         navigator.vibrate?.(12);
-        openBookActions(getBook());
+        onHold(getBook());
       }, 480);
     },
     onPointerMove: (e) => start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 10 && cancel(),

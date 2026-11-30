@@ -211,6 +211,40 @@ export function markPlayed(ep, on = true) {
     if (keys.length > 3000) keys.sort((a, b) => played[a] - played[b]).slice(0, keys.length - 3000).forEach((k) => delete played[k]);
     return { ...p, played, queue: on ? p.queue.filter((q) => q.uid !== ep.uid) : p.queue };
   });
+  // The progress bar / ring and Continue follow (issue #15: Mark played left the bar half full).
+  progress.set((all) => {
+    const cur = all[ep.uid];
+    if (!cur) return all;
+    return { ...all, [ep.uid]: on ? { ...cur, finished: true, percent: 1, updatedAt: Date.now() } : { ...cur, finished: false, percent: 0, track: 0, time: 0, global: 0, updatedAt: Date.now() } };
+  });
+}
+
+/** Every saved episode of a show marked played (long-press on its cover). */
+export function markAllPlayed(feedUrl) {
+  const eps = feedsCache.get()[feedUrl]?.episodes || [];
+  const now = Date.now();
+  podcasts.set((p) => {
+    const played = { ...p.played };
+    for (const e of eps) played[e.uid] = played[e.uid] || now;
+    return { ...p, played, queue: p.queue.filter((q) => q.feedUrl !== feedUrl) };
+  });
+  progress.set((all) => {
+    let out = all;
+    for (const e of eps) if (all[e.uid] && !all[e.uid].finished) out = { ...out, [e.uid]: { ...all[e.uid], finished: true, percent: 1 } };
+    return out;
+  });
+  return eps.length;
+}
+
+/** Share an episode: its title, show and audio link. */
+export async function shareEpisode(ep, podcast) {
+  const show = podcast?.title || ep.podcast?.title || ep.show || '';
+  const text = `${ep.title}${show ? ` — ${show}` : ''}\n${ep.url || podcast?.link || ''}`.trim();
+  const { Capacitor, registerPlugin } = await import('@capacitor/core');
+  if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('InkwellWeb')) return registerPlugin('InkwellWeb').shareText({ text, title: 'Share episode' });
+  if (navigator.share) return navigator.share({ text }).catch(() => {});
+  await navigator.clipboard?.writeText(text);
+  return 'copied';
 }
 
 const slim = (ep, podcast) => ({ uid: ep.uid, feedUrl: ep.feedUrl, title: ep.title, url: ep.url, duration: ep.duration, date: ep.date, image: ep.image || podcast?.cover || '', show: podcast?.title || ep.show || '' });
@@ -261,11 +295,27 @@ export async function loadChapters(url, duration = 0) {
  */
 export const details = async (book) => {
   if (book?.tracks?.length) return book;
-  const ep = findEpisode(book?.uid);
-  if (!ep) return book;
+  let ep = findEpisode(book?.uid);
+  // Not in the saved feeds any more (older than the newest 120, or the cache was trimmed): ask the
+  // show's feed again — Continue said "No audiobook … found" (issue #15).
+  if (!ep) ep = await findOnline(book).catch(() => null);
+  if (!ep && book?.epUrl) ep = { uid: book.uid, feedUrl: book.feedUrl, title: book.title, url: book.epUrl, duration: book.duration, show: book.author };
+  if (!ep) throw new Error("This episode isn't in its show's feed any more");
   const full = asBook(ep, ep.podcast);
   return { ...full, ...book, tracks: full.tracks };
 };
+
+async function findOnline(book) {
+  const subs = podcasts.get().subs;
+  // The feed it came from; older saved places have no feed address — the show by its name.
+  const feeds = [book?.feedUrl, ...subs.filter((s) => s.title && s.title === book?.author).map((s) => s.feedUrl)].filter(Boolean);
+  for (const f of [...new Set(feeds)]) {
+    const { podcast, episodes } = await loadFeed(f, { fresh: true });
+    const e = episodes.find((x) => x.uid === book.uid);
+    if (e) return { ...e, podcast };
+  }
+  return null;
+}
 
 /** An episode by its id, from Up next or the saved feeds (no network). */
 export function findEpisode(uid) {
@@ -326,9 +376,25 @@ player.subscribe((ps) => {
 player.onFinished((book) => {
   if (book?.source !== 'pod') return;
   markPlayed({ uid: book.uid });
-  const next = podcasts.get().queue.find((q) => q.uid !== book.uid);
-  if (next) player.playBook(asBook(next));
+  const next = podcasts.get().queue.find((q) => q.uid !== book.uid) || nextInShow(book);
+  if (next) player.playBook(asBook(next, next.podcast));
 });
+
+/**
+ * The show's next episode once one ends (show page: "Play the next episode when one ends", on
+ * unless turned off): the one after it in the order the show page lists them, played ones skipped.
+ */
+export function nextInShow(book) {
+  const prefs = prefsFor(book?.feedUrl) || {};
+  if (prefs.noAutoNext) return null;
+  const f = feedsCache.get()[book.feedUrl];
+  if (!f?.episodes?.length) return null;
+  const list = prefs.oldest ? [...f.episodes].reverse() : f.episodes;
+  const i = list.findIndex((e) => e.uid === book.uid);
+  if (i < 0) return null;
+  const e = list.slice(i + 1).find((x) => !isPlayed(x) && !isHidden(x));
+  return e ? { ...e, podcast: f.podcast } : null;
+}
 
 // ---------------------------------------------------------------- your taste in episodes
 // 👍 / 👎 and "Not interested" per episode (uid -> 1 | -1 | 'no'). Not interested hides it.

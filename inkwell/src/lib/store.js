@@ -148,7 +148,9 @@ export function summarize(book) {
   const part0 = String(book.chaptersMeta?.[0]?.title || book.tracks?.[0]?.title || book.part0 || '').slice(0, 120);
   // A cloud copy's torrent hash and name: it can be found again if its entry there changes.
   const cloud = hash ? { hash, ...(rawName ? { rawName: String(rawName).slice(0, 200) } : {}) } : {};
-  return { uid, source, kind, title, author, cover, year, duration, ...direct, ...cloud, ...(part0 ? { part0 } : {}) };
+  // A podcast episode: its feed and audio link, so Continue can play it again (issue #15).
+  const pod = source === 'pod' ? { ...(book.feedUrl ? { feedUrl: book.feedUrl } : {}), ...(book.tracks?.[0]?.url || book.epUrl ? { epUrl: book.tracks?.[0]?.url || book.epUrl } : {}) } : {};
+  return { uid, source, kind, title, author, cover, year, duration, ...direct, ...cloud, ...pod, ...(part0 ? { part0 } : {}) };
 }
 
 export function toggleLibrary(book) {
