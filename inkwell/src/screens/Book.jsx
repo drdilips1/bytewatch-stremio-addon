@@ -24,6 +24,10 @@ import {
 import { library, progress, toggleLibrary, useStore } from "../lib/store.js";
 import { readLater, toggleReadLater } from "../lib/readlists.js";
 import { namesIn } from "../lib/people.js";
+import { BookSearch } from "../components/book-search.jsx";
+import { PeopleRow, DetailsTable } from "../components/book-details.jsx";
+import { SplitSheet, CombineSheet } from "../components/remake-sheets.jsx";
+import { canRemake, phoneTracks, madeBook, undoMade, phoneBook } from "../lib/madebooks.js";
 import { BookTags } from "../components/book-tags.jsx";
 import { Publisher, useAudibleFacts } from "../components/publisher.jsx";
 import { fmtDuration, fmtTime } from "../lib/format.js";
@@ -130,6 +134,7 @@ export function Book({ book: initial }) {
   const [qbBusy, setQbBusy] = useState(false);
   const [kindleBusy, setKindleBusy] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [tool, setTool] = useState(null); // search | split | combine (from the ⋯ menu)
   useStore(qb.qbitSent);
   const dl = useStore(downloads)[initial.uid];
 
@@ -454,6 +459,10 @@ export function Book({ book: initial }) {
         )}
       </Description>
 
+      {/* The people (round photos) and the book's details, under About. */}
+      {book.source !== "pod" && book.source !== "sum" && <PeopleRow book={book} narrator={narrator} />}
+      {book.source !== "pod" && book.source !== "sum" && <BookInfo book={book} meta={found} facts={facts} tracks={tracks} />}
+
       {/* Files, home server and the summary side by side in one row of tiles (before: three
           different-looking rows between Resume and your place). */}
       <div class="book-tiles">
@@ -684,8 +693,19 @@ export function Book({ book: initial }) {
           onFixed={(f) => setBook((b) => ({ ...b, ...f }))}
           hcStatus={hcStatus}
           setHcStatus={setHcStatus}
+          onTool={(t) => (setMenu(false), setTool(t))}
         />
       )}
+      {tool === "search" && (
+        <div class="sheet-backdrop" onClick={() => setTool(null)}>
+          <div class="sheet" onClick={(e) => e.stopPropagation()}>
+            <div class="sheet-handle" />
+            <SearchSheet book={book} close={() => setTool(null)} />
+          </div>
+        </div>
+      )}
+      {tool === "split" && <SplitSheet book={book} onClose={() => setTool(null)} />}
+      {tool === "combine" && <CombineSheet book={book} onClose={() => setTool(null)} />}
     </div>
   );
 }
@@ -1128,8 +1148,23 @@ function GoodreadsCard({ gr, inside = false }) {
 }
 
 /** ⋯ More: the things you need now and then — fix details, Hardcover shelf, web page. */
-function BookMenu({ book, onClose, onFixed, hcStatus, setHcStatus }) {
+/** The search sheet with the Back button closing it. */
+function SearchSheet({ book, close }) {
+  useBackClose(true, close);
+  return <BookSearch book={book} close={close} />;
+}
+
+/** The details table (with where you have the book). */
+function BookInfo({ book, meta, facts, tracks }) {
+  const where = useWhere(book.uid);
+  return <DetailsTable book={book} meta={meta} facts={facts} tracks={tracks} where={where} />;
+}
+
+function BookMenu({ book, onClose, onFixed, hcStatus, setHcStatus, onTool }) {
   useBackClose(true, onClose);
+  const audio = book.kind !== "text" && book.source !== "pod" && book.source !== "sum";
+  const made = madeBook(book.uid);
+  const remake = audio && canRemake(book);
   return (
     <div class="sheet-backdrop" onClick={onClose}>
       <div class="sheet book-menu" onClick={(e) => e.stopPropagation()}>
@@ -1179,6 +1214,35 @@ function BookMenu({ book, onClose, onFixed, hcStatus, setHcStatus }) {
               ))}
             </div>
           </div>
+        )}
+        {audio && (
+          <button class="menu-item" onClick={() => onTool("search")}>
+            <Icon name="search" size={18} /> Search in this book
+          </button>
+        )}
+        {remake && (
+          <button class="menu-item" onClick={() => onTool("combine")}>
+            <Icon name="plus" size={18} /> Combine with other books…
+          </button>
+        )}
+        {remake && (phoneTracks(book) || []).length > 1 && (
+          <button class="menu-item" onClick={() => onTool("split")}>
+            <Icon name="list" size={18} /> Split into books…
+          </button>
+        )}
+        {made && made.how !== "rss" && (
+          <button
+            class="menu-item"
+            onClick={() => {
+              const back = phoneBook(made.from[0]);
+              undoMade(book.uid);
+              toast(made.how === "join" ? "Back to separate books" : "Back to one book");
+              onClose();
+              if (back) nav.replace("book", { book: back });
+            }}
+          >
+            <Icon name="back" size={18} /> {made.how === "join" ? "Undo combine" : "Undo split (back to one book)"}
+          </button>
         )}
         {book.link && (
           <button

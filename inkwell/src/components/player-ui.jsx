@@ -33,6 +33,7 @@ import { SceneButton } from './scene-cmd.jsx';
 import { Rows as BookmarkRows } from './bookmarks.jsx';
 import { HighlightCards, AudioNotes, useBookNoteCount } from './book-notes.jsx';
 import { HistorySheet } from './history-sheet.jsx';
+import { BookSearch } from './book-search.jsx';
 import { UpNextList } from './up-next.jsx';
 import { transcriptCfg, stopTranscript } from '../lib/transcript.js';
 // A podcast episode's show page (from the player).
@@ -648,6 +649,7 @@ export function FullPlayer() {
           <div class="sheet" onClick={(e) => e.stopPropagation()}>
             <div class="sheet-handle" />
             {sheet === 'story' && <StorySheet close={() => setSheet(null)} />}
+            {sheet === 'search' && <BookSearch book={s.book} close={() => setSheet(null)} inPlayer />}
             {sheet === 'recap' && <StorySheet close={() => setSheet(null)} start="story" />}
             {sheet === 'xray' && <XraySheet s={s} />}
             {sheet === 'ai' && <AiSheet book={s.book} openXray={() => setSheet('xray')} close={() => setSheet(null)} />}
@@ -706,6 +708,12 @@ export function FullPlayer() {
                   <Icon name="list" size={22} />
                   History
                 </button>
+                {s.book.source !== 'pod' && (
+                  <button onClick={() => setSheet('search')}>
+                    <Icon name="search" size={22} />
+                    Search
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setSheet(null);

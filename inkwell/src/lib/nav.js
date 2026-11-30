@@ -57,6 +57,12 @@ export const nav = {
     window.scrollTo(0, 0);
     emit();
   },
+  /** The screen on top swapped for another (a book you just combined / split opens in its place). */
+  replace(name, params = {}) {
+    stacks[tab] = [...stacks[tab].slice(0, -1), { name, params, key: Date.now() + Math.random() }];
+    window.scrollTo(0, 0);
+    emit();
+  },
   back() {
     if (closers.length) {
       closers[closers.length - 1]();

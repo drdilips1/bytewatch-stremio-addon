@@ -1,4 +1,5 @@
 import * as se from './standardebooks.js';
+import { madeBook, isRss, madeDetails } from '../lib/madebooks.js';
 import { webdavSrc, dropboxSrc } from './clouddrive.js';
 import { mergeMeta } from '../lib/mergemeta.js';
 import * as ia from './archive.js';
@@ -120,6 +121,8 @@ export async function getDetails(book, opts = {}) {
 }
 
 async function getDetailsRaw(book, { fast = false } = {}) {
+  // A book you made (combined / split) or one given as an RSS feed.
+  if (madeBook(book.uid) || isRss(book.uid)) return applyLocal(await madeDetails(book));
   // A pasted link (direct MP3 / M4B…): the link is in its id, so Continue can reopen it.
   if ((book.uid || '').startsWith('url:') && book.kind !== 'text') {
     const url = decodeURIComponent(book.uid.slice(4));

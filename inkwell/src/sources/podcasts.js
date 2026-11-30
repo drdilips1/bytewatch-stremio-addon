@@ -128,7 +128,7 @@ export function parseFeed(xml, feedUrl) {
   };
   const items = [...doc.querySelectorAll('item, entry')];
   const episodes = items
-    .map((it) => {
+    .map((it, order) => {
       const enc = it.querySelector('enclosure');
       const url = enc?.getAttribute('url') || [...it.querySelectorAll('link')].find((l) => /audio|video/.test(l.getAttribute('type') || ''))?.getAttribute('href') || '';
       if (!url) return null;
@@ -144,6 +144,9 @@ export function parseFeed(xml, feedUrl) {
         .map((c) => ({ url: c.getAttribute('url'), type: (c.getAttribute('type') || '').toLowerCase() }))
         .sort((a, b) => rank(a.type) - rank(b.type))[0];
       const chaptersUrl = kids.find((c) => c.tagName === 'podcast:chapters')?.getAttribute('url') || '';
+      // Its place in the feed and its number (a book given as a feed plays in this order).
+      const epNo = +(kids.find((c) => c.tagName === 'itunes:episode')?.textContent || 0) || 0;
+      const seNo = +(kids.find((c) => c.tagName === 'itunes:season')?.textContent || 0) || 0;
       return {
         uid: 'pe:' + hash(feedUrl + '|' + guid),
         feedUrl,
@@ -153,6 +156,9 @@ export function parseFeed(xml, feedUrl) {
         size: +(enc?.getAttribute('length') || 0),
         date: Date.parse(txt(it, 'pubDate') || txt(it, 'published') || txt(it, 'updated')) || 0,
         duration: seconds(dur),
+        order,
+        ...(epNo > 0 ? { episode: epNo } : {}),
+        ...(seNo > 0 ? { season: seNo } : {}),
         image: (img || '').replace(/^http:/, 'https:'),
         notes: stripHtml(notes).slice(0, 4000),
         ...(tr ? { transcript: { url: tr.url.replace(/^http:/, 'https:'), type: tr.type } } : {}),
@@ -162,6 +168,12 @@ export function parseFeed(xml, feedUrl) {
     .filter(Boolean)
     .sort((a, b) => b.date - a.date);
   return { podcast, episodes };
+}
+
+/** A feed read in full, not kept (a book given as a feed can have hundreds of parts). */
+export async function readFeed(feedUrl) {
+  const xml = await getText(feedUrl, { timeout: 30000, feed: true, headers: { Accept: 'application/rss+xml, application/xml;q=0.9, */*;q=0.5' } });
+  return parseFeed(xml, feedUrl);
 }
 
 export async function loadFeed(feedUrl, { fresh = false } = {}) {

@@ -66,7 +66,7 @@ function PanelHead({ title, onClose }) {
 }
 
 
-export function Reader({ book, readAloud: autoAloud, at = null, follow = false }) {
+export function Reader({ book, readAloud: autoAloud, at = null, follow = false, find = '' }) {
   const st = useStore(settings);
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
@@ -503,7 +503,10 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false }
         clearPending();
         toast(sharedAt >= 0 ? 'Opened at the shared quote' : "Couldn't find the shared quote in this edition");
       }
-      const target = sharedAt >= 0 ? blocks()[sharedAt] : at != null ? blocks()[at] : saved?.anchor >= 0 ? blocks()[saved.anchor] : null;
+      // From "Search in this book": the paragraph with those words.
+      const foundAt = find && sharedAt < 0 ? findQuoteBlock(blocks(), find) : -1;
+      if (find && foundAt < 0) toast("Couldn't find that place in this edition");
+      const target = sharedAt >= 0 ? blocks()[sharedAt] : foundAt >= 0 ? blocks()[foundAt] : at != null ? blocks()[at] : saved?.anchor >= 0 ? blocks()[saved.anchor] : null;
       if (target && pagedRef.current) reveal(target, { smooth: false });
       else if (target) {
         target.scrollIntoView({ block: 'start' });

@@ -13,6 +13,7 @@ import { longPress } from '../components/book-actions.jsx';
 import { seriesOf } from '../lib/series.js';
 import { oneEach } from '../lib/works.js';
 import { downloads, removeDownload } from '../lib/downloads.js';
+import { madeBooks, hiddenSet } from '../lib/madebooks.js';
 import { forgetEbook, savedEbooks } from '../lib/epub.js';
 import { nav } from '../lib/nav.js';
 import { podcasts } from '../sources/podcasts.js';
@@ -209,6 +210,8 @@ export function Library() {
   const lib = useStore(library);
   const prog = useStore(progress);
   const dls = useStore(downloads);
+  // Books you combined / split: the new ones show, the ones they came from don't.
+  const made = useStore(madeBooks);
   const pods = useStore(podcasts);
   const kept = useStore(savedEbooks);
   const later = useStore(readLater);
@@ -234,10 +237,11 @@ export function Library() {
   // Every group of books, once per change.
   const groups = useMemo(() => {
     // Defensive: skip anything malformed rather than failing the whole screen.
-    const ok = (b) => b && typeof b === 'object' && typeof b.uid === 'string';
+    const gone = hiddenSet(made);
+    const ok = (b) => b && typeof b === 'object' && typeof b.uid === 'string' && !gone.has(b.uid);
     const saved = Object.values(lib || {}).filter((b) => ok(b) && !/^lbl?:/.test(b.uid) && b.source !== 'pod').sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
     const started = Object.values(prog || {}).filter((p) => p && ok(p.book)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    const phone = (local.books || []).filter(ok);
+    const phone = [...Object.values(made.books || {}).filter((b) => b.how !== 'rss').sort((a, b) => b.addedAt - a.addedAt), ...(local.books || [])].filter(ok);
     const downloaded = Object.values(dls || {})
       .filter((d) => d && ok(d.book) && d.status !== 'cancelled')
       .map((d) => d.book);
@@ -278,7 +282,7 @@ export function Library() {
       audio: byKind('audio'),
       text: byKind('text'),
     };
-  }, [lib, prog, dls, local, kept, later, rated, readList]);
+  }, [lib, prog, dls, local, kept, later, rated, readList, made]);
   const subs = tab === 'audio' || tab === 'text' ? groups[tab] : null;
   // Your tags: one more filter row under Audiobooks / Ebooks ("tag:Psychology").
   const tagMap = useStore(bookTags);
