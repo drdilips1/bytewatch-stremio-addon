@@ -5,6 +5,22 @@ import { persisted, useStore, library, progress } from '../lib/store.js';
 
 export const CHANGES = [
   {
+    id: '2026-12-01',
+    title: 'Home shares, Usenet at home, read-along fixes',
+    items: [
+      ['🏠', 'Home shares (SMB)', 'Settings → Cloud storage → Home shares: your NAS or computer’s shared folder becomes a Library place. Books play straight from it and download for offline.'],
+      ['📰', 'Usenet to SABnzbd / NZBGet', 'NZBs from your indexers can go to your own downloader (Home button on a book page). When it’s done, the app rescans your share and the book appears.'],
+      ['📖', 'Read along, fixed', 'Contents goes to the right chapter, Audio to here finds the place inside the matching chapter (full-cast editions too), and the light no longer jumps a few lines.'],
+      ['🔐', 'Lock-screen buttons and Ask', 'Settings → Playback: up to 3 extra lock-screen buttons (speed, sleep, Ask, bookmark, chapters). Ask opens Driving mode over the lock screen.'],
+      ['🎚️', '10-band equalizer per book', 'In the speed sheet: presets like Clear voice or Less hiss, saved for each book. Volume boost goes up in 1 dB steps.'],
+      ['🔎', 'Search in a book', 'Player → More → Search: chapter names, heard lines and the ebook’s words, each one jumps to its place.'],
+      ['🧩', 'Combine / split and RSS books', 'Join phone books or split one (book ⋯ menu). Paste a feed (LibriVox…) in Discover to add it as one audiobook.'],
+      ['🎙️', 'Podcasts redesigned', 'Continue cards per show, a menu on every episode, show pages with Newest / Oldest and Hide played.'],
+      ['📚', 'Big textbooks open', 'Very large EPUBs no longer crash the reader; pictures load as you reach them.'],
+      ['🕰️', 'A book for this time of day', 'The book you usually play in the evening (or at night) is offered then, in the Continue card.'],
+    ],
+  },
+  {
     id: '2026-11-29',
     title: 'Your place, kept',
     items: [
@@ -290,6 +306,7 @@ export const CHANGES = [
 ];
 
 const seen = persisted('changesSeen', '');
+export const changesSeen = seen;
 
 /** The update box: shown once for the newest entry the app hasn't shown yet. */
 export function WhatsNew() {

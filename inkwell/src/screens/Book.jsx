@@ -25,7 +25,7 @@ import { library, progress, toggleLibrary, useStore } from "../lib/store.js";
 import { readLater, toggleReadLater } from "../lib/readlists.js";
 import { namesIn } from "../lib/people.js";
 import { BookSearch } from "../components/book-search.jsx";
-import { PeopleRow, DetailsTable } from "../components/book-details.jsx";
+import { DetailsTable } from "../components/book-details.jsx";
 import { SplitSheet, CombineSheet } from "../components/remake-sheets.jsx";
 import { canRemake, phoneTracks, madeBook, undoMade, phoneBook } from "../lib/madebooks.js";
 import { BookTags } from "../components/book-tags.jsx";
@@ -460,7 +460,7 @@ export function Book({ book: initial }) {
       </Description>
 
       {/* The people (round photos) and the book's details, under About. */}
-      {book.source !== "pod" && book.source !== "sum" && <PeopleRow book={book} narrator={narrator} />}
+      {/* The round-photo people row repeated the names at the top ("By / Read by"; user, 1 Dec): gone. */}
       {book.source !== "pod" && book.source !== "sum" && <BookInfo book={book} meta={found} facts={facts} tracks={tracks} />}
 
       {/* Files, home server and the summary side by side in one row of tiles (before: three

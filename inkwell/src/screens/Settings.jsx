@@ -17,7 +17,7 @@ import { LibbySettings } from '../components/libby-settings.jsx';
 import { ssBadges } from '../sources/storyshots.js';
 import { Icon } from '../components/icons.jsx';
 import { toast, clearRowCache } from '../components/common.jsx';
-import { settings, addons, abs, debrid, hardcover, goodreads, useStore, exportBackup, importBackup, kindle, progress, library } from '../lib/store.js';
+import { settings, addons, abs, debrid, hardcover, goodreads, useStore, kindle, progress, library } from '../lib/store.js';
 import { GENRES } from './genres.js';
 import { learnedTopics, forgetHero } from './Home.jsx';
 import { aiVoiceOn, stopAnswer } from '../lib/voiceask.js';
@@ -34,7 +34,8 @@ import { WALLPAPERS, wallpaperUrl, saveCustom, useCustomWallpaper } from '../lib
 import { APP_VERSION } from '../components/update.jsx';
 import { ReportCard, SupportLinks } from '../components/report.jsx';
 import { PROVIDERS, clearMetaCache } from '../lib/meta.js';
-import { AccountCard, NameRow, VoicesCard, DownloadsCard, FindOrderCard } from './settings-extra.jsx';
+import { AccountCard, NameRow, VoicesCard, DownloadsCard, FindOrderCard, BackupRow } from './settings-extra.jsx';
+import { storageReport } from '../lib/storage-trim.js';
 import { StorageCard } from '../components/storage-card.jsx';
 import { UpdateCard, updateAvailable } from '../components/update.jsx';
 import * as qb from '../sources/qbit.js';
@@ -238,6 +239,42 @@ function UsenetCard() {
       <p class="muted small">Indexer results are sent to TorBox's Usenet downloader (connect TorBox above), then play like any TorBox book — or home, below.</p>
       <HomeNzbCard />
     </>
+  );
+}
+
+// Names for the biggest things kept in web storage (the rest by their own key).
+const STORE_NAMES = { cloudDrives: 'Cloud folders and home shares', metaCache: 'Book details cache', podcastFeeds: 'Podcast feeds', playHistory: 'Play history', progress: 'Listening progress', library: 'Your library', rowCache: 'Home rows', squareCovers: 'Cover lookups', coverFrames2: 'Cover shapes', madeBooks: 'Combined / feed books', ratingsCache: 'Ratings cache', transcriptCache: 'Live text cache', xray: 'Story helper', aiCache: 'AI answers', bookmarks: 'Bookmarks', highlights: 'Highlights' };
+/** Settings → Data: what fills this phone's web storage (about 5 MB), biggest first (1 Dec). */
+function StorageUse() {
+  const [list] = useState(() => storageReport());
+  const total = list.reduce((a, x) => a + x.size, 0);
+  const LIMIT = 5_000_000;
+  const mb = (n) => (n < 1e5 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
+  const top = list.slice(0, 5);
+  const rest = total - top.reduce((a, x) => a + x.size, 0);
+  const full = total > LIMIT * 0.85;
+  return (
+    <div class="store-use">
+      <b>Space used on this phone</b>
+      <div class={'home-prog' + (full ? ' warn' : '')}>
+        <i style={{ width: `${Math.min(100, (total / LIMIT) * 100)}%` }} />
+      </div>
+      <small class="muted">
+        {mb(total)} of about 5 MB{full ? ' — nearly full, so caches get cleared (this slows Home)' : ''}
+      </small>
+      {top.map((x) => (
+        <div class="store-k">
+          <span>{STORE_NAMES[x.key] || x.key}</span>
+          <em>{mb(x.size)}</em>
+        </div>
+      ))}
+      {rest > 0 && (
+        <div class="store-k">
+          <span>Everything else</span>
+          <em>{mb(rest)}</em>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -2373,49 +2410,8 @@ export function Settings() {
       </Section>
 
       <Section icon="database" title="Data">
-        <div class="set-row">
-          <div>
-            <b>Backup</b>
-            <small>Library, progress, bookmarks & addons</small>
-          </div>
-          <div class="chips">
-            <button
-              class="pill small"
-              onClick={async () => {
-                const text = exportBackup();
-                try {
-                  await navigator.clipboard.writeText(text);
-                  toast('Backup copied to clipboard');
-                } catch {
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-                  a.download = 'inkwell-backup.json';
-                  a.click();
-                }
-              }}
-            >
-              Export
-            </button>
-            <label class="pill small">
-              Import
-              <input
-                type="file"
-                accept="application/json,.json"
-                hidden
-                onChange={async (e) => {
-                  const f = e.currentTarget.files?.[0];
-                  if (!f) return;
-                  try {
-                    importBackup(await f.text());
-                    toast('Backup restored');
-                  } catch (err) {
-                    toast(err.message);
-                  }
-                }}
-              />
-            </label>
-          </div>
-        </div>
+        <BackupRow />
+        <StorageUse />
         <div class="set-row">
           <b>Network cache</b>
           <button

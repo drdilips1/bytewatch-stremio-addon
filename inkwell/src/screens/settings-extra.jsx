@@ -167,8 +167,8 @@ function MoveToOwn() {
   );
 }
 
-/** Export / import a backup file — your data without any server. */
-function BackupRow() {
+/** Export / import a backup file — your data without any server (Account and Settings → Data). */
+export function BackupRow() {
   const fileRef = useRef(null);
   const [keys, setKeys] = useState(false);
   const save = async () => {

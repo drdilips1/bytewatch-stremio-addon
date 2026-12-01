@@ -592,3 +592,20 @@ Read along (Read button, reader audio strip, Audiobook + ebook), Up next drag + 
 - Podcast mix-ups (#15): Continue on an episode can say "no audiobook found"; Chapters on a podcast should open the show's episodes; Mark played should clear the progress bar.
 - Structure idea (#15): Home = Continue (audio, podcasts, ebooks) + new episodes; Discover = audiobooks, ebooks and podcasts (subscribed shows left out); Library = audiobooks, ebooks, podcasts; Podcasts tab could become Downloads/Queue.
 - Per-book volume boost (+dB), saved per book (#15).
+
+## Compared with Ink & Echo Premium (1 Dec, inkandecho.app/premium) — what Audiohub+ lacks
+Already have: sleep timer, volume boost (dB), bookmarks, highlights + notes, search in a book, read aloud,
+story helper (X-ray / recap, AI), sync, AI suggestions (own keys), metadata editing (title, author,
+narrator, series), cover replacement, stats + streaks, finished books.
+Missing / weaker:
+- **Highlight colours** (4) — ours are one colour.
+- **Quote widgets** on the Home Screen / Lock Screen (Android widget + iPhone widget).
+- **Read aloud lights each word** as it's read (ours: the paragraph); Personal Voice on iPhone.
+- **Night light**: warm, dimmer reader that turns on by itself at night.
+- **Page slider with preview**: drag on the reader's progress line to see any page first, your place kept in a corner.
+- **Time left in this chapter** in the reader.
+- **Reader presets**: save font / spacing / theme combinations and switch in one tap.
+- **Volume leveling**: even out soft passages (compression), Light / Medium / Strong — ours only boosts.
+- **Haptic strength** (Faint → Strong).
+- **Completed archive**: finished-book vault with recaps and completion history (ours: a Finished filter, Stats).
+- Story guide built on the device (no AI key) — ours needs an AI service.

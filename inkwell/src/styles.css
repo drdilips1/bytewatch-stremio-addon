@@ -14221,3 +14221,10 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 /* Settings → Usenet → Sent home: download progress (Batch 7). */
 .home-prog { height: 4px; border-radius: 2px; background: var(--border); margin-top: 5px; overflow: hidden; }
 .home-prog i { display: block; height: 100%; background: var(--accent); }
+/* Settings home: What's new row, gold while this version's is unopened (1 Dec). */
+.sh-new { border-color: color-mix(in srgb, var(--gold, #b8902f) 70%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold, #b8902f) 35%, transparent); }
+/* Settings → Data: space used. */
+.store-use { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; }
+.store-k { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.store-k em { font-style: normal; color: var(--muted); white-space: nowrap; }
+.home-prog.warn i { background: var(--gold, #b8902f); }
