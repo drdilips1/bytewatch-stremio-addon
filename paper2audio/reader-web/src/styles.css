@@ -2353,9 +2353,9 @@ select {
   color: var(--r-muted);
 }
 .reader-text .aloud {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
   border-radius: 8px;
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 38%, transparent), -10px 0 0 0 var(--accent);
   transition: background 0.3s;
 }
 /* "Play from here": the button beside a tapped paragraph. */

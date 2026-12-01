@@ -125,6 +125,16 @@ export function Reader({ book, readAloud: autoAloud, at = null }) {
   const lit = useRef(null);
   /** When the page was last touched or scrolled by hand. */
   const browsedAt = useRef(0);
+  // Looked around the page while it reads: back to the paragraph being read 4 s after the last touch.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const el = lit.current, box = scroller.current;
+      if (!el || !box || !el.isConnected || Date.now() - browsedAt.current < 4000) return;
+      const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+      if (r.bottom < b.top + 40 || r.top > b.bottom - 120) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
   const aloudHandlers = () => ({
     onIndex: (i, el) => {
       if (trRef.current) keepAhead(el);
@@ -132,7 +142,7 @@ export function Reader({ book, readAloud: autoAloud, at = null }) {
       el.classList.add('aloud');
       lit.current = el;
       // Follows the voice, but not while the reader is looking around the page (it jumped back mid-search).
-      if (Date.now() - browsedAt.current > 8000) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (Date.now() - browsedAt.current > 4000) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setAloud((a) => ({ playing: a?.playing ?? true, index: i }));
     },
     // Native engine: pause/play from the notification or lock screen shows here too.
@@ -624,12 +634,15 @@ export function Reader({ book, readAloud: autoAloud, at = null }) {
             if (h) return setSheet({ type: 'hl', h });
           }
           const x = e.clientX / window.innerWidth;
-          if (x < 0.22) return (page(-1), setPanel(null));
-          if (x > 0.78) return (page(1), setPanel(null));
-          // On a paragraph: offer "Play from here". Elsewhere: the bars.
+          if (x < 0.1) return (page(-1), setPanel(null));
+          if (x > 0.9) return (page(1), setPanel(null));
+          // Any tap in the middle shows or hides the bars (Back, contents, settings);
+          // on a paragraph, showing them also offers "Play from here".
           const block = blocks().find((b) => b.contains(e.target));
-          if (block) offerPlayHere(block, e.clientY);
-          else setChrome((c) => !c);
+          const show = !chrome;
+          setChrome(show);
+          if (block && show) offerPlayHere(block, e.clientY);
+          else closePlayHere();
           setPanel(null);
         }}
       >

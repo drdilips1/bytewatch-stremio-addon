@@ -229,3 +229,20 @@ is set from its binary. Check Apple's verdict any time with a push whose message
   Suite, TikTok scheduler), or the Buffer connector (OAuth; never passwords).
 - Offered: next week's batch of 5 short reels; an ending "Search Narrato on Google Play"; an App Store ending
   once the iPhone app is live; a neutral name instead of "Good afternoon, Dr" in the home screenshot.
+
+## 1 Dec 2026
+- **iPhone TestFlight**: build 1.0 (14) (the ITMS-90208 fix) is VALID and "Ready for beta testing"; it's in the
+  user's internal group "Me" (status Invited: accept on the iPhone, user tests at home). Next for the public: External
+  group → Beta App Review → public link (r/TestFlight, r/iosbeta, link in bio). Warning 90725: from April 2027 builds
+  need the iOS 27 SDK (Xcode 27).
+- **Reader fixes from the user's Android test** (reader-web, bundle rebuilt into assets, committed `[skip ci]`, not built):
+  any middle tap shows/hides the bars (Back, contents, settings) and, when showing them on a paragraph, offers
+  "Play from here" (before, a tap on text only offered Play from here, so the bars and Back were reachable only from
+  the gap between paragraphs); page-turn edges narrowed from 22% to 10% each side (taps near the text turned pages);
+  highlight of the paragraph being read stronger (38% + an accent bar on the left); after looking around the page,
+  the reader goes back to the paragraph being read 4 s after the last touch (was 8 s and only at the next paragraph).
+- Tonight's list is there in lite: long-press a book › Add to Tonight's list; main menu › Tonight's list.
+  (Not in Play 1.9.26: it came in 1.9.28.)
+- **Reels on hold** (user: "wait"): drafted 5 × 15 s (Mon 7 book opening – Dickens, Henry; Wed 9 Daniel vs Lily vote;
+  Thu 10 medical "140/90 mmHg, 5 mg/kg" spoken; Sat 12 offline; Sun 13 tap-to-play), captions and hashtags in that chat.
+  No battery or "no ads" claims until those builds are on Play.
