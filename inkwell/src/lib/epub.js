@@ -293,9 +293,13 @@ export async function epubToHtml(data) {
     for (const el of textBlocks(section)) paras.push({ heading: /^H[1-4]$/.test(el.tagName), text: speakable(el.textContent), skip: !!skip || linkDense(el) });
     out.appendChild(section);
   }
+  // Every chapter file may use the same ids ("chapter-title"): headings get their own, so Contents
+  // doesn't send every tap to the first chapter (1 Dec).
+  const ids = new Set();
   const headings = [...out.querySelectorAll('h1,h2,h3')]
     .map((h, i) => {
-      h.id ||= 'iw-h-' + i;
+      if (!h.id || ids.has(h.id)) h.id = 'iw-h-' + i;
+      ids.add(h.id);
       return { id: h.id, text: h.textContent.replace(/\s+/g, ' ').trim(), level: +h.tagName[1] };
     })
     .filter((h) => h.text && h.text.length < 120);

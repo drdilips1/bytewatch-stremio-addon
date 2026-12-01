@@ -11444,6 +11444,8 @@ button.notes-book-head {
    being read lit (the rest dimmed; read sentences dimmer). */
 .transcript .tl.tb-para {
   cursor: default;
+  text-align: justify; /* like the reader (user, 1 Dec) */
+  hyphens: auto;
 }
 .transcript .tb-s {
   cursor: pointer;

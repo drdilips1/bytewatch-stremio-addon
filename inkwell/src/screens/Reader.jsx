@@ -899,7 +899,10 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
                 <li class={'lvl' + h.level}>
                   <button
                     onClick={() => {
-                      const el = scroller.current.querySelector('#' + CSS.escape(h.id));
+                      // Some EPUBs give every chapter's heading the same id: the one with this text.
+                      const same = [...scroller.current.querySelectorAll(`[id="${CSS.escape(h.id)}"]`)];
+                      const el = same.find((x) => x.textContent.replace(/\s+/g, ' ').trim() === h.text) || same[0];
+                      window.dispatchEvent(new Event('iw-reader-jump')); // Follow the audio lets go
                       reveal(el, { block: 'start' });
                       setPanel(null);
                       // Reading aloud: the voice moves to the chapter too (preface etc. included).
@@ -923,6 +926,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
             book={book}
             onOpen={(h) => {
               const m = scroller.current.querySelector(`mark.hl[data-id="${h.id}"]`) || blocks()[h.parts[0].a];
+              window.dispatchEvent(new Event('iw-reader-jump'));
               reveal(m);
               setPanel(null);
             }}

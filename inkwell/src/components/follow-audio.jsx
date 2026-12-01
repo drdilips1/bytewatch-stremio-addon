@@ -8,7 +8,7 @@ import { sameWork } from '../lib/works.js';
 import { blockText } from '../lib/tts.js';
 import { toast } from './common.jsx';
 import { useStore, progress, library } from '../lib/store.js';
-import { paragraphFraction, paragraphAt, sentenceAround } from '../lib/readlisten.js';
+import { paragraphFraction, paragraphAt, sentenceAround, chapterAnchors, timeForPara, paraForTime, steadyPlace } from '../lib/readlisten.js';
 import { nav } from '../lib/nav.js';
 import { Cover } from './common.jsx';
 import { fmtTime } from '../lib/format.js';
@@ -21,6 +21,28 @@ function audioCopy(book, ps) {
   if (p) return { book: p.book, total: p.total || 0 };
   const l = Object.values(library.get()).find(isAudio);
   return l ? { book: l, total: l.duration || 0 } : null;
+}
+
+/** The audiobook's chapters matched to the ebook's chapter titles (short paragraphs), kept per page. */
+let anchorMemo = { key: '', list: [] };
+function anchorsFor(list) {
+  const chs = player.chapters();
+  const key = `${list.length}|${chs.length}|${chs[0]?.title || ''}|${chs[chs.length - 1]?.start || 0}`;
+  if (anchorMemo.key === key) return anchorMemo.list;
+  const heads = [];
+  list.forEach((el, i) => {
+    const t = blockText(el);
+    if (t.length < 100) heads.push({ para: i, text: t });
+  });
+  anchorMemo = { key, list: chapterAnchors(heads, chs) };
+  return anchorMemo.list;
+}
+/** Read → listen: the audio time for paragraph i (inside its chapter when chapters match). */
+function audioTimeFor(list, i) {
+  const lengths = list.map((el) => blockText(el).length);
+  const total = player.totalDuration();
+  const t = timeForPara(lengths, anchorsFor(list), i, total);
+  return t != null ? t : paragraphFraction(lengths, i) * total;
 }
 
 export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here, startOn = false }) {
@@ -68,12 +90,24 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
     const list = blocks();
     const total = player.totalDuration();
     if (list.length && total > 0) {
-      const i = paragraphAt(list.map((el) => blockText(el).length), player.globalTime() / total);
+      const lengths = list.map((el) => blockText(el).length);
+      const i = paraForTime(lengths, anchorsFor(list), player.globalTime(), total) ?? paragraphAt(lengths, player.globalTime() / total);
       const el = list[i];
       if (el) setTimeout(() => (reveal ? reveal(el) : el.scrollIntoView({ block: 'center' })), 50);
     }
     setOn(true);
   }, [startOn, ready, playing]);
+
+  // You jumped somewhere yourself (Contents, a note, search): stop following until you tap it again.
+  useEffect(() => {
+    const off = () =>
+      setOn((was) => {
+        if (was) toast('Stopped following the audio — tap Follow the audio to go back');
+        return false;
+      });
+    window.addEventListener('iw-reader-jump', off);
+    return () => window.removeEventListener('iw-reader-jump', off);
+  }, []);
 
   // You scrolling yourself: leave the page alone for a few seconds.
   useEffect(() => {
@@ -97,6 +131,11 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
     let lastFound = 0;
     let heardMiss = 0;
     let found = false; // the narrator found in the text since recognition (re)started
+    // Steadier light: the place shown, a jump waiting to be confirmed, and the audio time / clock
+    // when it was taken (a seek resets it).
+    let shown = null;
+    let cand = null;
+    let mark = { g: player.globalTime(), at: Date.now() };
     const step = (n) => setPrep((p) => (p && p.step === n ? p : { step: n, at: p?.at || Date.now() }));
     (async () => {
       [tr, bt] = await Promise.all([import('../lib/transcript.js'), import('../lib/booktext.js')]);
@@ -124,12 +163,25 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       const list = blocks();
       if (!list.length) return;
       if (!index.current || index.current.n !== list.length) index.current = { n: list.length, w: bt.wordIndex(list.map((el) => blockText(el))) };
+      // Paused: the clock doesn't count as playing (else resuming would look like a seek).
+      if (!player.getState().playing) mark = { g: player.globalTime(), at: Date.now() };
       const heard = tr.heardNow();
       if (!heard) {
         if (++quiet > 12 && player.getState().playing) setStatus('Waiting for speech… (the phone is still recognising it)');
         return;
       }
       const w = index.current.w;
+      // The audio moved by more than playing would (a seek, a chapter jump): start afresh, near
+      // where that time falls in the text (inside its chapter when chapters match).
+      const g = player.globalTime();
+      const played = ((Date.now() - mark.at) / 1000) * (player.getState().speed || 1);
+      if (Math.abs(g - mark.g - played) > 8) {
+        shown = null;
+        cand = null;
+        const total = player.totalDuration();
+        const at = paraForTime(list.map((el) => blockText(el).length), anchorsFor(list), g, total);
+        if (at != null && !aim.current) near.current = w.starts[at] ?? near.current;
+      }
       const r = bt.locate(w, heard, near.current);
       if (!lastFound) lastFound = Date.now();
       if (!r) {
@@ -142,6 +194,15 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       }
       heardMiss = 0;
       lastFound = Date.now();
+      {
+        const secs = (g - mark.g) / (player.getState().speed || 1);
+        const st = steadyPlace(shown, r.to, Number.isFinite(secs) ? secs : 1.2, cand);
+        mark = { g, at: Date.now() };
+        cand = st.cand;
+        if (shown != null && st.pos === shown && st.cand != null) return; // a stray match: wait for a second
+        shown = st.pos;
+        r.to = st.pos;
+      }
       if (!found) (found = true), setPrep(null);
       quiet = 0;
       near.current = r.to;
@@ -200,11 +261,12 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
     const list = blocks();
     const i = Math.max(0, here ? here() : 0);
     const frac = paragraphFraction(list.map((el) => blockText(el).length), i);
+    setOn(false); // started again below, from the new place
     aim.current = { para: i, until: Date.now() + 60000, tries: 0, wait: Date.now() + 5000 };
     near.current = index.current?.w?.starts?.[i] ?? null;
     if (copy.playing) {
       const total = player.totalDuration();
-      if (total > 0) player.seekGlobal(frac * total);
+      if (total > 0) player.seekGlobal(audioTimeFor(list, i));
       if (!ps.playing) player.toggle();
       setOn(true);
       return toast('The audiobook is at this paragraph — it follows along now');
@@ -214,6 +276,9 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       const d = await getDetails(copy.book);
       const total = d.duration || copy.total || 0;
       await player.playBook(d, { globalStart: frac * total, percent: frac, exact: true });
+      // Now its chapters are known: inside the right chapter when they match the ebook's.
+      const t = audioTimeFor(list, i);
+      if (Math.abs(t - player.globalTime()) > 20) player.seekGlobal(t);
       setOn(true);
       toast('Playing from this paragraph — it follows along now');
     } catch (e) {
