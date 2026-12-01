@@ -11,6 +11,7 @@ export const CHANGES = [
       ['📖', 'Audiobook + ebook, checked first', 'The ebook is checked to be this very book (not a summary, another edition or language) before the row is offered — it tries the next source by itself, and doesn’t show the row when none fits.'],
       ['🔁', 'Pairs follow you', 'An audiobook + ebook pair that worked is remembered on your other phone and iPad too.'],
       ['💬', 'Shared quotes play faster', 'Opening a shared quote looks for your copy straight away; without one, a single tap gets the book and plays it from the quote.'],
+      ['•', 'Continue listening: swipe', 'Glowing dots instead of the little covers — swipe the card (or tap a dot) to move between your books; tap the heading for the full list.'],
       ['⏱️', 'iPhone text in time', 'Read along and Text on iPhone / iPad keep in time with MP3 books that used to drift a few lines behind.'],
     ],
   },

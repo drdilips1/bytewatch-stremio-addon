@@ -498,6 +498,12 @@ function ContinueRow() {
     const t = setTimeout(() => player.prefetch(p.book, getDetails), 1500);
     return () => clearTimeout(t);
   }, [topUid]);
+  // Which of your books the card shows: swipe it sideways, or tap a dot (user, 1 Dec: dots like the
+  // tab bar's instead of the little covers). Back to the first when the order changes.
+  const [at, setAt] = useState(0);
+  const [dir, setDir] = useState(0);
+  const swipe = useRef(null);
+  useEffect(() => setAt(0), [topUid]);
   // Nothing in progress: "Come back to …" on its own (otherwise it's a line inside the card).
   if (!items.length) return <ComeBackCard />;
   const open = (p) => {
@@ -517,38 +523,62 @@ function ContinueRow() {
       <Icon name="close" size={14} />
     </span>
   );
-  const [[, top], ...rest] = items;
+  const [, first] = items[0];
+  const i = Math.min(at, items.length - 1);
+  const top = items[i][1];
+  const go = (n) => {
+    const k = (n + items.length) % items.length;
+    if (k === i) return;
+    setDir(k > i ? 1 : -1);
+    setAt(k);
+  };
+  const showAll = () =>
+    import('./Library.jsx').then((m) => {
+      m.libView.set((v) => ({ ...v, tab: 'progress', where: 'all', open: true }));
+      nav.tab('library');
+    });
+  // A sideways swipe on the card moves to the next / previous book (not a tap, not a scroll).
+  const down = (e) => (swipe.current = { x: e.clientX, y: e.clientY, moved: false });
+  const up = (e) => {
+    const s0 = swipe.current;
+    if (!s0) return;
+    const dx = e.clientX - s0.x;
+    const dy = e.clientY - s0.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      s0.moved = true;
+      go(i + (dx < 0 ? 1 : -1));
+    }
+  };
   return (
     <section class="continue-section">
       <div class="d-head home-head">
         <span class="d-ico">
           <Icon name="headphones" size={20} />
         </span>
-        <h3>{top.kind === 'text' ? 'Continue reading' : 'Continue listening'}</h3>
-        {/* Your other unfinished books: Library → Continue (no row of them here). */}
-        {rest.length > 0 && (
-          <button
-            class="d-more cont-stack"
-            aria-label={`All ${items.length} books you're in the middle of`}
-            onClick={() =>
-              import('./Library.jsx').then((m) => {
-                m.libView.set((v) => ({ ...v, tab: 'progress', where: 'all', open: true }));
-                nav.tab('library');
-              })
-            }
-          >
-            {/* Your other books as little overlapping covers (+ the rest), not "All 12 →". */}
-            {rest.slice(0, 3).map(([u, p]) => (
-              <Cover key={u} book={p.book} class="cont-mini" />
+        {/* Tap the heading: every book you're in the middle of (Library → Continue). */}
+        <h3 class="cont-title" role="button" tabIndex={0} onClick={showAll} onKeyDown={(e) => e.key === 'Enter' && showAll()}>
+          {first.kind === 'text' ? 'Continue reading' : 'Continue listening'}
+        </h3>
+        {/* One glowing dot per book (like the tab bar's): swipe the card, or tap a dot. */}
+        {items.length > 1 && (
+          <div class="cont-dots" role="tablist" aria-label="Your books in progress">
+            {items.map(([u, p], k) => (
+              <button key={u} role="tab" class={k === i ? 'on' : ''} aria-selected={k === i} aria-label={p.book.title} onClick={() => go(k)} />
             ))}
-            {rest.length > 3 && <b>+{rest.length - 3}</b>}
-          </button>
+          </div>
         )}
       </div>
       {/* One card (user picked A, 28 Nov): the book you were last on, and "Come back to …" as a
           slim line inside it — one style, no capital labels. */}
-      <div class="cont-card">
-        <button class="continue-big" onClick={() => open(top)}>
+      <div class="cont-card" data-own-swipe="1">
+        <button
+          class={'continue-big' + (dir ? (dir > 0 ? ' cont-from-right' : ' cont-from-left') : '')}
+          key={items[i][0]}
+          onPointerDown={down}
+          onPointerUp={up}
+          onPointerCancel={() => (swipe.current = null)}
+          onClick={() => (swipe.current?.moved ? (swipe.current = null) : open(top))}
+        >
           <ContinueCover key={topUidKey(top)} book={top.book} big />
           <div class="continue-big-text">
             <b>{top.book.title}</b>
