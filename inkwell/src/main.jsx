@@ -10,6 +10,11 @@ import './lib/upnext.js';
 import './lib/car.js';
 import './lib/autocar.js';
 import './lib/motion.js';
+import { metaNow } from './lib/meta.js';
+import { setMetaSource } from './lib/booktext.js';
+
+// Audiobooks without an author (debrid file names): their ebook is checked against the looked-up author.
+setMetaSource(metaNow);
 
 // Studio look (v4): everyone moves onto the orange-on-black/white Studio theme once;
 // later choices (Settings → Appearance) stick.

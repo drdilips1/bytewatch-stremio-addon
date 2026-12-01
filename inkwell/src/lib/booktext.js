@@ -11,26 +11,62 @@ import { persisted, progress, library, settings } from './store.js';
 import { sameWork } from './works.js';
 import { findOrder, autoEbook } from './findorder.js';
 import { surname } from './match.js';
+// The looked-up details of a book (meta.js metaNow), handed in at start-up (main.jsx).
+let metaNow = () => null;
+export const setMetaSource = (fn) => (metaNow = fn);
+
+/**
+ * The audiobook with its author filled in from its looked-up details when the file has none
+ * (TorBox / Real-Debrid names often don't say). Without it, another author's book of the same
+ * title passed as this one (user, 1 Dec: Freida McFadden's "The Devil You Know" for Gwen
+ * Adshead's).
+ */
+export function withAuthor(book) {
+  if (!book || book.author) return book;
+  let m = null;
+  try {
+    m = metaNow(book);
+  } catch {}
+  const author = String(m?.author || m?.authors?.[0] || '').trim();
+  return author ? { ...book, author } : book;
+}
+// Ebooks turned down for an audiobook (another book of the same name): audiobook uid -> [ebook uids].
+const notFor = persisted('ebookNotFor', {});
+const turnedDown = (audioUid, eb) => !!eb && (notFor.get()[audioUid] || []).includes(eb.uid);
+function turnDown(audioUid, eb) {
+  if (eb?.uid) notFor.set((all) => ({ ...Object.fromEntries(Object.entries(all).slice(-200)), [audioUid]: [...new Set([...(all[audioUid] || []), eb.uid])].slice(-20) }));
+  ebookLinks.set((all) => ({ ...all, [audioUid]: undefined }));
+}
+
+/** Does this ebook clearly belong to another author? (No author on either side: not clearly.) */
+const otherAuthor = (eb, book) => {
+  const sn = surname(book?.author);
+  return !!(sn && eb?.author && !String(eb.author).toLowerCase().includes(sn));
+};
 
 /** Ebooks you chose for an audiobook's transcript: audiobook uid -> ebook (book summary). */
 export const ebookLinks = persisted('ebookLinks', {});
-export const linkEbook = (audioUid, ebook) => ebookLinks.set((all) => ({ ...all, [audioUid]: ebook }));
+// One you chose (Change, Get both, on the phone) is marked picked; one found by itself is not.
+export const linkEbook = (audioUid, ebook) => ebookLinks.set((all) => ({ ...all, [audioUid]: ebook && (ebook.auto ? ebook : { ...ebook, picked: true }) }));
 import { paragraphs } from './tts.js';
 
 const norm = (w) => w.toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']/gu, '');
 
 /** The ebook of this audiobook, if one is on hand. */
-export function ebookFor(book) {
+export function ebookFor(raw) {
+  const book = withAuthor(raw);
   const links = ebookLinks.get();
   const linked = links[book.uid];
-  if (linked) return linked;
+  // One found by itself for another author's book of the same name: let go of it (your picks stay).
+  if (linked && !linked.picked && otherAuthor(linked, book)) turnDown(book.uid, linked);
+  else if (linked) return linked;
   // Linked to another copy of this audiobook (the same book from another source or a
   // download): the same ebook.
   const prog = progress.get();
   const lib = library.get();
   for (const [uid, eb] of Object.entries(links)) {
     const other = prog[uid]?.book || lib[uid];
-    if (eb && other && other.kind !== 'text' && sameWork(other, book)) return eb;
+    if (eb && other && other.kind !== 'text' && sameWork(other, book) && !(!eb.picked && otherAuthor(eb, book)) && !turnedDown(book.uid, eb)) return eb;
   }
   const own = (book.ebooks || []).find((f) => f.format === 'EPUB');
   if (own) return cloudReaderBook(book, own);
@@ -38,15 +74,28 @@ export function ebookFor(book) {
   if (!t) return null;
   const sn = surname(book.author);
   const same = (b) => b && matches(t, `${b.title || ''} ${b.ebookName || ''}`) && (!sn || !b.author || String(b.author).toLowerCase().includes(sn));
-  const list = [...Object.values(links), ...Object.values(savedEbooks.get()).map((x) => x?.book), ...(localCfg.get().books || []).filter((b) => b.kind === 'text')].filter((b) => same(b) && !isBadEbook(b));
+  const list = [...Object.values(links), ...Object.values(savedEbooks.get()).map((x) => x?.book), ...(localCfg.get().books || []).filter((b) => b.kind === 'text')].filter((b) => same(b) && !isBadEbook(b) && !turnedDown(book.uid, b));
   // EPUB first: a PDF's text is often broken up by page headers.
   return list.find((b) => (b.ebookFormat || b.format) !== 'PDF') || list[0] || null;
 }
 
 /** Load the ebook's words and an index of word triples → positions. */
-export async function loadBookText(book) {
+export async function loadBookText(raw) {
+  const book = withAuthor(raw);
   const eb = ebookFor(book) || (autoEbook() ? await autoFindEbook(book) : null);
   if (!eb) return null;
+  // Not one you picked: its own details (title / author / ISBN) must still fit this audiobook —
+  // a wrong one found earlier is let go and another is looked for.
+  if (!eb.picked && book.author) {
+    try {
+      await loadCloudEbook(eb, { forBook: book });
+    } catch (e) {
+      if (!e?.mismatch) throw e;
+      turnDown(book.uid, eb);
+      const next = autoEbook() ? await autoFindEbook(book, { force: true }) : null;
+      return next && next.uid !== eb.uid ? textOfEbook(next) : null;
+    }
+  }
   return textOfEbook(eb);
 }
 
@@ -281,7 +330,8 @@ import('./store.js')
 const finding = new Map();
 
 /** Find, keep and attach this audiobook's ebook; resolves the ebook (book summary) or null. */
-export function autoFindEbook(book, { force = false } = {}) {
+export function autoFindEbook(raw, { force = false } = {}) {
+  const book = withAuthor(raw);
   if (!book?.uid || book.source === 'pod' || book.kind === 'text') return Promise.resolve(null);
   const have = ebookFor(book);
   if (have) return Promise.resolve(have);
@@ -292,7 +342,7 @@ export function autoFindEbook(book, { force = false } = {}) {
       book.uid,
       lookEverywhere(book)
         .then((eb) => {
-          if (eb) linkEbook(book.uid, eb);
+          if (eb) linkEbook(book.uid, { ...eb, auto: true });
           else tried.set((all) => ({ ...Object.fromEntries(Object.entries(all).slice(-200)), [book.uid]: Date.now() }));
           return eb;
         })

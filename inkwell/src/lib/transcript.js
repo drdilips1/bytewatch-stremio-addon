@@ -343,9 +343,38 @@ if (transcriptAvailable) {
   });
   T.addListener('status', (e) => {
     if (e.job !== job) return;
+    // A cloud link that stopped working (TorBox / Real-Debrid links expire; the player keeps its
+    // open stream, a new reader gets an error page): once, with a new link.
+    if (e.state === 'error' && retryWith(e.job)) return;
     // phase: the step a "loading" is on — 'model' (the speech model) or 'audio' (the book's audio).
     set({ status: e.state === 'error' ? 'error' : e.state, error: e.message || '', phase: e.state === 'loading' ? e.message || '' : '' });
   });
+}
+
+// Cloud links expire (the player fetches a new one after 20 min); the transcript opens its own
+// connection, so it asks for a new link when the one it has is getting old (user, 1 Dec:
+// "No audio track in this file" and "no answer in 45 s" on TorBox books that played fine).
+const LINK_OK = 10 * 60e3;
+async function freshLink(t, force = false) {
+  if (!t?.resolve || (!force && t.url && t.urlAt && Date.now() - t.urlAt < LINK_OK)) return t?.url;
+  try {
+    const u = await t.resolve();
+    if (u) (t.url = u), (t.urlAt = Date.now());
+  } catch {}
+  return t.url;
+}
+let retried = '';
+function retryWith(failed) {
+  const ps = player.getState();
+  const t = ps.tracks?.[ps.index];
+  if (!t?.resolve || retried === failed) return false;
+  retried = failed;
+  const at = jobStart;
+  freshLink(t, true).then(() => {
+    if (job !== failed) return; // moved on meanwhile
+    startJob(player.getState(), at).then(() => (retried = job));
+  });
+  return true;
 }
 
 async function startJob(ps, at) {
@@ -354,6 +383,7 @@ async function startJob(ps, at) {
   const lang = languageOf(ps.book);
   const m = pickModel(list, lang);
   if (!m) return set({ status: 'no-model', model: null });
+  await freshLink(t);
   if (!t?.url) return set({ status: 'waiting' });
   job = `${state.key}@${Math.round(at)}-${Date.now()}`;
   jobStart = at;
