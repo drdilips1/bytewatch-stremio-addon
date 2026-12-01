@@ -10,6 +10,7 @@ import { ask, threadFor, hearing } from '../lib/askbook.js';
 import { mainTitle } from '../lib/match.js';
 import { fmtTime } from '../lib/format.js';
 import { canListen, listen, speakAnswer, stopAnswer, voiceLang, aiVoiceOn } from '../lib/voiceask.js';
+import { haptic } from '../lib/haptics.js';
 
 const MIC = (
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -235,13 +236,13 @@ export function DriveMode() {
 
       {book && (
         <div class="drive-controls">
-          <button onClick={() => player.skip(-30)} aria-label="Back 30 seconds">
+          <button onClick={() => (haptic(), player.skip(-30))} aria-label="Back 30 seconds">
             <SkipIcon seconds={30} size={56} />
           </button>
-          <button class="drive-play" onClick={() => player.toggle()} aria-label={s.playing ? 'Pause' : 'Play'}>
+          <button class="drive-play" onClick={() => (haptic(), player.toggle())} aria-label={s.playing ? 'Pause' : 'Play'}>
             {s.loading ? <span class="spinner" /> : <Icon name={s.playing ? 'pause' : 'play'} size={64} />}
           </button>
-          <button onClick={() => player.skip(30)} aria-label="Forward 30 seconds">
+          <button onClick={() => (haptic(), player.skip(30))} aria-label="Forward 30 seconds">
             <SkipIcon seconds={30} forward size={56} />
           </button>
         </div>

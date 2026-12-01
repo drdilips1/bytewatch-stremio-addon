@@ -1437,6 +1437,7 @@ function saveProgress(force = false) {
       total,
       percent: total ? Math.min(1, g / total) : 0,
       finished: !!finished,
+      finishedAt: finished ? p[uid]?.finishedAt || now : undefined,
       updatedAt: now,
       book: summarize(state.book),
     },

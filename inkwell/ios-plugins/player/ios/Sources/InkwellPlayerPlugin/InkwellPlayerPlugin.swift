@@ -30,7 +30,8 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         // Android-only extras: accepted, nothing to do here.
         CAPPluginMethod(name: "setSkipSilence", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setBoost", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setSleepDetect", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setSleepDetect", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise)
     ]
 
     private var player: AVQueuePlayer?
@@ -300,6 +301,12 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func setSkipSilence(_ call: CAPPluginCall) { call.resolve() }
     @objc func setBoost(_ call: CAPPluginCall) { call.resolve() }
     @objc func setSleepDetect(_ call: CAPPluginCall) { call.resolve() }
+
+    /// A tap you can feel: iPhone uses its own light tap (the app's strengths are Android's).
+    @objc func haptic(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        call.resolve()
+    }
 
     // MARK: events
 

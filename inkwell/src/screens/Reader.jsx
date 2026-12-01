@@ -18,12 +18,15 @@ import * as player from '../lib/player.js';
 import { toast } from '../components/common.jsx';
 import { shouldTryOtherCopy } from '../lib/fallback.js';
 import { HighlightCards, AudioNotes, hasAudioNotes } from '../components/book-notes.jsx';
-import { highlights, forWork, addHighlight, updateHighlight, removeHighlight, markText, unmark, selectionParts, growSelection } from '../lib/highlights.js';
+import { highlights, colorOf, forWork, addHighlight, updateHighlight, removeHighlight, markText, unmark, selectionParts, growSelection } from '../lib/highlights.js';
 import { SelectionBar, AiSheet, HighlightSheet } from '../components/reader-select.jsx';
 import { FollowAudio, ReaderAudio } from '../components/follow-audio.jsx';
 import { aiOn, aiReady, aiHint, askAi } from '../lib/ai.js';
 import { pageLayout, pageCount, pageOf, turnTo, swipeDir } from '../lib/paging.js';
 import { recapDue, readSoFar, ebookRecapPrompt } from '../lib/ebookrecap.js';
+import { readSpeed, wordPrefix, chapterAround, timeLeft, nextSpeed, fmtLeft } from '../lib/readtime.js';
+import { nightLightOn, toggleNightLight, hourLabel } from '../lib/nightlight.js';
+import { presetsOf, presetIndex, applyPreset, lookOf, presetLine } from '../lib/readerpresets.js';
 
 // Reading fonts (bundled, so they work offline). Literata is the default serif.
 const FONTS = [
@@ -45,6 +48,8 @@ const MARGINS = [
   [24, 'Normal'],
   [44, 'Wide'],
 ];
+
+const WARMTH = [1, 2, 3, 4];
 
 const THEMES = [
   ['night', 'Night'],
@@ -68,6 +73,19 @@ function PanelHead({ title, onClose }) {
 
 export function Reader({ book, readAloud: autoAloud, at = null, follow = false, find = '' }) {
   const st = useStore(settings);
+  const speed = useStore(readSpeed);
+  // Night light: on by hand, or by itself between its hours (checked every minute).
+  const [, minute] = useState(0);
+  useEffect(() => {
+    if (!st.nightLightAuto) return;
+    const iv = setInterval(() => minute((n) => n + 1), 60e3);
+    return () => clearInterval(iv);
+  }, [st.nightLightAuto]);
+  const nightLight = nightLightOn(st);
+  // Page slider: the place being looked at while dragging, and your place to go back to.
+  const [drag, setDrag] = useState(null); // { pct, i }
+  const [backTo, setBackTo] = useState(null); // { pos, label }
+  const dragFrom = useRef(null);
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
   const [chrome, setChrome] = useState(true);
@@ -88,9 +106,9 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
   // not a book left open on the table.
   const aloudOn = useRef(false);
   aloudOn.current = !!aloud?.playing;
+  const lastUse = useRef(Date.now());
   useEffect(() => {
-    let lastUse = Date.now();
-    const used = () => (lastUse = Date.now());
+    const used = () => (lastUse.current = Date.now());
     const evs = ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll'];
     // On the whole page (captured): page turns by tap zones, buttons and volume keys count too.
     evs.forEach((e) => document.addEventListener(e, used, { passive: true, capture: true }));
@@ -100,7 +118,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     };
     const iv = setInterval(() => {
       if (document.hidden) return;
-      if (aloudOn.current || Date.now() - lastUse < 180e3 || following()) import('../lib/stats.js').then((m) => m.readTick(book, 10));
+      if (aloudOn.current || Date.now() - lastUse.current < 180e3 || following()) import('../lib/stats.js').then((m) => m.readTick(book, 10));
     }, 10e3);
     return () => {
       clearInterval(iv);
@@ -424,7 +442,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     if (doc.pdf?.scanned) showPages(true);
     // Opening a book puts it on the shelf (Library → Ebooks, Continue on Home) right away.
     if (doc && !progress.get()[book.uid])
-      progress.set((all) => ({ ...all, [book.uid]: { kind: 'text', percent: 0, anchor: 0, finished: false, updatedAt: Date.now(), book: summarize(book) } }));
+      progress.set((all) => ({ ...all, [book.uid]: { kind: 'text', percent: 0, anchor: 0, finished: false, startedAt: Date.now(), updatedAt: Date.now(), book: summarize(book) } }));
   }, [doc]);
 
   // The first of `list` at the top of the screen. Binary search: blocks are in page
@@ -530,11 +548,12 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     for (const h of forWork(book, sameWork))
       for (const p of h.parts) {
         // Its paragraph first; else wherever its words are (another copy or edition).
-        if (!h.elsewhere && markText(list[p.a], p.t, h.id)) continue;
+        const c = colorOf(h);
+        if (!h.elsewhere && markText(list[p.a], p.t, h.id, c)) continue;
         const words = norm(p.t);
         const at = words.length > 12 ? list.findIndex((b) => norm(b.textContent).includes(words)) : -1;
-        if (at >= 0) markText(list[at], p.t, h.id);
-        else if (h.elsewhere) markText(list[p.a], p.t, h.id);
+        if (at >= 0) markText(list[at], p.t, h.id, c);
+        else if (h.elsewhere) markText(list[p.a], p.t, h.id, c);
       }
   };
   useEffect(() => {
@@ -573,19 +592,19 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     };
   }, [doc]);
 
-  const keepHighlight = (parts, note = '') => {
+  const keepHighlight = (parts, note = '', color = settings.get().hlColor || 'yellow') => {
     if (!parts?.length) return;
-    const h = addHighlight(book, parts, note);
+    const h = addHighlight(book, parts, note, color);
     const list = blocks();
-    for (const p of h.parts) markText(list[p.a], p.t, h.id);
+    for (const p of h.parts) markText(list[p.a], p.t, h.id, color);
     window.getSelection()?.removeAllRanges();
     setSel(null);
     toast(note ? 'Highlighted with a note' : 'Highlighted');
   };
-  const onSelAction = (kind) => {
+  const onSelAction = (kind, color) => {
     const s = sel;
     if (!s) return;
-    if (kind === 'highlight') return keepHighlight(s.parts);
+    if (kind === 'highlight') return keepHighlight(s.parts, '', color);
     window.getSelection()?.removeAllRanges();
     setSel(null);
     setPanel(null);
@@ -606,7 +625,16 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
       t = setTimeout(() => {
         progress.set((all) => ({
           ...all,
-          [book.uid]: { kind: 'text', percent: p, anchor: topBlock() >= 0 ? topBlock() : all[book.uid]?.anchor ?? 0, finished: p > 0.985, updatedAt: Date.now(), book: summarize(book) },
+          [book.uid]: {
+            kind: 'text',
+            percent: p,
+            anchor: topBlock() >= 0 ? topBlock() : all[book.uid]?.anchor ?? 0,
+            finished: p > 0.985,
+            startedAt: all[book.uid]?.startedAt || Date.now(),
+            finishedAt: p > 0.985 ? all[book.uid]?.finishedAt || Date.now() : undefined,
+            updatedAt: Date.now(),
+            book: summarize(book),
+          },
         }));
       }, 600);
     };
@@ -644,6 +672,116 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
   };
   useBackClose(!!recap, () => setRecap(null));
 
+  // ---- the book's shape: words before each paragraph, where chapters start ----------
+  const shape = useRef(null); // { root, prefix, starts, titles }
+  const bookShape = () => {
+    const list = blocks();
+    const root = blockCache.current?.root;
+    if (!list.length || !root) return null;
+    if (shape.current?.root === root) return shape.current;
+    const heads = [];
+    for (const h of doc?.headings || []) {
+      // Some EPUBs give every chapter's heading the same id: the one with this text.
+      const same = [...root.querySelectorAll(`[id="${CSS.escape(h.id)}"]`)];
+      const el = same.find((x) => x.textContent.replace(/\s+/g, ' ').trim() === h.text) || same[0];
+      const at = el ? list.findIndex((b) => b === el || b.contains(el) || el.contains(b) || el.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) : -1;
+      if (at >= 0 && !heads.some((x) => x.at === at)) heads.push({ at, text: h.text });
+    }
+    heads.sort((a, b) => a.at - b.at);
+    shape.current = { root, prefix: wordPrefix(list.map((b) => b.textContent)), starts: heads.map((h) => h.at), titles: heads };
+    return shape.current;
+  };
+  const chapterTitle = (i) => {
+    const sh = bookShape();
+    if (!sh?.titles.length) return '';
+    const [s] = chapterAround(sh.starts, i, sh.prefix.length - 1);
+    return sh.titles.find((h) => h.at === s)?.text || '';
+  };
+  // Your reading speed: words a minute over each minute of reading by yourself (not read
+  // aloud, not following the audiobook, not left alone).
+  useEffect(() => {
+    if (!doc) return;
+    let last = null;
+    const iv = setInterval(() => {
+      const ps = player.getState();
+      const following = ps.playing && ps.book && ps.book.kind !== 'text' && sameWork(ps.book, book);
+      const sh = bookShape();
+      const at = sh ? topBlock() : -1;
+      const now = Date.now();
+      if (!sh || at < 0 || document.hidden || aloudOn.current || following || now - lastUse.current > 120e3) return void (last = null);
+      if (!last) return void (last = { at, t: now });
+      if (now - last.t < 60e3) return;
+      const words = sh.prefix[at] - sh.prefix[last.at];
+      readSpeed.set((v) => nextSpeed(v, words, (now - last.t) / 1000));
+      last = { at, t: now };
+    }, 15e3);
+    return () => clearInterval(iv);
+  }, [doc]);
+  /** Minutes left in this chapter / the book: from the narration while its audiobook plays, else your speed. */
+  const minutesLeft = () => {
+    if (!doc || pages) return null;
+    const ps = player.getState();
+    if (ps.playing && ps.book && ps.book.kind !== 'text' && sameWork(ps.book, book)) {
+      const g = player.globalTime();
+      const rate = ps.rate || 1;
+      const ch = player.chapters().find((c) => g >= c.start && g < (c.end || Infinity));
+      return { chapter: ch?.end ? (ch.end - g) / 60 / rate : null, book: Math.max(0, player.totalDuration() - g) / 60 / rate };
+    }
+    const sh = bookShape();
+    return sh && timeLeft({ at: Math.max(0, topBlock()), prefix: sh.prefix, starts: sh.starts, wpm: speed.wpm });
+  };
+
+  // ---- page slider: drag to look, let go to go there, your place kept to go back to ----
+  const placeLabel = (p = pct) => (pagedRef.current && pg ? `p. ${pageNo.at + 1} · ${Math.round(p * 100)}%` : `${Math.round(p * 100)}%`);
+  /** The paragraph at fraction `p` of the book (where the slider would take you). */
+  const blockAtFrac = (p) => {
+    const el = scroller.current;
+    const list = blocks();
+    if (!el || !list.length) return -1;
+    const box = el.getBoundingClientRect();
+    const paged = pagedRef.current;
+    const target = paged ? Math.round(p * (pageCount(el.scrollWidth, pageW()) - 1)) * pageW() + 10 : p * (el.scrollHeight - el.clientHeight) + 60;
+    const end = (b) => {
+      const r = b.getBoundingClientRect();
+      return paged ? r.right - box.left + el.scrollLeft : r.bottom - box.top + el.scrollTop;
+    };
+    let lo = 0;
+    let hi = list.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (end(list[mid]) < target) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const previewAt = (p) => {
+    const el = scroller.current;
+    if (!el) return;
+    if (!dragFrom.current) dragFrom.current = { pos: pagedRef.current ? el.scrollLeft : el.scrollTop, label: placeLabel() };
+    setDrag({ pct: p, i: blockAtFrac(p) });
+  };
+  const goToFrac = (p) => {
+    const el = scroller.current;
+    const from = dragFrom.current;
+    dragFrom.current = null;
+    setDrag(null);
+    if (!el) return;
+    window.dispatchEvent(new Event('iw-reader-jump')); // Follow the audio lets go
+    if (pagedRef.current) goPage(Math.round(p * (pageCount(el.scrollWidth, pageW()) - 1)), false);
+    else el.scrollTop = p * (el.scrollHeight - el.clientHeight);
+    if (from && Math.abs(p - pct) > 0.004) setBackTo(from);
+  };
+  const goBack = () => {
+    const el = scroller.current;
+    if (el && backTo) {
+      window.dispatchEvent(new Event('iw-reader-jump'));
+      if (pagedRef.current) el.scrollTo({ left: backTo.pos });
+      else el.scrollTop = backTo.pos;
+    }
+    setBackTo(null);
+  };
+  useBackClose(!!backTo, () => setBackTo(null));
+
   const page = (dir) => {
     const el = scroller.current;
     if (pagedRef.current) return goPage(turnTo(curPage(), dir, pageCount(el.scrollWidth, pageW())));
@@ -652,7 +790,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
 
   return (
     <div
-      class={`reader theme-${st.readerTheme} font-${st.readerFont}${st.readerJustify === false ? ' nojustify' : ''}${paged && pg ? ' paged' : ''}`}
+      class={`reader theme-${st.readerTheme} font-${st.readerFont}${st.readerJustify === false ? ' nojustify' : ''}${paged && pg ? ' paged' : ''}${nightLight ? ` nightlight w-${st.nightLightWarmth ?? 2}` : ''}`}
       style={{ '--rs': st.readerSize + 'px', '--rl': st.readerLine || 1.72, '--rm': (st.readerMargin ?? 24) + 'px', ...(paged && pg ? { '--colw': pg.colW + 'px', '--gap': pg.gap + 'px', '--aw': pg.articleW + 'px' } : {}) }}
     >
       <header class={'reader-bar' + (chrome ? '' : ' hidden')}>
@@ -675,6 +813,11 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
         >
           <Icon name="headphones" />
         </button>
+        {nightLight && (
+          <button class="icon-btn on" onClick={() => settings.patch(toggleNightLight(st))} aria-label="Turn off the night light">
+            <Icon name="moon" />
+          </button>
+        )}
         <button class="icon-btn" onClick={() => setPanel(panel === 'notes' ? null : 'notes')} aria-label="This book's notes">
           <Icon name="edit" />
         </button>
@@ -774,11 +917,60 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
 
       {/* Also while it opens: the player is one tap away, never stuck on "Opening…". */}
       <ReaderAudio lifted={!!doc && chrome} />
-      <footer class={'reader-foot' + (chrome ? '' : ' hidden')}>
-        <div class="progress-bar">
-          <div style={{ width: pct * 100 + '%' }} />
+      {drag && drag.i >= 0 && (
+        <div class="reader-peek" aria-live="polite">
+          {chapterTitle(drag.i) && <b>{chapterTitle(drag.i)}</b>}
+          <p>{(blocks()[drag.i]?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 260)}…</p>
+          <small>
+            {paged && pg ? `Page ${Math.round(drag.pct * (pageNo.of - 1)) + 1} of ${pageNo.of} · ` : ''}
+            {Math.round(drag.pct * 100)}% · let go to go there
+          </small>
         </div>
-        <span>{paged && pg ? `Page ${pageNo.at + 1} of ${pageNo.of}` : `${Math.round(pct * 100)}%`}</span>
+      )}
+      {backTo && !drag && (
+        <div class="reader-back">
+          <span>
+            <small>Your place</small>
+            <b>{backTo.label}</b>
+          </span>
+          <button class="pill small" onClick={goBack}>
+            Back
+          </button>
+          <button class="icon-btn" onClick={() => setBackTo(null)} aria-label="Stay here">
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
+      <footer class={'reader-foot' + (chrome || drag ? '' : ' hidden')}>
+        <input
+          type="range"
+          class="reader-slider"
+          min="0"
+          max="1000"
+          value={Math.round((drag ? drag.pct : pct) * 1000)}
+          style={{ '--p': (drag ? drag.pct : pct) * 100 + '%' }}
+          aria-label="Move through the book"
+          disabled={!doc || pages}
+          onInput={(e) => previewAt(+e.currentTarget.value / 1000)}
+          onChange={(e) => goToFrac(+e.currentTarget.value / 1000)}
+        />
+        <div class="rf-line">
+          {(() => {
+            const left = minutesLeft();
+            if (!left) return <span />;
+            return (
+              <span>
+                {left.chapter != null && (
+                  <>
+                    <b>{fmtLeft(left.chapter)}</b> left in chapter ·{' '}
+                  </>
+                )}
+                {fmtLeft(left.book)} left in book
+              </span>
+            );
+          })()}
+          <span>{paged && pg ? `Page ${pageNo.at + 1} of ${pageNo.of}` : `${Math.round(pct * 100)}%`}</span>
+        </div>
       </footer>
 
       {recap && (
@@ -830,6 +1022,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
             if (root) unmark(root, sheet.h.id);
             setSheet(null);
           }}
+          onColor={(color) => updateHighlight(sheet.h.home || book.uid, sheet.h.id, { color })}
           onAi={() => setSheet({ type: 'ai', kind: 'explain', text: sheet.h.text, context: sheet.h.text, parts: sheet.h.parts })}
         />
       )}
@@ -942,7 +1135,8 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
       )}
       {panel === 'style' && (
         <div class="reader-panel">
-          <PanelHead title="Text" onClose={() => setPanel(null)} />
+          <PanelHead title="Text & look" onClose={() => setPanel(null)} />
+          <Presets st={st} />
           <div class="reader-row">
             <button class="pill" onClick={() => settings.patch({ readerSize: Math.max(13, st.readerSize - 1) })}>
               A−
@@ -1039,8 +1233,104 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
               </button>
             ))}
           </div>
+          <div class="nl-card">
+            <label class="reader-toggle">
+              <input type="checkbox" checked={nightLight} onChange={() => settings.patch(toggleNightLight(st))} />
+              <span>
+                <b>Night light</b>
+                <small>A warm, dimmer page for reading in the dark</small>
+              </span>
+            </label>
+            <label class="reader-toggle">
+              <input type="checkbox" checked={!!st.nightLightAuto} onChange={(e) => settings.patch({ nightLightAuto: e.currentTarget.checked, nightLightSkip: 0 })} />
+              <span>
+                <b>Turn on by itself</b>
+                <small>
+                  {hourLabel(st.nightLightFrom ?? 22)} – {hourLabel(st.nightLightTo ?? 6)}
+                </small>
+              </span>
+            </label>
+            {st.nightLightAuto && (
+              <>
+                <div class="reader-row labeled">
+                  <span>From</span>
+                  {[20, 21, 22, 23].map((h) => (
+                    <button class={'pill small' + ((st.nightLightFrom ?? 22) === h ? ' active' : '')} onClick={() => settings.patch({ nightLightFrom: h, nightLightSkip: 0 })}>
+                      {hourLabel(h)}
+                    </button>
+                  ))}
+                </div>
+                <div class="reader-row labeled">
+                  <span>Until</span>
+                  {[5, 6, 7, 8].map((h) => (
+                    <button class={'pill small' + ((st.nightLightTo ?? 6) === h ? ' active' : '')} onClick={() => settings.patch({ nightLightTo: h, nightLightSkip: 0 })}>
+                      {hourLabel(h)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <div class="reader-row labeled">
+              <span>Warmth</span>
+              {WARMTH.map((w) => (
+                <button class={`nl-warm w-${w}` + ((st.nightLightWarmth ?? 2) === w ? ' active' : '')} aria-label={`Warmth ${w} of 4`} aria-pressed={(st.nightLightWarmth ?? 2) === w} onClick={() => settings.patch({ nightLightWarmth: w })} />
+              ))}
+            </div>
+          </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Reader presets: one tap to switch; save the look now under a name, rename or delete the chosen one. */
+function Presets({ st }) {
+  const list = presetsOf(st);
+  const on = presetIndex(st);
+  const save = (next) => settings.patch({ readerPresets: next });
+  const ask = (q, v = '') => String(window.prompt(q, v) || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  return (
+    <div class="presets">
+      <div class="preset-row">
+        {list.map((p, i) => (
+          <button class={'preset-card' + (i === on ? ' active' : '')} onClick={() => settings.patch(applyPreset(p))} aria-pressed={i === on}>
+            <span class={`preset-swatch t-${p.nightLight ? 'warm' : p.readerTheme} font-${p.readerFont}`} style={{ fontSize: Math.min(20, p.readerSize - 3) + 'px' }}>
+              Aa
+            </span>
+            <b>{p.name}</b>
+            <small>{presetLine(p, FONTS)}</small>
+          </button>
+        ))}
+      </div>
+      <div class="reader-row preset-acts">
+        <button
+          class="pill small"
+          onClick={() => {
+            const name = ask('Name for this look', on < 0 ? '' : list[on].name);
+            if (!name) return;
+            const at = list.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+            save(at >= 0 ? list.map((p, i) => (i === at ? { name, ...lookOf(st) } : p)) : [...list, { name, ...lookOf(st) }].slice(-8));
+          }}
+        >
+          Save as preset
+        </button>
+        {on >= 0 && (
+          <button
+            class="pill small"
+            onClick={() => {
+              const name = ask('New name', list[on].name);
+              if (name) save(list.map((p, i) => (i === on ? { ...p, name } : p)));
+            }}
+          >
+            Rename
+          </button>
+        )}
+        {on >= 0 && list.length > 1 && (
+          <button class="pill small" onClick={() => confirm(`Delete the preset “${list[on].name}”?`) && save(list.filter((_, i) => i !== on))}>
+            Delete
+          </button>
+        )}
+      </div>
     </div>
   );
 }

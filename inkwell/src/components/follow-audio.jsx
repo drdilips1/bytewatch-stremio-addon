@@ -12,6 +12,7 @@ import { paragraphFraction, paragraphAt, sentenceAround, chapterAnchors, timeFor
 import { nav } from '../lib/nav.js';
 import { Cover } from './common.jsx';
 import { fmtTime } from '../lib/format.js';
+import { haptic } from '../lib/haptics.js';
 
 /** This ebook's audiobook: the one playing, else the copy you listened to last, else one you saved. */
 function audioCopy(book, ps) {
@@ -438,13 +439,13 @@ export function ReaderAudio({ lifted }) {
           <small>{left || ps.book.author || ''}</small>
         </span>
       </button>
-      <button class="ra-btn" onClick={() => player.skip(-15)} aria-label="Back 15 seconds">
+      <button class="ra-btn" onClick={() => (haptic(), player.skip(-15))} aria-label="Back 15 seconds">
         <Icon name="replay" size={18} />
       </button>
-      <button class="ra-play" onClick={() => player.toggle()} aria-label={ps.playing ? 'Pause' : 'Play'}>
+      <button class="ra-play" onClick={() => (haptic(), player.toggle())} aria-label={ps.playing ? 'Pause' : 'Play'}>
         <Icon name={ps.playing ? 'pause' : 'play'} size={18} />
       </button>
-      <button class="ra-btn" onClick={() => player.skip(30)} aria-label="Forward 30 seconds">
+      <button class="ra-btn" onClick={() => (haptic(), player.skip(30))} aria-label="Forward 30 seconds">
         <Icon name="next" size={18} />
       </button>
     </div>

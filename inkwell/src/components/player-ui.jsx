@@ -39,6 +39,7 @@ import { transcriptCfg, stopTranscript } from '../lib/transcript.js';
 // A podcast episode's show page (from the player).
 const openShow = (book) => (nav.closeOverlay(), nav.push('podcast', { show: { feedUrl: book.feedUrl, title: book.author } }));
 import { sleepDetectAvailable, setSleepDetect } from '../lib/sleepdetect.js';
+import { haptic } from '../lib/haptics.js';
 
 export function usePlayer() {
   const [s, setS] = useState(player.getState());
@@ -503,19 +504,19 @@ export function FullPlayer() {
       </div>
 
       <div class="fp-controls">
-        <button class="icon-btn lg" onClick={() => player.prev()} aria-label="Previous">
+        <button class="icon-btn lg" onClick={() => (haptic(), player.prev())} aria-label="Previous">
           <Icon name="prev" size={24} />
         </button>
-        <button class="icon-btn lg" onClick={(e) => (ripple(e.currentTarget), player.skip(-st.skipBack))} aria-label={`Back ${st.skipBack}s`}>
+        <button class="icon-btn lg" onClick={(e) => (haptic(), ripple(e.currentTarget), player.skip(-st.skipBack))} aria-label={`Back ${st.skipBack}s`}>
           <SkipIcon seconds={st.skipBack} size={36} />
         </button>
-        <button class="play-btn big" onClick={(e) => (squash(e.currentTarget), player.toggle())} aria-label={s.playing ? 'Pause' : 'Play'}>
+        <button class="play-btn big" onClick={(e) => (haptic(), squash(e.currentTarget), player.toggle())} aria-label={s.playing ? 'Pause' : 'Play'}>
           {s.loading ? <span class="spinner" /> : <PlayPauseIcon playing={s.playing} size={34} />}
         </button>
-        <button class="icon-btn lg" onClick={(e) => (ripple(e.currentTarget), player.skip(st.skipForward))} aria-label={`Forward ${st.skipForward}s`}>
+        <button class="icon-btn lg" onClick={(e) => (haptic(), ripple(e.currentTarget), player.skip(st.skipForward))} aria-label={`Forward ${st.skipForward}s`}>
           <SkipIcon seconds={st.skipForward} forward size={36} />
         </button>
-        <button class="icon-btn lg" onClick={() => player.next()} aria-label="Next">
+        <button class="icon-btn lg" onClick={() => (haptic(), player.next())} aria-label="Next">
           <Icon name="next" size={24} />
         </button>
       </div>
@@ -574,6 +575,7 @@ export function FullPlayer() {
           class="chip-btn"
           aria-label="Add a bookmark (hold for the list)"
           onClick={() => {
+            haptic();
             const bm = player.addBookmark();
             toast('Bookmark added');
             // Named after what was being said (from the live transcript), when there is one.
@@ -600,13 +602,13 @@ export function FullPlayer() {
       {showText && (
         // Text, full screen: the words take the screen; a slim strip keeps play / skip / speed.
         <div class="text-strip">
-          <button class="icon-btn" onClick={(e) => (ripple(e.currentTarget), player.skip(-st.skipBack))} aria-label={`Back ${st.skipBack}s`}>
+          <button class="icon-btn" onClick={(e) => (haptic(), ripple(e.currentTarget), player.skip(-st.skipBack))} aria-label={`Back ${st.skipBack}s`}>
             <SkipIcon seconds={st.skipBack} size={26} />
           </button>
-          <button class="play-btn" onClick={() => player.toggle()} aria-label={s.playing ? 'Pause' : 'Play'}>
+          <button class="play-btn" onClick={() => (haptic(), player.toggle())} aria-label={s.playing ? 'Pause' : 'Play'}>
             {s.loading ? <span class="spinner small" /> : <PlayPauseIcon playing={s.playing} size={22} />}
           </button>
-          <button class="icon-btn" onClick={(e) => (ripple(e.currentTarget), player.skip(st.skipForward))} aria-label={`Forward ${st.skipForward}s`}>
+          <button class="icon-btn" onClick={(e) => (haptic(), ripple(e.currentTarget), player.skip(st.skipForward))} aria-label={`Forward ${st.skipForward}s`}>
             <SkipIcon seconds={st.skipForward} forward size={26} />
           </button>
           <div

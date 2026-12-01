@@ -1111,6 +1111,31 @@ public class InkwellPlayerPlugin extends Plugin {
         return a;
     }
 
+    /** A short tap you can feel (Settings → Appearance): { ms, amplitude 1–255 }. */
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        int ms = Math.max(1, Math.min(60, call.getInt("ms", 12)));
+        int amp = Math.max(1, Math.min(255, call.getInt("amplitude", 90)));
+        try {
+            android.os.Vibrator v;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                android.os.VibratorManager vm = (android.os.VibratorManager) getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                v = vm == null ? null : vm.getDefaultVibrator();
+            } else {
+                v = (android.os.Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (v != null && v.hasVibrator()) {
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    v.vibrate(android.os.VibrationEffect.createOneShot(ms, v.hasAmplitudeControl() ? amp : android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    v.vibrate(ms);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        call.resolve();
+    }
+
     /** The headphones / car audio connected now: { outputs: [name] }. */
     @PluginMethod
     public void audioOutputs(PluginCall call) {

@@ -12,6 +12,7 @@ import { markNotInterested, markAlreadyRead } from '../lib/taste.js';
 import { addMoreLike } from '../lib/shelves.js';
 import { readLater, toggleReadLater } from '../lib/readlists.js';
 import { canSendToAbs, sendToAbs, absUploads } from '../lib/absupload.js';
+import { haptic } from '../lib/haptics.js';
 
 // The book whose sheet is open (not saved).
 let current = null;
@@ -33,7 +34,7 @@ export function longPress(getBook, onHold = openBookActions) {
       cancel();
       timer = setTimeout(() => {
         fired = true;
-        navigator.vibrate?.(12);
+        haptic();
         onHold(getBook());
       }, 480);
     },
@@ -177,7 +178,7 @@ export function BookActionsSheet() {
   const setDone = (finished) =>
     progress.set((all) => ({
       ...all,
-      [book.uid]: { ...(all[book.uid] || { book: summarize(book), kind: book.kind }), ...(finished ? { finished: true, percent: 1 } : { finished: false, percent: 0, track: 0, time: 0 }), hidden: false, updatedAt: Date.now() },
+      [book.uid]: { ...(all[book.uid] || { book: summarize(book), kind: book.kind }), ...(finished ? { finished: true, percent: 1, finishedAt: Date.now() } : { finished: false, percent: 0, track: 0, time: 0 }), hidden: false, updatedAt: Date.now() },
     }));
   const canDownload = !ebookOnly(book) && !['loc', 'tts', 'pod', 'sum', 'discover'].includes(book.source) && book.kind !== 'discover';
   return (

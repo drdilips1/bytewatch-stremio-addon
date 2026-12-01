@@ -44,6 +44,7 @@ import { TrackerCard } from './Tracker.jsx';
 import { nativeExtras } from '../lib/engine.js';
 import { LOCK_BUTTONS, LOCK_DEFAULT, toggleLock } from '../lib/lockbuttons.js';
 import { pickTorrentFile } from '../lib/torrentfile.js';
+import { haptic, hasLevels, HAPTIC_LEVELS } from '../lib/haptics.js';
 
 // Which sections are open; kept while the app runs so going back to Settings keeps them.
 const openSections = new Set();
@@ -2348,6 +2349,15 @@ export function Settings() {
         )}
         {st.nightMode !== false && (
           <Stepper label="Night ends" value={st.nightTo ?? 6} options={[5, 6, 7, 8]} fmt={(v) => `${v} am`} onChange={(v) => settings.patch({ nightTo: v })} />
+        )}
+        <Toggle
+          label="Taps you can feel"
+          hint={`A small tap on play / pause, skips, bookmarks and long-press menus${hasLevels ? '' : ' (iPhone uses its own tap strength)'}`}
+          on={st.haptics !== false}
+          onChange={(v) => (settings.patch({ haptics: v }), v && haptic(st.hapticLevel ?? 1))}
+        />
+        {st.haptics !== false && hasLevels && (
+          <Stepper label="Tap strength" value={st.hapticLevel ?? 1} options={[0, 1, 2, 3]} fmt={(v) => HAPTIC_LEVELS[v][0]} onChange={(v) => (settings.patch({ hapticLevel: v }), haptic(v))} />
         )}
       </Section>
 

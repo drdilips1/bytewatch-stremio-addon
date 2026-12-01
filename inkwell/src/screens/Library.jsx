@@ -24,6 +24,7 @@ import { readLater, readElsewhere, removeReadLater } from '../lib/readlists.js';
 import { myRatings, alreadyRead } from '../lib/taste.js';
 import { foundShelves } from '../lib/findbooks.js';
 import { LibraryHome, LibMenu } from '../components/library-home.jsx';
+import { FinishedBooks } from '../components/finished-books.jsx';
 
 const TABS = [
   ['progress', 'Continue'],
@@ -441,7 +442,7 @@ export function Library() {
           <Icon name="download" size={16} /> Manage downloads
         </button>
       )}
-      {tab !== 'podcasts' && tab !== 'libby' && tab !== 'found' && items.length > 1 && (
+      {tab !== 'podcasts' && tab !== 'libby' && tab !== 'found' && tab !== 'finished' && items.length > 1 && (
         <div class="lib-tools">
           <label class="lib-pick">
             <span>Sort</span>
@@ -498,6 +499,8 @@ export function Library() {
             </Empty>
           )}
         </div>
+      ) : tab === 'finished' && items.length && !editing ? (
+        <FinishedBooks items={items} />
       ) : items.length && editing && !(subs && where === 'phone') ? (
         <div class="lib-edit">
           {items.slice(0, editShown).map((b) => (
