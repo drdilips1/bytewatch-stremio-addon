@@ -22,7 +22,7 @@ const SORTS = [
 ];
 const lastFirst = (a) => {
   const s = String(a || '').split(/\s*(?:&|,(?=\s*\S+\s+\S)|\band\b)\s*/)[0].trim();
-  return s.includes(',') ? s.toLowerCase() : s.split(/\s+/).reverse().join(' ').toLowerCase(); // "Aukes, Rachel" stays; "J.N. Chaney" → "chaney j.n."
+  return s.includes(',') ? s.toLowerCase() : s.split(/\s+/).reverse().join(' ').toLowerCase(); // first author by surname: "Aukes, Rachel & …" → "aukes", "J.N. Chaney" → "chaney j.n."
 };
 
 const hash = (s) => {
