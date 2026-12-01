@@ -17,6 +17,12 @@ import { langFits, bookLang, isCompanion } from '../lib/booklang.js';
 import { canPlay } from '../lib/playable.js';
 import { friendlyError } from '../lib/formaterror.js';
 import { logError } from '../lib/report.js';
+import { localCfg } from '../sources/local.js';
+
+// A copy you can open on THIS phone: a phone copy (loc:) only when it's in this phone's folders —
+// places sync between phones, so the last copy played may be a file on your other phone (user,
+// 1 Dec: iPhone Get both said "This book is no longer in your folder" for an Android copy).
+export const openHere = (uid) => !String(uid || '').startsWith('loc:') || localCfg.get().books.some((b) => b.uid === uid && (b.files?.length || b.kind === 'text'));
 
 // A failed play / ebook download: which place didn't answer (iPhone just said "Load failed",
 // 1 Dec), and the details kept for Settings → Report a problem.
@@ -189,7 +195,7 @@ export function Available({ book, editions }) {
   })();
   // Already listening to this book (any copy)? Get both carries on from your last place in the
   // copy you played last — it never starts another copy from the beginning (user, 29 Nov).
-  const lastPlace = last && prog[last.uid] && !prog[last.uid].finished && prog[last.uid].book ? prog[last.uid] : null;
+  const lastPlace = last && openHere(last.uid) && prog[last.uid] && !prog[last.uid].finished && prog[last.uid].book ? prog[last.uid] : null;
   const getBoth = async () => {
     const eb = bundle.text.act.book;
     const { linkEbook, ebookLinks } = await import('../lib/booktext.js');
