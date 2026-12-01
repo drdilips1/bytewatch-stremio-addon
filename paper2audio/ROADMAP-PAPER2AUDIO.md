@@ -2,6 +2,9 @@
 
 Ideas from the user and open follow-ups. Newest first; move items to the handoff notes when done.
 
+## Done, waiting for "Build"
+- Script to audio (Library → Add): paste a script up to 20 min, Listen or Download (one audio file in Downloads).
+
 ## Copied voices
 - Emotional character on the iPhone app (Android has `Emotion.kt` since 6.9.15).
 - Mood recordings: 3-4 extra short samples per voice (happy, sad, angry, whisper) picked per line – the

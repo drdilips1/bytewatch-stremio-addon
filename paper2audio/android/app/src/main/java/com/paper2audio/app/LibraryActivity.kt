@@ -38,6 +38,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Home screen: the user's documents with thumbnails, details and progress. */
+/** Longest script for Script to audio, in minutes of audio. */
+private const val SCRIPT_MAX_MINUTES = 20
+
 class LibraryActivity : Activity(), PagesHost {
     private companion object {
         const val REQ_OPEN = 1
@@ -636,7 +639,7 @@ class LibraryActivity : Activity(), PagesHost {
         }
     }
 
-    private fun import(label: String, after: (Library.Item) -> Unit = {}, url: String? = null, fetch: (progress: (String) -> Unit) -> Loader.Source) {
+    private fun import(label: String, after: (Library.Item) -> Unit = {}, url: String? = null, ready: (Doc) -> Unit = {}, fetch: (progress: (String) -> Unit) -> Loader.Source) {
         setBusy(label)
         val progress: (String) -> Unit = { text -> runOnUiThread { setBusy(text) } }
         scope.launch {
@@ -650,6 +653,7 @@ class LibraryActivity : Activity(), PagesHost {
                 reload()
                 DriveSync.request(this@LibraryActivity)
                 openPlayer()
+                ready(doc)
             } catch (d: Opener.Duplicate) {
                 AlertDialog.Builder(this@LibraryActivity)
                     .setTitle("Already in your library")
@@ -760,6 +764,7 @@ class LibraryActivity : Activity(), PagesHost {
                 takePhoto()
             }
             .row(R.drawable.ic_paste, "Paste text") { askForText() }
+            .row(R.drawable.ic_headphones, "Script to audio", "Paste a script up to $SCRIPT_MAX_MINUTES minutes, listen, and download the audio") { askForScript() }
             .row(R.drawable.ic_mic, "Dictate", "Speak, and it's typed for you") { askForText(dictate = true) }
             .show()
     }
@@ -911,6 +916,78 @@ class LibraryActivity : Activity(), PagesHost {
             .setPositiveButton("Add") { _, _ -> addText(body.text.toString(), title.text.toString()) }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    /**
+     * Script to audio: paste a script (up to [SCRIPT_MAX_MINUTES] minutes of audio), then Listen (opens it and
+     * reads it) or Download (saves it as one audio file in Downloads, the player showing the progress). The
+     * script is kept in the library like pasted text.
+     */
+    private fun askForScript() {
+        val d = resources.displayMetrics.density
+        val clip = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+            ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        val title = EditText(this).apply {
+            hint = "Title (optional)"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val body = EditText(this).apply {
+            hint = "Paste or type the script"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 5
+            maxLines = 12
+            gravity = Gravity.TOP or Gravity.START
+            if (clip.length > 40) setText(clip)
+        }
+        val info = TextView(this).apply { setPadding(0, (8 * d).toInt(), 0, 0) }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), 0)
+            addView(title)
+            addView(body)
+            addView(info)
+        }
+        val voice = VoicePicker.label(Speaker.voiceId).substringBefore(" · ")
+        fun minutes(): Float = body.text.trim().split(Regex("""\s+""")).count { it.isNotEmpty() } / (160f * Speaker.renderSpeed)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Script to audio")
+            .setView(box)
+            .setPositiveButton("Listen") { _, _ -> addScript(body.text.toString(), title.text.toString(), download = false) }
+            .setNeutralButton("Download") { _, _ -> addScript(body.text.toString(), title.text.toString(), download = true) }
+            .setNegativeButton("Cancel", null)
+            .show()
+        fun update() {
+            val m = minutes()
+            val ok = body.text.isNotBlank() && m <= SCRIPT_MAX_MINUTES
+            info.text = when {
+                body.text.isBlank() -> "Up to $SCRIPT_MAX_MINUTES minutes of audio · read by $voice"
+                !ok -> "About ${m.toInt()} minutes: too long for a script (up to $SCRIPT_MAX_MINUTES). Shorten it, or use Paste text and Make an audiobook."
+                else -> "About ${maxOf(1, Math.round(m))} min of audio · read by $voice · saved in Downloads"
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = ok
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.isEnabled = ok
+        }
+        body.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) = update()
+        })
+        update()
+    }
+
+    private fun addScript(text: String, title: String, download: Boolean) {
+        if (text.isBlank()) return
+        import("Adding the script…", ready = { doc ->
+            if (download) {
+                Speaker.missingPack()?.let { p ->
+                    Toast.makeText(this, "Download the ${p.title} first (Voice), or choose another voice.", Toast.LENGTH_LONG).show()
+                    return@import
+                }
+                Exporter.start(this, doc, Speaker.voicing(doc), Speaker.renderSpeed)
+                Toast.makeText(this, "Making the audio file… it will be in Downloads", Toast.LENGTH_LONG).show()
+            } else Speaker.play()
+        }) { Loader.storeText(this, title.trim().ifBlank { titleFrom(text, "Script") }, text) }
     }
 
     private fun addText(text: String, title: String = "") {
