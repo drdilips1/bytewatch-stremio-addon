@@ -14116,14 +14116,16 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
   background: currentColor;
   opacity: 0.35;
 }
-.fp-chline {
+/* The chapter's own progress, a thin line under the book bar (was also named fp-chline, so it took
+   the chapter button's pill look — a small empty box — and the button got this 2 px height). */
+.fp-chprog {
   height: 2px;
   margin: 3px 0 2px;
   border-radius: 1px;
   background: color-mix(in srgb, currentColor 14%, transparent);
   overflow: hidden;
 }
-.fp-chline i {
+.fp-chprog i {
   display: block;
   height: 100%;
   background: #9fc29a;

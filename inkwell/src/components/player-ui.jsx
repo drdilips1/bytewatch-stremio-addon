@@ -472,7 +472,7 @@ export function FullPlayer() {
           onBlur={() => ((held.current = false), setScrub(null))}
         />
         {chLine && (
-          <div class="fp-chline" role="progressbar" aria-label="This chapter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((chLine.pos / chLine.max) * 100)}>
+          <div class="fp-chprog" role="progressbar" aria-label="This chapter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((chLine.pos / chLine.max) * 100)}>
             <i style={{ width: Math.min(100, (chLine.pos / chLine.max) * 100) + '%' }} />
           </div>
         )}

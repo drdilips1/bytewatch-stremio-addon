@@ -14,6 +14,8 @@ import { Cover } from './common.jsx';
 import { fmtTime } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 
+const WAITING = 'Waiting for speech… (the phone is still recognising it)';
+
 /** This ebook's audiobook: the one playing, else the copy you listened to last, else one you saved. */
 function audioCopy(book, ps) {
   const isAudio = (b) => b && b.kind !== 'text' && b.uid !== book.uid && sameWork(b, book);
@@ -167,10 +169,14 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, star
       // Paused: the clock doesn't count as playing (else resuming would look like a seek).
       if (!player.getState().playing) mark = { g: player.globalTime(), at: Date.now() };
       const heard = tr.heardNow();
+      // "Waiting for speech" only after ~12 s with nothing heard at all (it used to count every
+      // quiet moment since the light last moved, so it came up after each sentence on iPhone).
       if (!heard) {
-        if (++quiet > 12 && player.getState().playing) setStatus('Waiting for speech… (the phone is still recognising it)');
+        if (++quiet > 14 && player.getState().playing) setStatus(WAITING);
         return;
       }
+      quiet = 0;
+      setStatus((s) => (s === WAITING ? '' : s));
       const w = index.current.w;
       // The audio moved by more than playing would (a seek, a chapter jump): start afresh, near
       // where that time falls in the text (inside its chapter when chapters match).
@@ -205,7 +211,6 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, star
         r.to = st.pos;
       }
       if (!found) (found = true), setPrep(null);
-      quiet = 0;
       near.current = r.to;
       const a = aim.current;
       if (a && Date.now() > a.until) aim.current = null;
@@ -239,7 +244,7 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, star
       // Pages: off the page on screen → its page. Scroll: near the edges → into the middle.
       const off = paged ? b.left < box.left - 4 || b.left > box.right : b.top < box.top + 60 || b.bottom > box.bottom - 120;
       if (box && Date.now() - touched.current > 6000 && off) (reveal ? reveal(el) : el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-    }, 1200);
+    }, 800); // (was 1.2 s: with the light now moving within a sentence, a shorter step looks smoother)
     return () => {
       alive = false;
       unsub?.();

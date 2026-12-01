@@ -537,14 +537,32 @@ export function followInReader(on) {
 export function heardNow() {
   const ps = player.getState();
   if (!ps.book || state.key !== `${ps.book.uid}#${ps.index}`) return '';
-  const segs = state.segments;
-  let i = segs.findIndex((x) => x.start <= ps.time + 0.5 && x.end >= ps.time - 0.5);
-  if (i < 0) {
-    // Between lines: the last one heard, if it was just now.
-    for (let k = segs.length - 1; k >= 0; k--) if (segs[k].end <= ps.time && ps.time - segs[k].end < 6) (i = k), (k = -1);
+  return heardAt(state.segments, ps.time);
+}
+
+/**
+ * The words heard up to time `t`: the line before and the current line only as far as `t` has got
+ * into it (its words spread evenly over its time). A whole sentence put the reader's light at its
+ * end straight away, where it sat until the next line, then jumped (iPhone, 1 Dec: lines are whole
+ * sentences of up to 18 words). Between lines: the last one heard, if it was just now.
+ */
+export function heardAt(segs, t) {
+  let i = segs.findIndex((x) => x.start <= t + 0.5 && x.end >= t - 0.5);
+  let cur = '';
+  if (i >= 0) {
+    const s = segs[i];
+    const words = String(s.text || '').split(/\s+/).filter(Boolean);
+    const span = s.end - s.start;
+    if (words.length >= 8 && span > 1) {
+      const share = Math.min(1, Math.max(0, (t - s.start) / span));
+      cur = words.slice(0, Math.max(4, Math.ceil(words.length * share) + 1)).join(' ');
+    } else cur = s.text;
+  } else {
+    for (let k = segs.length - 1; k >= 0; k--) if (segs[k].end <= t && t - segs[k].end < 6) (i = k), (k = -1);
+    if (i < 0) return '';
+    cur = segs[i].text;
   }
-  if (i < 0) return '';
-  return [segs[i - 1]?.text, segs[i].text].filter(Boolean).join(' ');
+  return [segs[i - 1]?.text, cur].filter(Boolean).join(' ');
 }
 
 export function stopTranscript() {
