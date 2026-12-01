@@ -679,6 +679,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   4. Appearance: cover-colour tint on the book page header that follows the theme (already done for the player) for one look across screens.
   5. OPDS catalogs: a "New in your library" row on Home when your Calibre / Kavita adds books.
 
+## Note 1 Dec — Reddit (Proof-Maintenance826): battery, TTS, iOS rows
+- Done in Audiohub `work` 7ca84d9 (committed locally, NOT pushed, not built):
+  - Battery: the page is kept "shown" with the screen off (InkwellPlayerPlugin.wake), so its endless CSS animations (drift, living, eq, fp-glow breathe, scrub pulse) kept drawing unseen, plus 0.5 s position updates re-rendering React. Now MainActivity onStop/onStart sets html[data-away] → all animations paused; position ticks every 3 s while away; player emits skip rAF while away.
+  - TTS (Microsoft Ava): EdgeTts kept partial audio when the stream stalled 3.5 s or hit the 10 s deadline → first line read, rest skipped. Now waits 6 s, and a piece without "turn.end" is fetched again (20 s) on the first go.
+  - iOS Home rows panning the whole page: html/body overflow-x: clip + overscroll-behavior-x: none; .row-scroll contain. Needs an iPhone test.
+- Still open (not done): offline Home showing local files first; fit the embedded portrait cover to square (useSquareCover exists, check why it isn't used for local files); 6 h "car seen" keep-awake window (PlaybackService.carSeenAt) could be shortened; heavy backdrop-filter (44) may explain the UI lag on weak phones.
+
 ## STATE FOR A NEW WINDOW (30 Nov) — read this first
 - AudioYam code: drdilips1/Audiohub branch `work` @ 5370f50 (all pushed). `main` = v1.0.56 (released 27 Nov). Not yet released to Android: everything after 2b40e39 (ebook Pages and recap, Premiumize Usenet, both Audiohub+ ports incl. OPDS, store edition, iPhone fixes).
 - Last builds: Android test APK #59 and iPhone ios-22 (from 443b071). The 29 Nov port (OPDS, podcasts, calmer Home) is NOT built yet.
