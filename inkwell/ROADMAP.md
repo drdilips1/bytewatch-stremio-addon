@@ -611,3 +611,4 @@ Missing / weaker:
 - Story guide built on the device (no AI key) — ours needs an AI service.
 - Done in Batches 8–9 (1 Dec): all of the above, and the quote widget on Android. Open: the iPhone quote widget (WidgetKit extension in audiohub-ios.yml; with AltStore on a free Apple ID it uses a second App ID) — waiting on the user's choice.
 - Build 1 Dec (later): Batch 9 follow-ups — quote widget paper & ribbon (Android) + iPhone quote widget (failure-safe), player chapter line fix, smoother Follow the audio, Get both on iPhone (no other-phone copies, clearer errors).
+- Build 1 Dec (evening): iPhone transcript timing for VBR MP3s (Xing/Info index), Audiobook + ebook checked before offered + synced pairs, shared quotes find your copy at once / get-and-play in one tap, Home Continue glowing dots + swipe.
