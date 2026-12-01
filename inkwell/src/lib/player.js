@@ -19,10 +19,12 @@ import { shouldTryOtherCopy, switchingLine } from './fallback.js';
 import { estimateDuration, copyPlace, partByPercent, fitted } from './place.js';
 import { samePhoneBook } from './match.js';
 import { localCfg } from '../sources/local.js';
-import { fixFor } from './meta.js';
+import { fixFor, coverNow } from './meta.js';
 
 /** The cover the app shows for a book (your pick, a phone book's own) — for the lock screen too. */
-const artworkOf = (b) => fixFor(b?.uid)?.cover || (b?.source === 'loc' && (localCfg.get().books || []).find((x) => x.uid === b.uid)?.cover) || b?.cover || '';
+// …else the cover the app shows for it (found by the details lookup — a phone book without a
+// picture in its folder showed one everywhere but on the lock screen; user, 1 Dec).
+const artworkOf = (b) => fixFor(b?.uid)?.cover || (b?.source === 'loc' && (localCfg.get().books || []).find((x) => x.uid === b.uid)?.cover) || b?.cover || coverNow(b) || '';
 
 // The lock screen's cover: a small picture handed over as data, not an address. A cover on your
 // Audiobookshelf (http://192.168…, signed in) or any plain-http host never showed there (the

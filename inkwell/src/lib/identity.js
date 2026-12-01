@@ -12,6 +12,10 @@ export function catalogIdentity(book, meta) {
   if (!book || !meta?.title || !OWN.has(book.source) || book.kind === 'text') return book;
   const main = mainTitle(meta.title);
   if (!main || !matches(main, `${book.title || ''} ${book.rawName || ''}`)) return book;
-  if (book.author && meta.author && !matches(String(meta.author).split(',')[0].split(' ').pop(), book.author)) return book;
-  return { ...book, title: meta.title, author: book.author || meta.author || '' };
+  // A phone folder named after the series ("The Secret / Hero") looks like the author: the found
+  // book of that series is still this one, by its real author (user, 1 Dec).
+  const series = mainTitle(String(meta.series || '').replace(/\s*#.*$/, ''));
+  const authorIsSeries = !!(book.author && series && matches(series, book.author) && matches(book.author, series));
+  if (book.author && meta.author && !authorIsSeries && !matches(String(meta.author).split(',')[0].split(' ').pop(), book.author)) return book;
+  return { ...book, title: meta.title, author: authorIsSeries ? meta.author : book.author || meta.author || '' };
 }

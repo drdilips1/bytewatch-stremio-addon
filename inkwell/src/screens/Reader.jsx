@@ -101,6 +101,18 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
   const [drag, setDrag] = useState(null); // { pct, i }
   const [backTo, setBackTo] = useState(null); // { pos, label }
   const dragFrom = useRef(null);
+  // Tap a paragraph: a small menu on it — the audiobook from here (when it has one), or read aloud.
+  const [tapMenu, setTapMenu] = useState(null); // { el, y }
+  const [hasAudio, setHasAudio] = useState(false);
+  useEffect(() => {
+    if (!tapMenu) return;
+    const t = setTimeout(() => setTapMenu(null), 6000);
+    const el = scroller.current;
+    const off = () => setTapMenu(null);
+    el?.addEventListener('scroll', off, { passive: true });
+    return () => (clearTimeout(t), el?.removeEventListener('scroll', off));
+  }, [tapMenu]);
+  useBackClose(!!tapMenu, () => setTapMenu(null));
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
   const [chrome, setChrome] = useState(true);
@@ -899,10 +911,17 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
             if (h) return setSheet({ type: 'hl', h });
           }
           const x = e.clientX / window.innerWidth;
+          const tapped = blocks().find((b) => b.contains(e.target));
+          const y = e.clientY;
           const tap = () => {
             if (x < 0.22) page(-1);
             else if (x > 0.78) page(1);
-            else setChrome((c) => !c);
+            else {
+              setChrome((c) => !c);
+              // The paragraph's menu, just under where you tapped (above it near the bottom).
+              if (tapped && !tapMenu) setTapMenu({ el: tapped, y: Math.max(70, Math.min(window.innerHeight - 180, y + 14)) });
+              else setTapMenu(null);
+            }
             setPanel(null);
           };
           // Reading aloud: a tap shows / hides the bars, after a moment in case it is
@@ -1009,7 +1028,26 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
           </button>
         </div>
       )}
-      {doc && !error && <FollowAudio book={book} blocks={blocks} scroller={scroller} ready={!!doc} reveal={reveal} paged={paged} here={topBlock} startOn={follow} />}
+      {doc && !error && <FollowAudio book={book} blocks={blocks} scroller={scroller} ready={!!doc} reveal={reveal} paged={paged} startOn={follow} onCopy={setHasAudio} />}
+      {tapMenu && !sel && !sheet && (
+        <div class="para-menu" style={{ top: tapMenu.y + 'px' }} role="menu">
+          {hasAudio && (
+            <button
+              class="pill small"
+              role="menuitem"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent('iw-listen-here', { detail: blocks().indexOf(tapMenu.el) }));
+                setTapMenu(null);
+              }}
+            >
+              <Icon name="headphones" size={14} /> Audiobook from here
+            </button>
+          )}
+          <button class="pill small" role="menuitem" onClick={() => (readFrom(tapMenu.el), setTapMenu(null))}>
+            <Icon name="play" size={13} /> Read aloud from here
+          </button>
+        </div>
+      )}
       {sel && !sheet && <SelectionBar sel={sel} onAction={onSelAction} onGrow={(kind) => growSelection(kind, blocks(), sel.range) || toast('Nothing more to add')} />}
       {sheet?.type === 'ai' && (
         <AiSheet

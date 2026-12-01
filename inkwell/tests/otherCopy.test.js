@@ -46,7 +46,7 @@ vi.mock('../src/lib/downloads.js', () => ({
   applyLocal: (d) => ({ ...d, tracks: dls.get()[d.uid].tracks.map((t) => ({ url: t.uri, title: t.title, duration: 3600 })), offline: true }),
 }));
 vi.mock('../src/sources/local.js', () => ({ localCfg: mem({ books: [] }), localUrl: (u) => u }));
-vi.mock('../src/lib/meta.js', () => ({ fixFor: () => null }));
+vi.mock('../src/lib/meta.js', () => ({ fixFor: () => null, coverNow: () => '' }));
 vi.mock('../src/lib/stats.js', () => ({ start: () => {}, stop: () => {}, tick: () => {}, note: () => {} }));
 vi.mock('../src/lib/report.js', () => ({ logError: () => {} }));
 

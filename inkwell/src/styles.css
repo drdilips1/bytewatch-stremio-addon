@@ -14332,3 +14332,13 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .seg4 button { padding: 8px 0; font-size: 13px; border-left: 1px solid var(--border); }
 .seg4 button:first-child { border-left: 0; }
 .seg4 button.on { background: var(--accent); color: #fff; }
+/* Transcript lines justified like the reader, with or without an ebook (user, 1 Dec) */
+.transcript .tl { text-align: justify; hyphens: auto; }
+/* Selection bar: wider than the screen → it scrolls from its first item (centring cut off the first colour dot) */
+.sel-bar { justify-content: flex-start; }
+.sel-bar > :first-child { margin-left: auto; }
+.sel-bar > :last-child { margin-right: auto; }
+/* Tap a paragraph: its menu */
+.para-menu { position: fixed; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; padding: 6px; border-radius: 999px; background: var(--r-bg, var(--bg)); border: 1px solid color-mix(in srgb, var(--r-fg, var(--text)) 16%, transparent); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.45); white-space: nowrap; }
+.para-menu .pill { display: inline-flex; align-items: center; gap: 6px; }
+.follow-audio .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }

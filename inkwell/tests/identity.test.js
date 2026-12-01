@@ -14,4 +14,9 @@ describe("a library book under its catalogue name", () => {
     const au = { ...abs, source: 'au' };
     expect(catalogIdentity(au, { title: 'Misbehaving' })).toBe(au);
   });
+  it('a phone folder named after the series is not the author', () => {
+    const loc = { uid: 'loc:1', source: 'loc', kind: 'audio', title: 'Hero', author: 'The Secret' };
+    expect(catalogIdentity(loc, { title: 'Hero', author: 'Rhonda Byrne', series: 'The Secret #4' })).toMatchObject({ title: 'Hero', author: 'Rhonda Byrne' });
+    expect(catalogIdentity(loc, { title: 'Hero', author: 'Rhonda Byrne', series: 'Secret Lives' })).toBe(loc);
+  });
 });

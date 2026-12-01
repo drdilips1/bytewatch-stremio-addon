@@ -68,6 +68,13 @@ export const nav = {
       closers[closers.length - 1]();
       return true;
     }
+    // Any other sheet on screen (What's new, Update, a shared quote…): Back closes it like a
+    // tap outside it does (user, 1 Dec: Back did nothing there).
+    const sheet = typeof document !== 'undefined' ? [...document.querySelectorAll('.sheet-backdrop')].pop() : null;
+    if (sheet) {
+      sheet.click();
+      return true;
+    }
     if (overlay) {
       overlay = null;
       emit();

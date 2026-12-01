@@ -46,7 +46,7 @@ function audioTimeFor(list, i) {
   return t != null ? t : paragraphFraction(lengths, i) * total;
 }
 
-export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here, startOn = false }) {
+export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, startOn = false, onCopy }) {
   const [ps, setPs] = useState(player.getState());
   useEffect(() => player.subscribe(setPs), []);
   const [on, setOn] = useState(false);
@@ -258,9 +258,9 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
   // of the text before it), then Follow the audio puts the text exactly where the narrator is.
   useStore(progress);
   const copy = audioCopy(book, ps) || (linkedHere ? { book: ps.book, playing: true } : null);
-  const listenHere = async () => {
+  const listenHere = async (para) => {
     const list = blocks();
-    const i = Math.max(0, here ? here() : 0);
+    const i = Math.max(0, Math.min(list.length - 1, para || 0));
     const frac = paragraphFraction(list.map((el) => blockText(el).length), i);
     setOn(false); // started again below, from the new place
     aim.current = { para: i, until: Date.now() + 60000, tries: 0, wait: Date.now() + 5000 };
@@ -286,22 +286,22 @@ export function FollowAudio({ book, blocks, scroller, ready, reveal, paged, here
       toast(e.message || "Couldn't start the audiobook");
     }
   };
-  if (!copy) return null;
-  if (!playing)
-    return (
-      <div class="follow-audio">
-        <button class="pill small" onClick={listenHere}>
-          <Icon name="headphones" size={14} /> Listen from here
-        </button>
-      </div>
-    );
+  // Tap a paragraph → "Audiobook from here" (the reader's paragraph menu) sends its number here.
+  const go = useRef(listenHere);
+  go.current = listenHere;
+  useEffect(() => {
+    const on = (e) => go.current(e.detail);
+    window.addEventListener('iw-listen-here', on);
+    return () => window.removeEventListener('iw-listen-here', on);
+  }, []);
+  useEffect(() => onCopy?.(!!copy), [!!copy]);
+  // One switch, only while the audiobook plays: the paragraph being heard lit and kept in view.
+  // (Starting it from a paragraph is in the paragraph menu — tap a paragraph; user, 1 Dec.)
+  if (!copy || !playing) return null;
   return (
     <div class={'follow-audio' + (on ? ' on' : '')}>
-      <button class="pill small" onClick={() => setOn(!on)}>
-        <Icon name="headphones" size={14} /> {on ? 'Following the audio' : 'Follow the audio'}
-      </button>
-      <button class="pill small" onClick={listenHere} aria-label="Move the audiobook to this paragraph">
-        Audio to here
+      <button class={'pill small' + (on ? ' active' : '')} aria-pressed={on} onClick={() => setOn(!on)}>
+        <Icon name={on ? 'check' : 'headphones'} size={14} /> Follow the audio
       </button>
       {on && prep && <SpeechPrep prep={prep} />}
       {on && status && !prep && <small>{status}</small>}

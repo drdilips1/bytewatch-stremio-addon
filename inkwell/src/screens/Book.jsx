@@ -159,6 +159,32 @@ export function Book({ book: initial }) {
     return () => (alive = false);
   }, [initial.uid]);
 
+  // A book of yours (phone, server, cloud) that is plainly a catalogue book: its page shows the
+  // catalogue's details too — real author, narrator, description, year, genres, series, rating —
+  // like the same book opened from Discover (user, 1 Dec: "Hero" by "The Secret" from Library).
+  const merged = useRef("");
+  useEffect(() => {
+    if (!meta || loading || merged.current === initial.uid) return;
+    const id = catalogIdentity(book, meta);
+    if (id === book) return;
+    merged.current = initial.uid;
+    setBook((b) => ({
+      ...b,
+      title: id.title,
+      author: id.author,
+      narrator: b.narrator || meta.narrator || "",
+      description: b.description || meta.description || "",
+      year: b.year || meta.year || "",
+      genres: b.genres?.length ? b.genres : meta.genres || [],
+      series: b.series || meta.series || "",
+      publisher: b.publisher || meta.publisher || "",
+      metaSource: b.metaSource || meta.source || "",
+      asin: b.asin || meta.asin,
+      rating: b.rating || meta.rating || 0,
+      ratings: b.ratings || meta.ratings || 0,
+    }));
+  }, [meta, loading, initial.uid]);
+
   // Details you edited by hand (⋯ → Edit title, author, narrator): shown at once.
   useEffect(
     () =>
