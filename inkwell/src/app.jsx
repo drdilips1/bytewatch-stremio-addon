@@ -51,6 +51,7 @@ import { BookActionsSheet } from './components/book-actions.jsx';
 import { parseQuoteLink, openSharedQuote } from './lib/quoteshare.js';
 import { swipeTab, keepsSwipe } from './lib/swipetabs.js';
 import { refreshFeedsNext } from './sources/podcasts.js';
+import { quoteTarget } from './lib/quotewidget.js';
 
 const TABS = [
   ['home', 'Home', 'home'],
@@ -73,6 +74,11 @@ function openShortcut(url) {
   // A shared quote (audiohub://q/… or its web link): show it.
   const quote = parseQuoteLink(url);
   if (quote) return setTimeout(() => openSharedQuote(quote), 300);
+  // The quote widget: the book at that passage (or Notes, if the highlight is gone).
+  if (/^app\.inkwell\.books:\/\/quote/.test(url || '')) {
+    const q = quoteTarget(url);
+    return setTimeout(() => (q ? nav.push('reader', q) : nav.push('notes')), 300);
+  }
   const m = /^app\.inkwell\.books:\/\/(drivescene|drive|ask|scene)/.exec(url || '');
   if (!m) return;
   if (m[1] === 'scene') return setTimeout(() => openScene(true), 400);

@@ -76,6 +76,8 @@ function nativeEngine(h) {
     setBoost: (db) => Native.setBoost({ db: Number(db) || 0 }),
     /** Android: the 10-band equalizer, gains in dB (31 Hz … 16 kHz). */
     setEq: nativeExtras ? (gains) => Native.setEq({ gains }) : undefined,
+    /** Android 9+: even out loudness, 0 off … 3 strong. */
+    setLeveling: nativeExtras ? (level) => Native.setLeveling({ level: Number(level) || 0 }) : undefined,
     /** Android: extra lock-screen buttons (ids) and what the speed / sleep ones say now. */
     setLockButtons: nativeExtras ? (o) => Native.setLockButtons(o) : undefined,
     /** Android: Driving mode opened over the lock screen is done. */

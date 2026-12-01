@@ -541,6 +541,7 @@ export function applyAudio() {
   engine.setSkipSilence?.(!!s.skipSilence)?.catch?.(() => {});
   engine.setBoost?.(boost ?? s.boost ?? 0)?.catch?.(() => {});
   engine.setEq?.(eqFor(state.book))?.catch?.(() => {});
+  engine.setLeveling?.(prefOf(state.book).leveling ?? s.leveling ?? 0)?.catch?.(() => {});
 }
 applyAudio();
 // The skip lengths, also for the car's and headset's skip buttons (the phone does those itself).
@@ -557,6 +558,7 @@ settings.subscribe(sendSkips);
 export function setAudio(patch) {
   settings.patch(patch);
   if ('boost' in patch) savePref({ boost: patch.boost });
+  if ('leveling' in patch) savePref({ leveling: patch.leveling });
   applyAudio();
 }
 

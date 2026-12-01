@@ -5,6 +5,21 @@ import { persisted, useStore, library, progress } from '../lib/store.js';
 
 export const CHANGES = [
   {
+    id: '2026-12-01b',
+    title: 'Reader extras, word-by-word reading, quote widget',
+    items: [
+      ['🖍️', 'Highlight colours', 'Yellow, green, blue or pink from the selection bar; Notes and the book’s notes filter by colour.'],
+      ['⏱️', 'Time left', 'The reader’s bottom line: minutes left in the chapter and the book, from your own reading speed (or the narration when its audiobook plays).'],
+      ['🌙', 'Night light and presets', 'Text & look: a warm, dimmer page that can turn on by itself at night, and looks saved as presets — Day, In bed, Big print.'],
+      ['📍', 'Page slider', 'Drag the bottom line to preview a page before going there; Your place keeps a Back button.'],
+      ['🗣️', 'Read aloud lights each word', 'The word being said is marked as it’s read. iPhone: your Personal Voice in Phone voices.'],
+      ['👥', 'Story guide', 'Contents → Story guide: people and places up to where you are, how often and who with — no AI key needed.'],
+      ['🎚️', 'Even out loudness', 'Speed sheet (Android): Light / Medium / Strong lifts whispers and tames shouting.'],
+      ['💬', 'Quote of the day widget', 'A home-screen widget (Android) with a passage from your highlights, new each day; tap to open the book there.'],
+      ['📚', 'Finished books', 'Library → Finished: this year’s totals, by year, days taken, your stars, Recap and Listen / Read again. Taps you can feel: Settings → Appearance.'],
+    ],
+  },
+  {
     id: '2026-12-01',
     title: 'Home shares, Usenet at home, read-along fixes',
     items: [

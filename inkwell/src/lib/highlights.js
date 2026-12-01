@@ -180,7 +180,7 @@ const offsetIn = (block, node, off) => {
 };
 
 /** A DOM range over [start, end) of a paragraph's text. */
-function rangeIn(block, start, end, r = document.createRange(), setStart = true) {
+export function rangeIn(block, start, end, r = document.createRange(), setStart = true) {
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   let at = 0;
   let didStart = !setStart;

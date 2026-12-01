@@ -27,6 +27,21 @@ import { recapDue, readSoFar, ebookRecapPrompt } from '../lib/ebookrecap.js';
 import { readSpeed, wordPrefix, chapterAround, timeLeft, nextSpeed, fmtLeft } from '../lib/readtime.js';
 import { nightLightOn, toggleNightLight, hourLabel } from '../lib/nightlight.js';
 import { presetsOf, presetIndex, applyPreset, lookOf, presetLine } from '../lib/readerpresets.js';
+import { StoryGuide } from '../components/story-guide.jsx';
+import { findWord } from '../lib/wordlight.js';
+import { rangeIn } from '../lib/highlights.js';
+
+// Read aloud lights each word: a CSS highlight (the page itself isn't changed). Phones without it: just the paragraph.
+const wordLight = typeof CSS !== 'undefined' && !!CSS.highlights && typeof Highlight !== 'undefined';
+function markWord(el, word, frac) {
+  if (!wordLight || !el?.isConnected) return;
+  const at = findWord(el.textContent || '', word, frac);
+  if (!at) return;
+  try {
+    CSS.highlights.set('aloud-word', new Highlight(rangeIn(el, at[0], at[1])));
+  } catch {}
+}
+const unmarkWord = () => wordLight && CSS.highlights.delete('aloud-word');
 
 // Reading fonts (bundled, so they work offline). Literata is the default serif.
 const FONTS = [
@@ -182,7 +197,8 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     },
     // Native engine: pause/play from the notification or lock screen shows here too.
     onState: (st) => st.active && setAloud((a) => ({ playing: st.playing, index: a?.index ?? st.para })),
-    onDone: () => setAloud((a) => a && { ...a, playing: false }),
+    onWord: (i, el, word, frac) => markWord(el, word, frac),
+    onDone: () => (unmarkWord(), setAloud((a) => a && { ...a, playing: false })),
     onError: (e) => {
       toast('Voice unavailable: ' + (e?.message || e));
       setAloud((a) => a && { ...a, playing: false });
@@ -362,6 +378,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     ctl.current?.stop();
     ctl.current = null;
     scroller.current?.querySelectorAll('.aloud').forEach((x) => x.classList.remove('aloud'));
+    unmarkWord();
     setAloud(null);
   };
   // Leaving the reader: the native engine keeps reading (notification controls);
@@ -1083,9 +1100,14 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
       {panel === 'toc' && doc && (
         <div class="reader-panel">
           <PanelHead title="Contents" onClose={() => setPanel(null)} />
-          <button class="pill small recap-btn" onClick={() => (setPanel(null), setRecap({ auto: false }))}>
-            <Icon name="sparkle" size={14} /> Recap the story so far
-          </button>
+          <div class="reader-row preset-acts">
+            <button class="pill small recap-btn" onClick={() => setPanel('guide')}>
+              <Icon name="user" size={14} /> Story guide
+            </button>
+            <button class="pill small recap-btn" onClick={() => (setPanel(null), setRecap({ auto: false }))}>
+              <Icon name="sparkle" size={14} /> Recap the story so far
+            </button>
+          </div>
           <ol class="toc">
             {doc.headings.length ? (
               doc.headings.map((h) => (
@@ -1110,6 +1132,24 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
               <li class="muted">No chapter headings in this edition.</li>
             )}
           </ol>
+        </div>
+      )}
+      {panel === 'guide' && doc && (
+        <div class="reader-panel">
+          <PanelHead title="Story guide" onClose={() => setPanel(null)} />
+          <StoryGuide
+            load={() => {
+              const at = Math.max(0, topBlock());
+              const sh = bookShape();
+              return { texts: blocks().slice(0, at + 1).map((b) => b.textContent || ''), starts: (sh?.starts || []).filter((s) => s <= at) };
+            }}
+            upTo={(() => {
+              const sh = bookShape();
+              const n = sh ? sh.starts.filter((s) => s <= Math.max(0, topBlock())).length : 0;
+              return n ? `Up to ch. ${n}` : `Up to ${Math.round(pct * 100)}%`;
+            })()}
+            soFar={aiOn() ? () => (setPanel(null), setRecap({ auto: false })) : null}
+          />
         </div>
       )}
       {panel === 'notes' && doc && (

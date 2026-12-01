@@ -130,7 +130,7 @@ public class InkwellPlayerPlugin extends Plugin {
                 if (state == Player.STATE_READY) {
                     emitProgress();
                     if (boostMb > 0) applyBoost();
-                    if (eqOn()) applyEq();
+                    if (eqOn() || levelStep > 0) applyEq();
                 }
                 if (state == Player.STATE_ENDED) notifyListeners("ended", new JSObject());
             }
@@ -605,6 +605,12 @@ public class InkwellPlayerPlugin extends Plugin {
     private android.media.audiofx.Equalizer eqOld;
     private int eqSession = 0;
 
+    // Even out loudness (Android 9+): a gentle compressor that lifts whispers and tames shouts,
+    // with a limiter, in the same DynamicsProcessing as the equalizer. 0 off … 3 strong.
+    private int levelStep = 0;
+    // { threshold dB, ratio, make-up gain dB }
+    private static final float[][] LEVELS = { { 0f, 1f, 0f }, { -24f, 2f, 4f }, { -30f, 3f, 7f }, { -36f, 4.5f, 10f } };
+
     private boolean eqOn() {
         for (float g : eqGains) if (Math.abs(g) > 0.05f) return true;
         return false;
@@ -626,17 +632,19 @@ public class InkwellPlayerPlugin extends Plugin {
         try {
             if (player == null) return;
             int s = player.getAudioSessionId();
-            if (!eqOn()) {
+            boolean dp = android.os.Build.VERSION.SDK_INT >= 28;
+            if (!eqOn() && !(dp && levelStep > 0)) {
                 if (eqDp != null) eqDp.setEnabled(false);
                 if (eqOld != null) eqOld.setEnabled(false);
                 return;
             }
             if (s == 0) return;
-            if (android.os.Build.VERSION.SDK_INT >= 28) {
+            if (dp) {
                 if (eqDp == null || eqSession != s) {
                     if (eqDp != null) eqDp.release();
+                    // 10 pre-EQ bands, one compressor band (leveling) and a limiter.
                     android.media.audiofx.DynamicsProcessing.Config cfg = new android.media.audiofx.DynamicsProcessing.Config.Builder(
-                        android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, 10, false, 0, false, 0, false
+                        android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, 10, true, 1, false, 0, true
                     ).build();
                     eqDp = new android.media.audiofx.DynamicsProcessing(0, s, cfg);
                     eqSession = s;
@@ -649,6 +657,10 @@ public class InkwellPlayerPlugin extends Plugin {
                 }
                 // Some headroom, so raised bands don't crackle (the volume boost makes up for it).
                 eqDp.setInputGainAllChannelsTo(-top / 2f);
+                float[] lv = LEVELS[levelStep];
+                boolean lvOn = levelStep > 0;
+                eqDp.setMbcBandAllChannelsTo(0, new android.media.audiofx.DynamicsProcessing.MbcBand(lvOn, 20000f, 10f, 250f, lv[1], lv[0], 6f, -90f, 1f, 0f, lv[2]));
+                eqDp.setLimiterAllChannelsTo(new android.media.audiofx.DynamicsProcessing.Limiter(true, lvOn, 0, 1f, 60f, 10f, -2f, 0f));
                 eqDp.setEnabled(true);
             } else {
                 if (eqOld == null || eqSession != s) {
@@ -677,6 +689,18 @@ public class InkwellPlayerPlugin extends Plugin {
             for (int i = 0; i < 10; i++) eqGains[i] = (float) Math.max(-12, Math.min(12, a.optDouble(i, 0)));
             applyEq();
             c.resolve();
+        });
+    }
+
+    /** Even out loudness: { level: 0 off, 1 light, 2 medium, 3 strong } → { supported }. */
+    @PluginMethod
+    public void setLeveling(PluginCall call) {
+        onMain(call, c -> {
+            levelStep = Math.max(0, Math.min(3, c.getInt("level", 0)));
+            applyEq();
+            JSObject o = new JSObject();
+            o.put("supported", android.os.Build.VERSION.SDK_INT >= 28);
+            c.resolve(o);
         });
     }
 
@@ -1109,6 +1133,14 @@ public class InkwellPlayerPlugin extends Plugin {
             if (!n.isEmpty() && seen.add(n)) a.put(n);
         }
         return a;
+    }
+
+    /** The quotes for the home-screen widget: { quotes: [{ t, title, author, uid, id }] }. */
+    @PluginMethod
+    public void setQuotes(PluginCall call) {
+        com.getcapacitor.JSArray a = call.getArray("quotes", new com.getcapacitor.JSArray());
+        QuoteWidget.save(getContext(), a.toString());
+        call.resolve();
     }
 
     /** A short tap you can feel (Settings → Appearance): { ms, amplitude 1–255 }. */

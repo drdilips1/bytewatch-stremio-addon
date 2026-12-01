@@ -14313,3 +14313,22 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .fin-stars { color: #b8902f !important; letter-spacing: 1px; }
 .fin-menu { flex-basis: 100%; display: flex; gap: 6px; justify-content: flex-end; }
 .fin-recap h3 { margin: 4px 0 8px; }
+
+/* Story guide (no AI key) */
+.guide-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.guide-upto { margin-left: auto; font-size: 11.5px; border: 1px solid #b8902f; color: #b8902f; border-radius: 999px; padding: 2px 8px; }
+.guide-list { max-height: 52vh; overflow-y: auto; }
+.guide-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.guide-row:first-child { border-top: 0; }
+.guide-row > span:last-child { display: grid; min-width: 0; }
+.guide-row b { font-size: 13.5px; }
+.guide-row small { color: var(--r-muted, var(--muted)); font-size: 12px; }
+.guide-av { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; color: #fff; background: hsl(var(--h) 32% 48%); }
+.guide-n { font-size: 11px; font-weight: 500; border: 1px solid #b8902f; color: #b8902f; border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+/* Read aloud: the word being said (CSS highlight) */
+::highlight(aloud-word) { background-color: #6f8f72; color: #fff; }
+/* Even out loudness: four steps */
+.seg4 { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 4px 0 10px; }
+.seg4 button { padding: 8px 0; font-size: 13px; border-left: 1px solid var(--border); }
+.seg4 button:first-child { border-left: 0; }
+.seg4 button.on { background: var(--accent); color: #fff; }

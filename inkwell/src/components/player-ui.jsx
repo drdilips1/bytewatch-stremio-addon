@@ -779,6 +779,24 @@ export function FullPlayer() {
                         </>
                       );
                     })()}
+                    <div class="set-row">
+                      <div>
+                        <b>Even out loudness · this book</b>
+                        <small>Whispered lines come up and shouting comes down — good in the car or at low volume.</small>
+                      </div>
+                    </div>
+                    {(() => {
+                      const lv = player.bookPrefs.get()[s.book.uid]?.leveling ?? st.leveling ?? 0;
+                      return (
+                        <div class="seg4" role="group" aria-label="Even out loudness">
+                          {['Off', 'Light', 'Medium', 'Strong'].map((label, v) => (
+                            <button class={lv === v ? 'on' : ''} aria-pressed={lv === v} onClick={() => player.setAudio({ leveling: v })}>
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     <EqPanel book={s.book} />
                   </>
                 )}
