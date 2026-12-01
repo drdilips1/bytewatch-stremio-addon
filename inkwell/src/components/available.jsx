@@ -18,6 +18,7 @@ import { canPlay } from '../lib/playable.js';
 import { friendlyError } from '../lib/formaterror.js';
 import { logError } from '../lib/report.js';
 import { localCfg } from '../sources/local.js';
+import { firstFitting, knownPair } from '../lib/pairing.js';
 
 // A copy you can open on THIS phone: a phone copy (loc:) only when it's in this phone's folders —
 // places sync between phones, so the last copy played may be a file on your other phone (user,
@@ -187,26 +188,61 @@ export function Available({ book, editions }) {
   const searching = book.kind === 'discover' && (!editions || quick?.pending);
   // Audiobook + ebook together: a way to listen and an ebook to read were both found — one tap
   // plays the audiobook and links the ebook to it, so Read along and Follow the audio just work.
-  const bundle = (() => {
-    if (book.kind === 'text' || book.source === 'pod') return null;
-    const hear = shown.find((c) => c.act.kind === 'listen' || c.act.kind === 'quick' || c.act.kind === 'fetch');
-    const text = shown.find((c) => c.act.kind === 'read');
-    return hear && text ? { hear, text } : null;
-  })();
+  // The ebook is checked first (downloaded, then its title / author / details compared): the row
+  // shows "checking" meanwhile, is offered only with an ebook that fits, and isn't shown at all when
+  // none does — never a button that then fails. Pairs that worked sync to your other devices.
+  const hearChip = book.kind === 'text' || book.source === 'pod' ? null : shown.find((c) => c.act.kind === 'listen' || c.act.kind === 'quick' || c.act.kind === 'fetch');
+  const readChips = hearChip ? shown.filter((c) => c.act.kind === 'read') : [];
+  const readKey = readChips.map((c) => c.act.book?.uid).join('|');
+  const [pair, setPair] = useState(null); // { key, status: 'checking' | 'ready' | 'none', eb }
+  useEffect(() => {
+    if (!hearChip || !readChips.length) return setPair(null);
+    const key = book.uid + '#' + readKey;
+    if (pair?.key === key) return;
+    let alive = true;
+    const cands = readChips.map((c) => c.act.book).filter(Boolean);
+    (async () => {
+      const bt = await import('../lib/booktext.js');
+      const uids = [book.uid, hearChip.act.book?.uid].filter(Boolean);
+      const known = knownPair(bt.ebookLinks.get(), uids, cands);
+      // Your own files (on this phone) and a pair already settled: no download needed.
+      if (known) return alive && setPair({ key, status: 'ready', eb: known });
+      const own = cands.find((eb) => String(eb.uid).startsWith('loc:'));
+      if (own) return alive && setPair({ key, status: 'ready', eb: own });
+      setPair({ key, status: 'checking', eb: null });
+      const { loadCloudEbook } = await import('../lib/epub.js');
+      const notFor = (await import('../lib/ebooklinks.js')).ebookNotFor.get()[book.uid] || [];
+      const { eb } = await firstFitting(
+        cands,
+        (c) =>
+          loadCloudEbook(c, { forBook: book }).then(
+            () => true,
+            (e) => {
+              if (e?.mismatch) bt.turnDown(book.uid, c);
+              return false;
+            }
+          ),
+        { skip: (c) => notFor.includes(c.uid), alive: () => alive }
+      );
+      if (alive) setPair({ key, status: eb ? 'ready' : 'none', eb });
+    })().catch(() => alive && setPair({ key, status: 'none', eb: null }));
+    return () => (alive = false);
+  }, [book.uid, readKey, !!hearChip]);
+  const bundle = hearChip && pair && pair.status !== 'none' ? { hear: hearChip, text: readChips.find((c) => c.act.book?.uid === pair.eb?.uid) || { act: { book: pair.eb }, label: 'ebook', sub: '' }, checking: pair.status === 'checking' } : null;
   // Already listening to this book (any copy)? Get both carries on from your last place in the
   // copy you played last — it never starts another copy from the beginning (user, 29 Nov).
   const lastPlace = last && openHere(last.uid) && prog[last.uid] && !prog[last.uid].finished && prog[last.uid].book ? prog[last.uid] : null;
   const getBoth = async () => {
+    if (bundle.checking) return;
     const eb = bundle.text.act.book;
     const { linkEbook, ebookLinks } = await import('../lib/booktext.js');
     const uids = [...new Set([book.uid, bundle.hear.act.book?.uid, lastPlace && last.uid].filter(Boolean))];
     for (const uid of uids) linkEbook(uid, eb);
     // Downloaded now, not when you tap Read (it said "attached" and then sat on "Opening…").
     // Its own details (title / author / ISBN) must be this book's, else it's unlinked again.
-    toast('Getting the ebook…');
     import('../lib/epub.js')
       .then((m) => m.loadCloudEbook(eb, { forBook: book }))
-      .then(() => toast('Ebook ready — tap Read in the player to read along'))
+      .then(() => {})
       .catch((e) => {
         if (e?.mismatch) ebookLinks.set((all) => Object.fromEntries(Object.entries(all).filter(([uid, x]) => !(uids.includes(uid) && x?.uid === eb.uid))));
         toast(`${e?.mismatch ? e.message : `The ebook didn't download (${failed(e, 'get both: ebook', eb.source, book)})`} — in the player, Text → Change picks another`);
@@ -227,7 +263,7 @@ export function Available({ book, editions }) {
   return (
     <div class="available">
       {bundle && (
-        <button class="avail-bundle" disabled={!!busy} onClick={getBoth}>
+        <button class="avail-bundle" disabled={!!busy || bundle.checking} onClick={getBoth}>
           <span class="ab-icons">
             <Icon name="headphones" size={16} />
             <Icon name="book" size={16} />
@@ -235,10 +271,12 @@ export function Available({ book, editions }) {
           <span class="ab-text">
             <b>Audiobook + ebook</b>
             <small>
-              {lastPlace ? `Carry on where you were · ${lastPlace.book.source === 'abs' ? 'Audiobookshelf' : SVC[lastPlace.book.source] || 'last played'}` : bundle.hear.sub} + {bundle.text.label.replace(/^Read\s*/, '') || 'ebook'} · {bundle.text.sub} · linked for Read along
+              {bundle.checking
+                ? 'Checking the ebook is this book…'
+                : `${lastPlace ? `Carry on where you were · ${lastPlace.book.source === 'abs' ? 'Audiobookshelf' : SVC[lastPlace.book.source] || 'last played'}` : bundle.hear.sub} · Read along ready`}
             </small>
           </span>
-          <span class="ab-go">{busy === bundle.hear.key ? <span class="spinner small" /> : 'Get both'}</span>
+          <span class="ab-go">{busy === bundle.hear.key || bundle.checking ? <span class="spinner small" /> : 'Get both'}</span>
         </button>
       )}
       <span class="available-label">Available</span>

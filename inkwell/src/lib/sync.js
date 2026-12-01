@@ -22,6 +22,7 @@ import { App as CapApp } from '@capacitor/app';
 import { podcasts, showPrefs, episodeVotes } from '../sources/podcasts.js';
 import { libby, libbyAccount } from '../sources/libby.js';
 import { ai } from './ai.js';
+import { ebookLinks, ebookNotFor } from './ebooklinks.js';
 import { importBackup as importOldBackup, persisted, settings, library, progress, bookmarks, addons, abs, debrid, hardcover, goodreads, removedBooks, mergeRemoved, cleanLibrary, cleanProgress, kindle, bookTags, highlights, mergeHighlights, highlightsGone, removedMarks } from './store.js';
 import { mergeGone, mergeBookmarks } from './marks.js';
 import { cleanUrl } from './http.js';
@@ -89,6 +90,9 @@ const SECTIONS = {
   // Deleted highlights first (as with bookmarks), so they don't come back from another device.
   highlightsGone: { store: highlightsGone, merge: (l, r) => mergeGone(l, r) },
   highlights: { store: highlights, merge: mergeHighlights },
+  // Audiobook ↔ ebook pairs (Read along, Get both) and ebooks found not to fit.
+  ebookLinks: { store: ebookLinks, merge: mergeById },
+  ebookNotFor: { store: ebookNotFor, merge: mergeById },
   // Your own fixes and choices: edited titles / narrators, the copy Play uses, Read later,
   // Up next, saved ideas, taste (not interested, already heard, more like this), podcast prefs.
   metaFixes: { store: metaFixes, merge: mergeById },

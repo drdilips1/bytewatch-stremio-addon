@@ -8,6 +8,7 @@ import { savedEbooks, loadCloudEbook, cloudReaderBook, directEbookFile, directRe
 import { localCfg } from '../sources/local.js';
 import { mainTitle, matches, words } from './match.js';
 import { persisted, progress, library, settings } from './store.js';
+import { ebookLinks, ebookNotFor } from './ebooklinks.js';
 import { sameWork } from './works.js';
 import { findOrder, autoEbook } from './findorder.js';
 import { surname } from './match.js';
@@ -31,9 +32,9 @@ export function withAuthor(book) {
   return author ? { ...book, author } : book;
 }
 // Ebooks turned down for an audiobook (another book of the same name): audiobook uid -> [ebook uids].
-const notFor = persisted('ebookNotFor', {});
+const notFor = ebookNotFor;
 const turnedDown = (audioUid, eb) => !!eb && (notFor.get()[audioUid] || []).includes(eb.uid);
-function turnDown(audioUid, eb) {
+export function turnDown(audioUid, eb) {
   if (eb?.uid) notFor.set((all) => ({ ...Object.fromEntries(Object.entries(all).slice(-200)), [audioUid]: [...new Set([...(all[audioUid] || []), eb.uid])].slice(-20) }));
   ebookLinks.set((all) => ({ ...all, [audioUid]: undefined }));
 }
@@ -45,7 +46,7 @@ const otherAuthor = (eb, book) => {
 };
 
 /** Ebooks you chose for an audiobook's transcript: audiobook uid -> ebook (book summary). */
-export const ebookLinks = persisted('ebookLinks', {});
+export { ebookLinks };
 // One you chose (Change, Get both, on the phone) is marked picked; one found by itself is not.
 export const linkEbook = (audioUid, ebook) => ebookLinks.set((all) => ({ ...all, [audioUid]: ebook && (ebook.auto ? ebook : { ...ebook, picked: true }) }));
 import { paragraphs } from './tts.js';

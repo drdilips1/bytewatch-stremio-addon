@@ -5,6 +5,16 @@ import { persisted, useStore, library, progress } from '../lib/store.js';
 
 export const CHANGES = [
   {
+    id: '2026-12-02b',
+    title: 'Audiobook + ebook you can rely on',
+    items: [
+      ['📖', 'Audiobook + ebook, checked first', 'The ebook is checked to be this very book (not a summary, another edition or language) before the row is offered — it tries the next source by itself, and doesn’t show the row when none fits.'],
+      ['🔁', 'Pairs follow you', 'An audiobook + ebook pair that worked is remembered on your other phone and iPad too.'],
+      ['💬', 'Shared quotes play faster', 'Opening a shared quote looks for your copy straight away; without one, a single tap gets the book and plays it from the quote.'],
+      ['⏱️', 'iPhone text in time', 'Read along and Text on iPhone / iPad keep in time with MP3 books that used to drift a few lines behind.'],
+    ],
+  },
+  {
     id: '2026-12-02',
     title: 'A richer quote widget, simpler read along',
     items: [
