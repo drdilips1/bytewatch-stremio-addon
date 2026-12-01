@@ -50,6 +50,19 @@ function FolderPicker({ root, list, picked, onDone, onCancel, idOf }) {
         </p>
       )}
       {items?.length === 0 && <p class="muted small">No folders here.</p>}
+      {items?.length > 1 &&
+        (() => {
+          const ids = items.map(idOf);
+          const all = ids.every((x) => sel.includes(x));
+          return (
+            <div class="drive-all">
+              <button class="pill small" onClick={() => setSel((s) => (all ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]))}>
+                {all ? 'Clear all here' : `Select all ${ids.length} here`}
+              </button>
+              {sel.length > 0 && <small class="muted">{sel.length} chosen</small>}
+            </div>
+          );
+        })()}
       {items?.map((e) => {
         const id = idOf(e);
         return (

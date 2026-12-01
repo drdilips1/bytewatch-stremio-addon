@@ -14342,3 +14342,11 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .para-menu { position: fixed; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; padding: 6px; border-radius: 999px; background: var(--r-bg, var(--bg)); border: 1px solid color-mix(in srgb, var(--r-fg, var(--text)) 16%, transparent); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.45); white-space: nowrap; }
 .para-menu .pill { display: inline-flex; align-items: center; gap: 6px; }
 .follow-audio .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* OPDS catalog as covers */
+.opds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; padding: 4px 16px 8px; }
+.opds-tile { display: grid; gap: 4px; text-align: left; min-width: 0; }
+.opds-tile .cover { width: 100%; aspect-ratio: 2 / 3; height: auto; border-radius: 8px; }
+.opds-tile b { font-size: 12.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.opds-tile small { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* WebDAV folder picker: select all */
+.drive-all { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
