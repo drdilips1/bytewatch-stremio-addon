@@ -4,7 +4,7 @@
 
 1. Ideas any time: note them (`inkwell/ROADMAP.md` or the app's handoff file). Coding and testing
    in the session is free.
-2. **Push only after asking the user** ("Push?") and getting a yes — no daily limit, but never push on your own (user, 30 Nov). Commit freely meanwhile.
+2. **Push without asking** once checks pass (npm test, lint, vite build, banned-terms grep) — the user said on 1 Dec: "don't ask again to push". No daily limit. The last commit still carries `[skip ci]` unless the user said "Build".
 3. **No builds unless the user says "Build".** The LAST commit of every push carries `[skip ci]`
    (GitHub only looks at the newest one), so nothing builds.
 4. On "Build": one push whose last commit has no `[skip ci]` (with the app's build tag, e.g.
@@ -26,7 +26,7 @@
   `Claude-Session: <session link>`.
 - **GitHub safety (the account was flagged on 28 Nov 2026 after many builds in a short time):**
   - Ideas: note them any time (ROADMAP / handoff); code and test changes freely in the session.
-  - Push (= save to GitHub) only after asking the user and getting a yes (no daily limit). The *last*
+  - Push (= save to GitHub) without asking once checks pass (user, 1 Dec; no daily limit). The *last*
     commit of every push carries `[skip ci]` (GitHub only reads the newest one), so nothing builds.
   - Build only on the user's "Build": then one push whose last commit has no `[skip ci]`.
   - Never retry a refused push (403 / "flagged") again and again. Say so once and keep the commits.
