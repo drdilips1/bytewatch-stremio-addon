@@ -609,3 +609,4 @@ Missing / weaker:
 - **Haptic strength** (Faint → Strong).
 - **Completed archive**: finished-book vault with recaps and completion history (ours: a Finished filter, Stats).
 - Story guide built on the device (no AI key) — ours needs an AI service.
+- Done in Batches 8–9 (1 Dec): all of the above, and the quote widget on Android. Open: the iPhone quote widget (WidgetKit extension in audiohub-ios.yml; with AltStore on a free Apple ID it uses a second App ID) — waiting on the user's choice.
