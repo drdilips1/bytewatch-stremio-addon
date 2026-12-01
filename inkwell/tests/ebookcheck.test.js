@@ -36,3 +36,15 @@ describe('isbnsIn', () => {
     expect(isbnsIn('calibre:42')).toEqual([]);
   });
 });
+
+describe('series prefixes and short titles (1 Dec)', () => {
+  const hp = { title: 'Harry Potter and the Goblet of Fire (Full-Cast Edition)', author: 'J.K. Rowling' };
+  it('accepts the same book with a series number in front or a short title', () => {
+    expect(ebookFits({ title: 'Harry Potter 4 - Harry Potter and the Goblet of Fire', author: 'J. K. Rowling' }, hp).ok).toBe(true);
+    expect(ebookFits({ title: 'Goblet of Fire', author: 'Rowling J K' }, hp).ok).toBe(true);
+  });
+  it('still turns down other books', () => {
+    expect(ebookFits({ title: 'Harry Potter and the Chamber of Secrets', author: 'J.K. Rowling' }, hp).ok).toBe(false);
+    expect(ebookFits({ title: 'Dune', author: 'Frank Herbert' }, { title: 'Dune Messiah', author: 'Frank Herbert' }).ok).toBe(false);
+  });
+});

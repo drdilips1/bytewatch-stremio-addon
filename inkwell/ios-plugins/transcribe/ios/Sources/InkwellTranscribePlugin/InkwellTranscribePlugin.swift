@@ -172,21 +172,25 @@ public class InkwellTranscribePlugin: CAPPlugin, CAPBridgedPlugin {
                     mp3Size = info.size
                     mp3Start = min(info.audioStart, info.size / 2)
                 } else {
-                    if info.size > 900_000_000 {
-                        // Too big to download (a whole audiobook in one 1.8 GB .mp4): pieces are cut
-                        // straight from the server instead — Apple's reader fetches only the bytes
-                        // each minute needs, as the player does.
+                    // Pieces cut straight from the server (Apple's reader fetches only the bytes each
+                    // minute needs, as the player does) — downloading the whole part first made
+                    // Follow the audio wait a minute or more on M4B / M4A books (1 Dec). A server
+                    // that won't serve byte ranges still gets the download.
+                    if info.ranges || info.size > 900_000_000 {
                         var opts: [String: Any] = headers.isEmpty ? [:] : ["AVURLAssetHTTPHeaderFieldsKey": headers]
                         let ext = url.pathExtension.lowercased()
                         if info.type.contains("mp4") || info.type.contains("m4a") { opts["AVURLAssetOutOfBandMIMETypeKey"] = info.type }
                         else if ["m4a", "m4b"].contains(ext) { opts["AVURLAssetOutOfBandMIMETypeKey"] = "audio/mp4" }
                         else { opts["AVURLAssetOutOfBandMIMETypeKey"] = "video/mp4" }
                         let remote = AVURLAsset(url: url, options: opts)
-                        guard let d = try? await remote.load(.duration), d.seconds.isFinite, d.seconds > 0 else {
+                        if let d = try? await remote.load(.duration), d.seconds.isFinite, d.seconds > 0 {
+                            localAsset = remote
+                        } else if info.size > 900_000_000 {
                             status(job, "error", "This part is too big to transcribe on iPhone (\(info.size / 1_000_000) MB).")
                             return
+                        } else {
+                            localAsset = AVURLAsset(url: try await localCopy(url, headers: headers, job: job))
                         }
-                        localAsset = remote
                     } else {
                         localAsset = AVURLAsset(url: try await localCopy(url, headers: headers, job: job))
                     }
