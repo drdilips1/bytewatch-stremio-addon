@@ -488,7 +488,7 @@
                         style="@style/P2A.Muted"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Download makes the audio ahead of time for offline listening. Saving as a file puts it in Music/Paper2Audio for other apps; after a download it's almost instant." />
+                        android:text="Download makes the audio ahead of time for offline listening. Saving as a file puts it in Downloads for other apps; after a download it's almost instant." />
 
                     <TextView
                         android:id="@+id/offlineStatus"

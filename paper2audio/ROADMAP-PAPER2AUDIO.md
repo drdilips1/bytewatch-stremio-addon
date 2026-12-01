@@ -2,6 +2,9 @@
 
 Ideas from the user and open follow-ups. Newest first; move items to the handoff notes when done.
 
+## Done, waiting for "Build"
+- "Save as an audio file" also in the player's ⋮ menu (was only under Voice & options → Download); hint text says Downloads, not Music.
+
 ## Done
 - 6.9.17: Script to audio (Library → Add): paste a script up to 20 min, Listen or Download (one audio file in Downloads).
 

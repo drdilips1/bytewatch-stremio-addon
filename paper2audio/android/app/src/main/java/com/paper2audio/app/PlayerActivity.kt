@@ -325,6 +325,11 @@ class PlayerActivity : Activity() {
         val doc = Speaker.doc
         LiteSheet(this, item?.title ?: doc?.title ?: "This book", listOfNotNull(item?.author ?: doc?.author).firstOrNull())
             .section("Reading")
+            // Also under Voice & options → Download, where it was hard to find.
+            .row(R.drawable.ic_save, if (Exporter.running) "Stop saving the audio file" else "Save as an audio file",
+                if (Exporter.running) Exporter.message else "MP3/M4A in Downloads, with the voice chosen now") {
+                findViewById<Button>(R.id.btnExport).performClick()
+            }
             .row(R.drawable.ic_read, "Read", "As an ebook: themes, fonts, highlights, translate, read aloud") { startActivity(Intent(this, ReaderActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
             .row(R.drawable.ic_text, "Reading look", "Font, size, spacing, margins, alignment, day or night") {
                 ReadingLook.show(this) { applyReadingLook() }
