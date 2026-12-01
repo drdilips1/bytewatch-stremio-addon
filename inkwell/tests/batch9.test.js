@@ -88,4 +88,16 @@ describe('quote widget', () => {
     expect(qw.quoteTarget('app.inkwell.books://quote/b1/y')).toEqual({ book: { uid: 'b1', title: 'Chamber', author: 'J.K. Rowling' }, at: 7 });
     expect(qw.quoteTarget('app.inkwell.books://quote/b1/gone')).toBe(null);
   });
+  it('ribbon colour, share text, colour filter, iPhone links and Share', () => {
+    const q = qw.widgetQuotes();
+    expect(q[1].c).toBe('#E8C35A'); // no colour = yellow
+    expect(q[1].s).toContain('It is our choices');
+    expect(q[1].s).toContain('Chamber');
+    expect(qw.widgetQuotes(undefined, 'green')).toEqual([]);
+    expect(qw.widgetQuotes(undefined, 'yellow').length).toBe(2);
+    expect(qw.quoteTarget('audiohub://quote/b1/y')).toMatchObject({ at: 7 });
+    expect(qw.quoteTarget('audiohub://quote/b1/y?share=1').share).toMatchObject({ kind: 'text', title: 'Chamber', quote: 'It is our choices that show what we truly are.' });
+    expect(qw.widgetOpts({})).toEqual({ alpha: 5, size: 'm', every: 'day', buttons: true });
+    expect(qw.widgetOpts({ qwAlpha: 30, qwSize: 'l', qwEvery: '3h', qwButtons: false })).toEqual({ alpha: 30, size: 'l', every: '3h', buttons: false });
+  });
 });

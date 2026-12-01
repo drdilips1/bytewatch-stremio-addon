@@ -44,7 +44,9 @@ import { TrackerCard } from './Tracker.jsx';
 import { nativeExtras } from '../lib/engine.js';
 import { LOCK_BUTTONS, LOCK_DEFAULT, toggleLock } from '../lib/lockbuttons.js';
 import { pickTorrentFile } from '../lib/torrentfile.js';
-import { haptic, hasLevels, HAPTIC_LEVELS } from '../lib/haptics.js';
+import { haptic, hasLevels, HAPTIC_LEVELS, platform } from '../lib/haptics.js';
+import { RIBBON } from '../lib/quotewidget.js';
+import { HL_COLORS } from '../lib/highlights.js';
 
 // Which sections are open; kept while the app runs so going back to Settings keeps them.
 const openSections = new Set();
@@ -1131,6 +1133,47 @@ function AiKey({ p, saved }) {
       </div>
       {state && state !== 'ok' && <p class="err small">{state}</p>}
     </div>
+  );
+}
+
+/** Settings → Appearance → Quote widget (the home-screen "Quote of the day"). */
+function QuoteWidgetRows({ st }) {
+  const from = st.qwFrom || 'all';
+  return (
+    <>
+      <div class="set-row column">
+        <div>
+          <b>Quote widget</b>
+          <small>
+            {platform === 'ios'
+              ? 'A quote from your highlights on your home screen: touch and hold the home screen → + → Audiohub → Quote of the day.'
+              : 'A quote from your highlights on your home screen: touch and hold the home screen → Widgets → Audiohub → Quote of the day (wide or small).'}
+          </small>
+        </div>
+      </div>
+      {platform === 'android' && <Stepper label="See-through" value={st.qwAlpha ?? 5} options={[0, 5, 15, 30, 50]} fmt={(v) => v + '%'} onChange={(v) => settings.patch({ qwAlpha: v })} />}
+      <Stepper label="Text size" value={st.qwSize || 'm'} options={['s', 'm', 'l']} fmt={(v) => ({ s: 'Small', m: 'Medium', l: 'Large' })[v]} onChange={(v) => settings.patch({ qwSize: v })} />
+      <div class="set-row">
+        <b>Quotes from</b>
+        <div class="chips">
+          <button class={'pill small' + (from === 'all' ? ' active' : '')} onClick={() => settings.patch({ qwFrom: 'all' })}>
+            All
+          </button>
+          {HL_COLORS.map(([c, label]) => (
+            <button class={'pill small' + (from === c ? ' active' : '')} aria-label={`${label} highlights only`} title={`${label} highlights only`} onClick={() => settings.patch({ qwFrom: c })}>
+              <span style={{ display: 'inline-block', width: '14px', height: '14px', borderRadius: '50%', background: RIBBON[c], verticalAlign: 'middle' }} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <Stepper label="New quote" value={st.qwEvery || 'day'} options={['day', '3h', '1h']} fmt={(v) => ({ day: 'Each day', '3h': 'Every 3 hours', '1h': 'Each hour' })[v]} onChange={(v) => settings.patch({ qwEvery: v })} />
+      <Toggle
+        label="Share and Another quote buttons"
+        hint={platform === 'ios' ? 'On the medium widget (Another quote needs iOS 17)' : 'On the wide widget'}
+        on={st.qwButtons !== false}
+        onChange={(v) => settings.patch({ qwButtons: v })}
+      />
+    </>
   );
 }
 
@@ -2249,7 +2292,7 @@ export function Settings() {
       </Section>
 
       <p class="set-group">App</p>
-      <Section icon="palette" title="Appearance" keys="covers theme colours dark light motion finish premium plain">
+      <Section icon="palette" title="Appearance" keys="covers theme colours dark light motion finish premium plain widget quote">
         <div class="set-row column">
           <div>
             <b>Mode</b>
@@ -2359,6 +2402,7 @@ export function Settings() {
         {st.haptics !== false && hasLevels && (
           <Stepper label="Tap strength" value={st.hapticLevel ?? 1} options={[0, 1, 2, 3]} fmt={(v) => HAPTIC_LEVELS[v][0]} onChange={(v) => (settings.patch({ hapticLevel: v }), haptic(v))} />
         )}
+        {(platform === 'android' || platform === 'ios') && <QuoteWidgetRows st={st} />}
       </Section>
 
       <Section icon="headphones" title="Playback" keys="skip speed sleep timer silence boost car pause rewind">

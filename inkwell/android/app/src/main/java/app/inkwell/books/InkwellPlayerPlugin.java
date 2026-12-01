@@ -1135,11 +1135,12 @@ public class InkwellPlayerPlugin extends Plugin {
         return a;
     }
 
-    /** The quotes for the home-screen widget: { quotes: [{ t, title, author, uid, id }] }. */
+    /** The quote widget: { quotes: [{ t, title, author, uid, id, c, cover, s }], opts: { alpha, size, every, buttons } }. */
     @PluginMethod
     public void setQuotes(PluginCall call) {
         com.getcapacitor.JSArray a = call.getArray("quotes", new com.getcapacitor.JSArray());
-        QuoteWidget.save(getContext(), a.toString());
+        JSObject opts = call.getObject("opts", null);
+        QuoteWidget.save(getContext(), a.toString(), opts == null ? null : opts.toString());
         call.resolve();
     }
 

@@ -3,6 +3,9 @@ import Capacitor
 import AVFoundation
 import MediaPlayer
 import UIKit
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 /// The audiobook player on iPhone / iPad, with the same calls and events as the Android player
 /// (InkwellPlayerPlugin.java), so the app's player code works as it is.
@@ -31,7 +34,8 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setSkipSilence", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setBoost", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSleepDetect", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setQuotes", returnType: CAPPluginReturnPromise)
     ]
 
     private var player: AVQueuePlayer?
@@ -305,6 +309,27 @@ public class InkwellPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     /// A tap you can feel: iPhone uses its own light tap (the app's strengths are Android's).
     @objc func haptic(_ call: CAPPluginCall) {
         DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        call.resolve()
+    }
+
+    /// The quote widget's quotes and settings ({ quotes: [{ t, title, author, uid, id, c, cover, s }],
+    /// opts }), kept in the app group the widget reads (AltStore renames the group: ALTAppGroups).
+    @objc func setQuotes(_ call: CAPPluginCall) {
+        let quotes = call.getArray("quotes") ?? []
+        let opts = call.getObject("opts") ?? [:]
+        let groups = (Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]) ?? []
+        let group = groups.first ?? "group.app.inkwell.books"
+        // (JSONSerialization crashes rather than throws on what it can't write: check first.)
+        if JSONSerialization.isValidJSONObject(quotes), JSONSerialization.isValidJSONObject(opts),
+           let d = UserDefaults(suiteName: group),
+           let q = try? JSONSerialization.data(withJSONObject: quotes),
+           let o = try? JSONSerialization.data(withJSONObject: opts) {
+            d.set(q, forKey: "quotes")
+            d.set(o, forKey: "opts")
+        }
+        #if canImport(WidgetKit)
+        if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+        #endif
         call.resolve()
     }
 

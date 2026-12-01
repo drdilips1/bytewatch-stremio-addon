@@ -48,7 +48,7 @@ import { KindleChooser } from './components/kindle-chooser.jsx';
 import { WhatsNew } from './components/whats-new.jsx';
 import { SharedQuoteSheet, ShareQuoteSheet } from './components/shared-quote.jsx';
 import { BookActionsSheet } from './components/book-actions.jsx';
-import { parseQuoteLink, openSharedQuote } from './lib/quoteshare.js';
+import { parseQuoteLink, openSharedQuote, shareQuote } from './lib/quoteshare.js';
 import { swipeTab, keepsSwipe } from './lib/swipetabs.js';
 import { refreshFeedsNext } from './sources/podcasts.js';
 import { quoteTarget } from './lib/quotewidget.js';
@@ -75,9 +75,11 @@ function openShortcut(url) {
   const quote = parseQuoteLink(url);
   if (quote) return setTimeout(() => openSharedQuote(quote), 300);
   // The quote widget: the book at that passage (or Notes, if the highlight is gone).
-  if (/^app\.inkwell\.books:\/\/quote/.test(url || '')) {
+  // (audiohub://quote/… from the iPhone widget; ?share=1: its Share button opens the share sheet.)
+  if (/^(?:app\.inkwell\.books|audiohub):\/\/quote/.test(url || '')) {
     const q = quoteTarget(url);
-    return setTimeout(() => (q ? nav.push('reader', q) : nav.push('notes')), 300);
+    if (q?.share) return setTimeout(() => shareQuote(q.share), 300);
+    return setTimeout(() => (q ? nav.push('reader', { book: q.book, at: q.at }) : nav.push('notes')), 300);
   }
   const m = /^app\.inkwell\.books:\/\/(drivescene|drive|ask|scene)/.exec(url || '');
   if (!m) return;

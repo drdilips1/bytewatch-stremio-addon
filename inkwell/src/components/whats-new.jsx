@@ -5,6 +5,17 @@ import { persisted, useStore, library, progress } from '../lib/store.js';
 
 export const CHANGES = [
   {
+    id: '2026-12-02',
+    title: 'A richer quote widget, simpler read along',
+    items: [
+      ['🎀', 'Quote widget, new look', 'Warm paper, a ribbon in the highlight’s colour and the book’s cover; Share and Another quote buttons; wide or small. Settings → Appearance → Quote widget: see-through, text size, which colour, how often. Now on iPhone too (home screen and Lock Screen).'],
+      ['📖', 'Read along, simpler', 'One Follow the audio switch while the audiobook plays. Tap a paragraph for Audiobook from here or Read aloud from here.'],
+      ['📝', 'Text view on TorBox / Real-Debrid books', 'Gets a fresh link when the player’s is old and tries once more, and the transcript’s ebook has to be by the audiobook’s author.'],
+      ['📚', 'Library books like Discover', 'Your own copies show the full catalogue page (a folder named after the series is no longer taken for the author).'],
+      ['🗂️', 'Smaller things', 'Back closes every sheet; OPDS results sort by title or author, as a list or covers; Select all in the cloud folder picker; the lock screen shows the found cover for phone books.'],
+    ],
+  },
+  {
     id: '2026-12-01b',
     title: 'Reader extras, word-by-word reading, quote widget',
     items: [
