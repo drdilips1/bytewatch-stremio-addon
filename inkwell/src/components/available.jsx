@@ -15,6 +15,16 @@ import { wait } from '../lib/waitlist.js';
 import { surname } from '../lib/match.js';
 import { langFits, bookLang, isCompanion } from '../lib/booklang.js';
 import { canPlay } from '../lib/playable.js';
+import { friendlyError } from '../lib/formaterror.js';
+import { logError } from '../lib/report.js';
+
+// A failed play / ebook download: which place didn't answer (iPhone just said "Load failed",
+// 1 Dec), and the details kept for Settings → Report a problem.
+function failed(e, what, source, book) {
+  const msg = e?.message || String(e);
+  logError('available', `${what} · ${source || '?'} · “${book?.title || ''}”: ${msg}`);
+  return friendlyError(msg, { source });
+}
 
 const fmtMb = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${Math.round(b / 1048576)} MB`);
 
@@ -148,7 +158,7 @@ export function Available({ book, editions }) {
         player.playBook(d, { exact: true }); // the copy you tapped, not the phone's
       }
     } catch (e) {
-      toast(e.message);
+      toast(failed(e, a.kind === 'fetch' || a.kind === 'quick' ? 'play from service' : 'play', a.via || a.book?.source, book));
     } finally {
       setBusy('');
     }
@@ -193,7 +203,7 @@ export function Available({ book, editions }) {
       .then(() => toast('Ebook ready — tap Read in the player to read along'))
       .catch((e) => {
         if (e?.mismatch) ebookLinks.set((all) => Object.fromEntries(Object.entries(all).filter(([uid, x]) => !(uids.includes(uid) && x?.uid === eb.uid))));
-        toast(`${e?.mismatch ? e.message : `The ebook didn't download (${e?.message || e})`} — in the player, Text → Change picks another`);
+        toast(`${e?.mismatch ? e.message : `The ebook didn't download (${failed(e, 'get both: ebook', eb.source, book)})`} — in the player, Text → Change picks another`);
       });
     if (!lastPlace) return run(bundle.hear);
     setBusy(bundle.hear.key);
@@ -202,7 +212,7 @@ export function Available({ book, editions }) {
       nav.openOverlay('player');
       await player.playBook(d); // your saved place in that copy
     } catch (e) {
-      toast(e.message);
+      toast(failed(e, 'get both: carry on', lastPlace.book.source, book));
     } finally {
       setBusy('');
     }
