@@ -696,6 +696,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - Old open items: 6 h car keep-awake window (PlaybackService.carSeenAt); square covers on iPhone.
 - (Older list, mostly done now:) offline Home showing local files first; fit the embedded portrait cover to square (useSquareCover exists, check why it isn't used for local files); 6 h "car seen" keep-awake window (PlaybackService.carSeenAt) could be shortened; heavy backdrop-filter (44) may explain the UI lag on weak phones.
 
+## RELEASED 2 Dec
+- AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
+- Posts written for the user: r/Audiohubapp release post + pinned "Start here" (with addon links and AI step), r/RealDebrid post (no addon links; points to r/Audiohubapp).
+- Open: AudiobookBay phone fallback untested on the real site; 6 h car keep-awake window; square covers on iPhone; sources worker ABB change to paste into Cloudflare; maybe drop LibGen from the public all.json (user wants LibGen out); TestFlight secrets.
+
 ## STATE FOR A NEW WINDOW (30 Nov) — read this first
 - AudioYam code: drdilips1/Audiohub branch `work` @ 5370f50 (all pushed). `main` = v1.0.56 (released 27 Nov). Not yet released to Android: everything after 2b40e39 (ebook Pages and recap, Premiumize Usenet, both Audiohub+ ports incl. OPDS, store edition, iPhone fixes).
 - Last builds: Android test APK #59 and iPhone ios-22 (from 443b071). The 29 Nov port (OPDS, podcasts, calmer Home) is NOT built yet.
