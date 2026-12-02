@@ -235,7 +235,7 @@ is set from its binary. Check Apple's verdict any time with a push whose message
   user's internal group "Me" (status Invited: accept on the iPhone, user tests at home). Next for the public: External
   group → Beta App Review → public link (r/TestFlight, r/iosbeta, link in bio). Warning 90725: from April 2027 builds
   need the iOS 27 SDK (Xcode 27).
-- **Reader fixes from the user's Android test** (reader-web, bundle rebuilt into assets, committed `[skip ci]`, not built):
+- **Reader fixes from the user's iPhone TestFlight test** (reader-web is shared: the iPhone app imports it, so they apply to both apps) (reader-web, bundle rebuilt into assets, committed `[skip ci]`, not built):
   any middle tap shows/hides the bars (Back, contents, settings) and, when showing them on a paragraph, offers
   "Play from here" (before, a tap on text only offered Play from here, so the bars and Back were reachable only from
   the gap between paragraphs); page-turn edges narrowed from 22% to 10% each side (taps near the text turned pages);
@@ -246,3 +246,9 @@ is set from its binary. Check Apple's verdict any time with a push whose message
 - **Reels on hold** (user: "wait"): drafted 5 × 15 s (Mon 7 book opening – Dickens, Henry; Wed 9 Daniel vs Lily vote;
   Thu 10 medical "140/90 mmHg, 5 mg/kg" spoken; Sat 12 offline; Sun 13 tap-to-play), captions and hashtags in that chat.
   No battery or "no ads" claims until those builds are on Play.
+
+## 2 Dec 2026
+- The 1 Dec reader feedback was about the **iPhone TestFlight build**. Same fixes cover it (shared reader-web);
+  plus `ios/src/dock.js`: swipe in from the left edge = Back to the library (iPhone has no back button; the
+  top-bar arrow was the only way out). Committed `[skip ci]`; reaches the iPhone with the next "Build now Narrato iOS".
+- Tonight's list (prepare overnight) is Android only; on iPhone it's Stage 2 (BGProcessingTask while charging), not built.

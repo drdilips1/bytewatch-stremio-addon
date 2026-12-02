@@ -157,6 +157,9 @@ async function mount() {
   addEventListener('touchstart', (e) => (down = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }), { passive: true });
   addEventListener('touchend', (e) => {
     const t = e.changedTouches[0];
+    // A swipe in from the left edge: back to the library, as elsewhere on iPhone.
+    if (down && down.x < 28 && t.clientX - down.x > 90 && Math.abs(t.clientY - down.y) < 70 && Date.now() - down.t < 700)
+      return window.__p2aBack ? window.__p2aBack() : (location.href = 'index.html');
     if (!down || Date.now() - down.t > 400 || Math.hypot(t.clientX - down.x, t.clientY - down.y) > 24) return;
     if (dock.contains(e.target) || mini.contains(e.target)) return;
     if (here() && st.playing) show(true);
