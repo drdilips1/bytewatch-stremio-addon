@@ -151,7 +151,9 @@ export function abbAnswered(status, html) {
 
 async function abbSearchPage(q) {
   q = q.toLowerCase(); // its title search misses capitalised words
-  let last = "";
+  // Every address's answer, so "didn't answer" says which are down, blocked or moved — not only
+  // the last one tried (2 Dec: only "audiobookbay.fi: HTTP 526" showed, the others' reasons were lost).
+  const tried = [];
   for (const host of ABB_MIRRORS) {
     try {
       // tt=1: titles only (the plain search returns collections and near misses).
@@ -159,12 +161,12 @@ async function abbSearchPage(q) {
       const r = await get(`https://${host}/?s=${encodeURIComponent(q).replace(/%20/g, "+")}&tt=1`, { headers: { Accept: "text/html" } }, 10000);
       const html = await r.text();
       if (abbAnswered(r.status, html)) return { host: new URL(r.url).host, html };
-      last = `${host}: HTTP ${r.status}`;
+      tried.push(`${host}: ${r.status >= 200 && r.status < 300 ? "not its search page (bot check or moved)" : `HTTP ${r.status}`}`);
     } catch (e) {
-      last = `${host}: ${e.message}`;
+      tried.push(`${host}: ${e.message}`);
     }
   }
-  throw new Error(`AudiobookBay didn't answer (${last})`);
+  throw new Error(`AudiobookBay didn't answer (${tried.join("; ")})`);
 }
 
 /** AudiobookBay's search page → [{ title, pageUrl, format, sizeBytes, date, language }]. */
