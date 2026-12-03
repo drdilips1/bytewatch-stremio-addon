@@ -252,3 +252,11 @@ is set from its binary. Check Apple's verdict any time with a push whose message
   plus `ios/src/dock.js`: swipe in from the left edge = Back to the library (iPhone has no back button; the
   top-bar arrow was the only way out). Committed `[skip ci]`; reaches the iPhone with the next "Build now Narrato iOS".
 - Tonight's list (prepare overnight) is Android only; on iPhone it's Stage 2 (BGProcessingTask while charging), not built.
+
+## 3 Dec 2026
+- User said "Build now iOS": pushed with `[narrato-ios]` (no `[skip ci]`) – the 1 Dec reader fixes and the 2 Dec
+  swipe-back go to TestFlight. Tester notes in `ios/WHATS-NEW.md`.
+- Suggested for a later iPhone build (not done, user to approve): privacy manifest `PrivacyInfo.xcprivacy` (needed for
+  external TestFlight / App Store; UserDefaults and file-date reasons, no tracking); book cover on the lock screen;
+  lock-screen progress as time left in the chapter (now paragraphs shown as seconds); first-run tour; Tonight's list
+  (BGProcessingTask) after this build is checked.
