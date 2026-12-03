@@ -706,6 +706,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - Android store-edition test (3 Dec): android.yml workflow_dispatch input `edition` full|store (work 97460b5). store = VITE_EDITION=store, applicationId app.audiohub.player.store (APP_ID_SUFFIX in build.gradle), label "AudioYam Store", installs next to AudioYam with the same key; uploaded only to pre-release `store-build` (AudioYam-store.apk), never a release / in-app update / Pages. Built: run #67 (v1.0.67) OK — https://github.com/drdilips1/Audiohub/releases/download/store-build/AudioYam-store.apk
 - Next: user tests AudioYam Store on Android → fix → TestFlight secrets → ios.yml testflight + store ("Build?").
 
+- User feedback on AudioYam Store v1.0.67 (3 Dec), plan, NOT coded yet (sample sent: Settings / Bring your books / Book page + Home free row):
+  1. Store: remove every TorBox / Real-Debrid / debrid / torrent / magnet / Usenet mention. Seen in: Settings row "Your cloud services: Connect TorBox, Real-Debrid or Usenet"; WebDAV hint "TorBox, Nextcloud…"; Sources list (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link rows); Finding your books "TorBox / Real-Debrid" (audio + ebook order, transcript's ebook text); Backup "(TorBox, Real-Debrid, AI…)"; Book page "Not found. Your TorBox and Real-Debrid search… add a magnet".
+  2. New store section "Bring your books": ONE box: paste an addon link (manifest / JSON) or any service API key; the app detects which service accepts the key and saves it; list of connected with Remove.
+  3. Book page (store) "Where to listen or read" not found → "Not in your books yet" + Search Audiobookshelf / Bring your books / Free classics.
+  4. Home (store): a "Free audiobooks" row (public domain) — waiting for the user to confirm that's what "the free thing at home screen" means.
+  5. Covers missing in the player for phone books (Greenlights shows the made-up cover) — asked: does regular AudioYam show it, and did covers appear later (fresh install makes covers one at a time)? Lock screen showed blurred art (Samsung style).
+
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
 - Posts written for the user: r/Audiohubapp release post + pinned "Start here" (with addon links and AI step), r/RealDebrid post (no addon links; points to r/Audiohubapp).
