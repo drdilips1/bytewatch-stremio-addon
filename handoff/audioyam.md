@@ -728,6 +728,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   - docs/app-store/APP_REVIEW_NOTES.md (fill demo ABS login + pages address) and docs/app-store/GOOGLE_PLAY.md (decide package name before first Play upload).
 - Built: store run #68 (v1.0.68, d174a0f) OK — store-build has AudioYam-store.apk + AudioYam-store.aab.
 - 3 Dec, work (after d174a0f): podcast feed gone (404/410) → components/feed-gone.jsx: plain message, show found again by name (Open / Switch subscription / Remove); tests/feedgone.test.js. Both editions. Not built.
+- 3 Dec, work (after cf6fc35): My debrid (user: home PC/NAS, own service, auto-delete + unpack). mydebrid/ (server.mjs no deps, Dockerfile node:22-alpine + 7zip, docker-compose with linuxserver qBittorrent, README set-up). App: MORE.mydebrid (source my, full edition only; key = the printed link http://pc:8686/<token>), SOURCES my hidden in store; tests/mydebrid.test.js; server tested against a mock qBittorrent (list, add, Range 206, token 404, path escape 404). Not tested with real qBittorrent / 7z. Not built.
 - Waiting on the user: test #68 on the phone (covers, welcome, Bring your books, wording); demo Audiobookshelf server for review; App Store Connect privacy label / support URL / age rating; Supabase SQL re-run; Play Console account + package name; "Build?" for store APK/AAB #2.
 
 ## RELEASED 2 Dec
