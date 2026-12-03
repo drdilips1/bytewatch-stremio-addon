@@ -703,6 +703,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - store-edition/ folder (STORE_PLAN.md, APP_REVIEW_NOTES.md) is NOT on `work` any more — rewrite review notes before submitting.
 - Still open for the App Store: TestFlight secrets (4) + app record app.audiohub.player; first run = ios.yml destination testflight, edition store (needs "Build?"); App Store Connect privacy label to match the manifest; age rating; screenshots (6.9"/6.5" from the store web build); Sign in with Apple if Google sign-in shows on iPhone; store bundle still has hidden qBittorrent/torrent code (not shown in the UI) — fine for review, could be tree-shaken later.
 
+- Android store-edition test (3 Dec): android.yml workflow_dispatch input `edition` full|store (work 97460b5). store = VITE_EDITION=store, applicationId app.audiohub.player.store (APP_ID_SUFFIX in build.gradle), label "AudioYam Store", installs next to AudioYam with the same key; uploaded only to pre-release `store-build` (AudioYam-store.apk), never a release / in-app update / Pages. Built: run #67 (v1.0.67) OK — https://github.com/drdilips1/Audiohub/releases/download/store-build/AudioYam-store.apk
+- Next: user tests AudioYam Store on Android → fix → TestFlight secrets → ios.yml testflight + store ("Build?").
+
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
 - Posts written for the user: r/Audiohubapp release post + pinned "Start here" (with addon links and AI step), r/RealDebrid post (no addon links; points to r/Audiohubapp).
