@@ -727,6 +727,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   - android.yml store: also bundleRelease → AudioYam-store.aab on store-build; manifest without REQUEST_INSTALL_PACKAGES / USE_FULL_SCREEN_INTENT; update.jsx no self-update in store ("Updates come from Google Play").
   - docs/app-store/APP_REVIEW_NOTES.md (fill demo ABS login + pages address) and docs/app-store/GOOGLE_PLAY.md (decide package name before first Play upload).
 - Built: store run #68 (v1.0.68, d174a0f) OK — store-build has AudioYam-store.apk + AudioYam-store.aab.
+- 3 Dec, work (after d174a0f): podcast feed gone (404/410) → components/feed-gone.jsx: plain message, show found again by name (Open / Switch subscription / Remove); tests/feedgone.test.js. Both editions. Not built.
 - Waiting on the user: test #68 on the phone (covers, welcome, Bring your books, wording); demo Audiobookshelf server for review; App Store Connect privacy label / support URL / age rating; Supabase SQL re-run; Play Console account + package name; "Build?" for store APK/AAB #2.
 
 ## RELEASED 2 Dec
