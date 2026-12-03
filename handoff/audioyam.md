@@ -699,6 +699,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
 - Posts written for the user: r/Audiohubapp release post + pinned "Start here" (with addon links and AI step), r/RealDebrid post (no addon links; points to r/Audiohubapp).
+- Posted (3 Dec): r/Audiohubapp release post (was held by the spam filter, approved; Reddit preview showed v1.0.56 for releases/latest — use …/releases/tag/v1.0.66 in posts). r/RealDebrid: posting greyed out (restricted) — skipped; mods can be asked. r/TorBoxApp: user posts often there — suggested a comment on the existing post instead of a new one.
 - Open: AudiobookBay phone fallback untested on the real site; 6 h car keep-awake window; square covers on iPhone; sources worker ABB change to paste into Cloudflare; maybe drop LibGen from the public all.json (user wants LibGen out); TestFlight secrets.
 
 ## STATE FOR A NEW WINDOW (30 Nov) — read this first
