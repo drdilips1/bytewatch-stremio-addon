@@ -726,7 +726,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   - ios.yml: store + testflight archive TARGETED_DEVICE_FAMILY=1 (iPhone only).
   - android.yml store: also bundleRelease → AudioYam-store.aab on store-build; manifest without REQUEST_INSTALL_PACKAGES / USE_FULL_SCREEN_INTENT; update.jsx no self-update in store ("Updates come from Google Play").
   - docs/app-store/APP_REVIEW_NOTES.md (fill demo ABS login + pages address) and docs/app-store/GOOGLE_PLAY.md (decide package name before first Play upload).
-- Waiting on the user: demo Audiobookshelf server for review; App Store Connect privacy label / support URL / age rating; Supabase SQL re-run; Play Console account + package name; "Build?" for store APK/AAB #2.
+- Built: store run #68 (v1.0.68, d174a0f) OK — store-build has AudioYam-store.apk + AudioYam-store.aab.
+- Waiting on the user: test #68 on the phone (covers, welcome, Bring your books, wording); demo Audiobookshelf server for review; App Store Connect privacy label / support URL / age rating; Supabase SQL re-run; Play Console account + package name; "Build?" for store APK/AAB #2.
 
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
