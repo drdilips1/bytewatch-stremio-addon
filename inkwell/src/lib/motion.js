@@ -13,7 +13,25 @@ export function motionLevel() {
   if (m === 'gentle' && reduced()) return 'off';
   return m;
 }
-const apply = () => typeof document !== 'undefined' && (document.documentElement.dataset.motion = motionLevel());
+// Effects (Settings → Appearance): glass blur and shadows, the costly parts to draw (from AudioYam,
+// where the UI lagged on a slow phone). On unless switched off — except on a weak phone (≤ 3 GB
+// memory or ≤ 4 cores), where they start off.
+const weakPhone = () => typeof navigator !== 'undefined' && ((navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
+/** Whether an effect is switched on: 'blur' | 'shadows'. */
+export const effectOn = (k) => {
+  const v = settings.get().effects?.[k];
+  return v == null ? !weakPhone() : !!v;
+};
+const apply = () => {
+  if (typeof document === 'undefined') return;
+  const el = document.documentElement;
+  el.dataset.motion = motionLevel();
+  for (const k of ['blur', 'shadows']) {
+    const key = 'fx' + k[0].toUpperCase() + k.slice(1);
+    if (effectOn(k)) el.dataset[key] = '1';
+    else delete el.dataset[key];
+  }
+};
 if (typeof document !== 'undefined') {
   apply();
   settings.subscribe(apply);

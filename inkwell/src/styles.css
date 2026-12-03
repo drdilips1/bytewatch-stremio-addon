@@ -69,6 +69,9 @@ body {
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
+  /* iOS: a swipe that reaches a row's end must not pan the whole page sideways (from AudioYam). */
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 button {
   font: inherit;
@@ -481,6 +484,7 @@ h3 {
   padding: 4px 20px 14px;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
 .row-scroll::-webkit-scrollbar {
   display: none;
@@ -14366,3 +14370,47 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 @keyframes cont-in-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes cont-in-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 html[data-motion='off'] .home .continue-big.cont-from-right, html[data-motion='off'] .home .continue-big.cont-from-left { animation: none; }
+
+/* Out of sight (screen off / another app, set by the Android app): the page is kept "shown" for
+   the player and the car, so stop every animation instead of drawing it unseen (from AudioYam). */
+html[data-away] *,
+html[data-away] *::before,
+html[data-away] *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* Effects (Settings → Appearance, from AudioYam): glass blur and shadows can be switched off (they
+   start off on a weak phone). Animations follow html[data-motion]. */
+html:not([data-fx-blur]) *,
+html:not([data-fx-blur]) *::before,
+html:not([data-fx-blur]) *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Drop shadows only (text shadows that keep titles readable on covers, focus rings and selection bars stay). */
+html:not([data-fx-shadows]) {
+  --shadow: none;
+  --lift: none;
+  --lift-hi: none;
+}
+html:not([data-fx-shadows]) :is(.cover, .book-card, .book-card-cover, .cover-tile, .hero, .hero-cover, .fp-art, .mini-player, .mini-cover, .tabbar, .sheet, .card, .pill, .tile, .lh-stats, .follow-audio):not(:focus-visible) {
+  box-shadow: none !important;
+}
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-iteration-count: 1 !important;
+}
+/* Rows far off screen aren't laid out or drawn until you scroll near them. */
+.row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+
+/* Home while offline: a quiet line saying only your own books are shown. */
+.home-offline {
+  margin: 4px 20px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}

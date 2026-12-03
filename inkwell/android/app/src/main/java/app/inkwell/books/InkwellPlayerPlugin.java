@@ -60,6 +60,9 @@ public class InkwellPlayerPlugin extends Plugin {
     private MediaSession session;
     private boolean ticking = false;
 
+    /** The app is out of sight (MainActivity): report the place every 3 s instead of 0.5 s. */
+    static volatile boolean away = false;
+
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -69,7 +72,7 @@ public class InkwellPlayerPlugin extends Plugin {
             }
             emitProgress();
             if (player.isPlaying()) {
-                main.postDelayed(this, 500);
+                main.postDelayed(this, away ? 3000 : 500);
             } else {
                 ticking = false;
             }
@@ -1401,5 +1404,15 @@ public class InkwellPlayerPlugin extends Plugin {
             player = null;
         }
         getContext().stopService(new Intent(getContext(), PlaybackService.class));
+    }
+
+    /** The app's own network traffic so far, as Android counts it: { rx, tx } in bytes (problem report). */
+    @PluginMethod
+    public void traffic(PluginCall call) {
+        int uid = android.os.Process.myUid();
+        JSObject o = new JSObject();
+        o.put("rx", android.net.TrafficStats.getUidRxBytes(uid));
+        o.put("tx", android.net.TrafficStats.getUidTxBytes(uid));
+        call.resolve(o);
     }
 }

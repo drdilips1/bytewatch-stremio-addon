@@ -1,3 +1,4 @@
+import { netlogLines } from './netlog.js';
 // "Report a problem": the app keeps a short log of recent errors, and builds a
 // plain-text report (what you describe + app version, device, screen, what's set up,
 // recent errors) to share into the Claude app or post on GitHub. It never includes
@@ -134,6 +135,7 @@ export function buildReport({ note = '', version = '', setup = [] } = {}) {
     `Screen: ${screen}`,
     `Time: ${when(Date.now())} · Online: ${navigator.onLine ? 'yes' : 'no'}`,
     storageLine(),
+    ...netlogLines(),
     '',
     'Set up:',
     ...(setup.length ? setup.map((l) => `- ${l}`) : ['- (nothing)']),

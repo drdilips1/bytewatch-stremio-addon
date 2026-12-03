@@ -607,3 +607,13 @@ Committed, NOT pushed until the user says yes. Not built. Mock-up: https://claud
 - **Open ideas, not built:** first-minute narration check in the player (skipped: heavy on the old iPad); audiobook time inside ebook-highlight share links; Home look ideas https://claude.ai/artifact/M848TDUEZqYRhYqsS23xf8 (user kept Home as it is).
 
 - **Build 1 Dec (evening), commit 956144b:** Android **1.0.273** built OK (https://github.com/drdilips1/bytewatch-stremio-addon/releases/tag/inkwell-v1.0.273). iPhone audiohub-ios.yml run 46696483344 was **cancelled after 15 min in the queue: no hosted macOS arm64 runner picked it up** (GitHub capacity) — no build, nothing compiled; the Swift VBR transcript change and the quote-widget check are still unverified. Not re-run (rule); re-dispatch audiohub-ios.yml on the user's word.
+
+## Ported from AudioYam (3 Dec) — items 1–6, not pushed yet (next day's push), not built
+Source: AudioYam `work` 010dae4 (drdilips1/Audiohub).
+1. Screen-off battery fix: src/lib/seen.js `seenNow()`; Android MainActivity onStart/onStop set html[data-away] + InkwellPlayerPlugin.away (place reported every 3 s instead of 0.5 s while away); app.jsx 5-min checks, update.jsx, Home fresh-mix timer and banner turning wait for seenNow(); player emits at once while away; CSS pauses all animations under html[data-away].
+2. Screen-off network log: src/lib/netlog.js (imported in main.jsx), report.js adds its lines; InkwellPlayerPlugin.traffic() (TrafficStats).
+3. Effects: Settings → Appearance → Glass blur / Shadows switches (motion.js effectOn + html[data-fx-blur]/[data-fx-shadows]). Unlike AudioYam they're ON by default (look unchanged), OFF by default on weak phones (≤3 GB memory or ≤4 cores). Motion Off also stops endless animations; .row content-visibility: auto.
+4. Square phone audiobook covers (Android): InkwellLocalPlugin.cover square + squared() (blur fill); local.js makeCovers re-makes older app-made covers once (b.sq).
+5. Home "Your files" section ('mine': On this phone + Downloaded), on by default, movable/hideable in Customise Home; offline Home shows only Continue / Your files / Up next / Listen for… with a quiet "You're offline" line.
+6. iPhone: html/body overflow-x: clip + overscroll-behavior-x: none; .row-scroll overscroll-behavior-x: contain.
+Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here (no Android SDK) — check the next Android build log.

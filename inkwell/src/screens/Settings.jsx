@@ -1,3 +1,4 @@
+import { effectOn } from '../lib/motion.js';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { OpdsCard } from '../components/opds-card.jsx';
 import { CloudDrivesCard } from '../components/cloud-drives-card.jsx';
@@ -2292,7 +2293,7 @@ export function Settings() {
       </Section>
 
       <p class="set-group">App</p>
-      <Section icon="palette" title="Appearance" keys="covers theme colours dark light motion finish premium plain widget quote">
+      <Section icon="palette" title="Appearance" keys="covers theme colours dark light motion finish premium plain widget quote lighter lite slow lag smooth battery blur shadow animation effects">
         <div class="set-row column">
           <div>
             <b>Mode</b>
@@ -2339,6 +2340,20 @@ export function Settings() {
             ))}
           </div>
         </div>
+        <label class="set-row">
+          <div>
+            <b>Glass blur</b>
+            <small>Frosted, see-through tab bar, sheets and player. Pretty, but the costliest thing to draw on a slower phone.</small>
+          </div>
+          <input type="checkbox" class="switch" checked={effectOn('blur')} onChange={(e) => settings.patch({ effects: { ...st.effects, blur: e.currentTarget.checked } })} />
+        </label>
+        <label class="set-row">
+          <div>
+            <b>Shadows</b>
+            <small>Soft shadows under cards, covers, sheets and buttons. Turn this and Glass blur off if the app feels slow.</small>
+          </div>
+          <input type="checkbox" class="switch" checked={effectOn('shadows')} onChange={(e) => settings.patch({ effects: { ...st.effects, shadows: e.currentTarget.checked } })} />
+        </label>
         {/* Every colour theme right here, light and dark: one tap sets the mode and the colours. */}
         {[
           ['Light', true],
