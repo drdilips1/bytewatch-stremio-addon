@@ -696,6 +696,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - Old open items: 6 h car keep-awake window (PlaybackService.carSeenAt); square covers on iPhone.
 - (Older list, mostly done now:) offline Home showing local files first; fit the embedded portrait cover to square (useSquareCover exists, check why it isn't used for local files); 6 h "car seen" keep-awake window (PlaybackService.carSeenAt) could be shortened; heavy backdrop-filter (44) may explain the UI lag on weak phones.
 
+## APP STORE PREP (3 Dec) — Audiohub `work` 010dae4 (pushed, [skip ci], not built)
+- Store edition (VITE_EDITION=store) no longer ships the AudiobookBay phone search (sourceaddons.js abbFromPhone returns early via import.meta.env, so abbdirect.js and audiobookbay.lu are left out of the bundle — checked).
+- iPhone privacy manifest: ios-store/PrivacyInfo.xcprivacy (no tracking; email + user content for app functions; UserDefaults CA92.1/1C8F.1, file timestamps C617.1/3B52.1), added to the App target by ios-store/add-privacy.rb (ios.yml step "Privacy manifest", all builds).
+- Local-network permission text names no qBittorrent in the store edition.
+- store-edition/ folder (STORE_PLAN.md, APP_REVIEW_NOTES.md) is NOT on `work` any more — rewrite review notes before submitting.
+- Still open for the App Store: TestFlight secrets (4) + app record app.audiohub.player; first run = ios.yml destination testflight, edition store (needs "Build?"); App Store Connect privacy label to match the manifest; age rating; screenshots (6.9"/6.5" from the store web build); Sign in with Apple if Google sign-in shows on iPhone; store bundle still has hidden qBittorrent/torrent code (not shown in the UI) — fine for review, could be tree-shaken later.
+
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
 - Posts written for the user: r/Audiohubapp release post + pinned "Start here" (with addon links and AI step), r/RealDebrid post (no addon links; points to r/Audiohubapp).
