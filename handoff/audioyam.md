@@ -718,6 +718,16 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - 3 Dec, work (after 8c33d3f): store book page with no copy → "Not in your books yet" + "Get it from": Audible, Libro.fm, Spotify, Google Play Books, Kobo, Kindle, WorldCat (search links by title + author, not checked availability; storeLinks() in not-in-your-books.jsx). Shown only when no source addon is installed (with addons, their results show instead).
 - Still open: covers missing in the player (asked the user), many deeper strings (player messages, ebook search "Looking in TorBox / Real-Debrid…") still name services in rare paths; next store APK needs "Build?".
 
+- 3 Dec, work d174a0f (pushed, not built) — store pass (user picked 1,3,4,8,9,10,11):
+  - neutral(): lib/edition.js (tested, tests/neutral.test.js) on toasts, player phase / error, providerName, and labels in Book, Home, available, your-books, ebook-search, book-actions; Settings notes.
+  - Covers (both editions): playBook waits up to 2.5 s for findArt (phone book's cover made now via local.coverNowFor, else meta lookup); usePlayer shows artworkOf + re-renders on localCfg. Cause: a new install hadn't made / looked up covers yet; normal AudioYam had.
+  - Bring your books takes an Audiobookshelf address (/ping → server prefilled, opens Your books), an OPDS catalog (added) or an addon; openSettingsGroup / takePendingGroup in lib/settingsgroups.js.
+  - components/store-welcome.jsx: first-run card on store Home (Connect ABS / Add folder / Listen free / Bring your books / Not now) while nothing is added.
+  - ios.yml: store + testflight archive TARGETED_DEVICE_FAMILY=1 (iPhone only).
+  - android.yml store: also bundleRelease → AudioYam-store.aab on store-build; manifest without REQUEST_INSTALL_PACKAGES / USE_FULL_SCREEN_INTENT; update.jsx no self-update in store ("Updates come from Google Play").
+  - docs/app-store/APP_REVIEW_NOTES.md (fill demo ABS login + pages address) and docs/app-store/GOOGLE_PLAY.md (decide package name before first Play upload).
+- Waiting on the user: demo Audiobookshelf server for review; App Store Connect privacy label / support URL / age rating; Supabase SQL re-run; Play Console account + package name; "Build?" for store APK/AAB #2.
+
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
 - Posts written for the user: r/Audiohubapp release post + pinned "Start here" (with addon links and AI step), r/RealDebrid post (no addon links; points to r/Audiohubapp).
