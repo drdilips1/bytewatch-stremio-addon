@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: v0.3.0 (Real-Debrid and Stremio-compatible add-ons)._
+_Last updated: v0.4.0 (Phase 2 complete: player gestures, lock, subtitles)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -17,6 +17,18 @@ _Last updated: v0.3.0 (Real-Debrid and Stremio-compatible add-ons)._
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.4.0: Phase 2 finished
+- Player touch (`core/player/GestureLayer`): with controls hidden, tap shows them, double-tap left/right seeks
+  10 s (repeated taps add up, shown as "+30 s"), vertical swipe on the left half sets brightness (this window only)
+  and on the right half media volume. Swipes from the top/bottom 8% are left to the system bars.
+- Screen lock in the top bar: blocks all gestures, controls and Back; a tap reveals the unlock button for 3 s.
+- Load a subtitle file from the device (.srt/.vtt/.ass/.ssa/.ttml) while playing; it is selected and playback
+  continues from the same position.
+- Subtitle style in Settings → Subtitles: size (S/M/L/XL), colour (white/yellow), shadow/outline/box, with a live
+  preview; applied to every subtitle the player shows (embedded font sizes are overridden).
+- Tests: 8 Robolectric gesture tests (tap, double-tap sides, swipes, edge/horizontal ignored, pass-through when
+  controls show, lock) plus seek/subtitle helper tests.
 
 ## v0.3.0: Real-Debrid + add-ons (Phase 5 started early, at the user's request)
 - **Add-ons** (Settings → Add-ons): install any Stremio-protocol add-on by manifest URL (stremio:// accepted),
@@ -60,12 +72,11 @@ _Last updated: v0.3.0 (Real-Debrid and Stremio-compatible add-ons)._
 - Continue Watching (Watch tab + Home) and Recently Played, with remove; clear history in Settings
 
 ## Phase 2 remaining
-- Gesture brightness/volume, double-tap seek, screen lock, custom controls styling, external subtitle files, subtitle styling
+- None. Possible polish later: horizontal swipe to scrub, subtitle delay (Phase 6)
 
 ## Deliberately not shown yet (no fake controls)
 - Continue Series needs titles linked to sources (Phase 4/5)
 - Languages and actor/director search wait for TMDB (Cinemeta doesn't support them)
-- Details screen states "No playback sources connected yet" instead of showing a Play button
 
 ## Next (Phase 2)
 - `core/player`: Media3 ExoPlayer engine behind `PlaybackEngine`, player screen with custom controls, gestures, double-tap seek, lock, PiP

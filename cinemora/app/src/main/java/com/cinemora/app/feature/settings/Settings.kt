@@ -41,6 +41,10 @@ import com.cinemora.app.core.data.library.LibraryRepository
 import com.cinemora.app.core.data.settings.AppSettings
 import com.cinemora.app.core.data.settings.SettingsRepository
 import com.cinemora.app.core.data.settings.ThemeMode
+import com.cinemora.app.core.data.settings.SubtitleColor
+import com.cinemora.app.core.data.settings.SubtitleEdge
+import com.cinemora.app.core.data.settings.SubtitleSize
+import com.cinemora.app.core.data.settings.SubtitleStyle
 import com.cinemora.app.core.design.Accent
 import com.cinemora.app.core.design.Cinemora
 import com.cinemora.app.core.design.components.ScreenTitle
@@ -83,6 +87,7 @@ class SettingsViewModel(
     }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setThemeMode(m) } }
     fun setAccent(a: Accent) { viewModelScope.launch { settings.setAccent(a) } }
+    fun setSubtitles(st: SubtitleStyle) { viewModelScope.launch { settings.setSubtitleStyle(st) } }
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
 }
 
@@ -90,7 +95,7 @@ class SettingsViewModel(
 private val Upcoming = listOf(
     "Sources" to "SMB, WebDAV, Plex, Jellyfin, Emby, M3U playlists",
     "More debrid services" to "AllDebrid, Premiumize",
-    "Subtitles" to "Styling, delay and language preferences",
+    "Subtitles" to "Delay, language preferences and subtitle providers",
     "Metadata" to "TMDB with your own API key, Trakt",
     "Backup & sync" to "Optional, local-first",
 )
@@ -112,6 +117,7 @@ fun SettingsContent(
     addonCount: Int = 0,
     onDebrid: () -> Unit = {},
     onAddons: () -> Unit = {},
+    onSubtitles: (SubtitleStyle) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -137,6 +143,18 @@ fun SettingsContent(
                 NavRow("Real-Debrid", debridStatus, onDebrid)
                 Divider()
                 NavRow("Add-ons", if (addonCount == 0) "Stremio & Nuvio compatible · none installed" else "$addonCount installed", onAddons)
+            }
+        }
+        item {
+            val st = state.subtitles
+            SettingsCard("Subtitles") {
+                Label("Size")
+                Segmented(SubtitleSize.entries, st.size, { it.label }, { onSubtitles(st.copy(size = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                Label("Colour")
+                Segmented(SubtitleColor.entries, st.color, { it.label }, { onSubtitles(st.copy(color = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                Label("Background")
+                Segmented(SubtitleEdge.entries, st.edge, { it.label }, { onSubtitles(st.copy(edge = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                SubtitlePreview(st)
             }
         }
         item {
@@ -221,6 +239,31 @@ fun SettingsContent(
             text = { Text("This removes every title from your watchlist and favourites on this device.") },
             confirmButton = { TextButton(onClick = { confirmClear = false; onClearLibrary() }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Shows the chosen style over a dark frame, roughly as the player draws it. */
+@Composable
+private fun SubtitlePreview(st: SubtitleStyle) {
+    val color = androidx.compose.ui.graphics.Color(st.color.argb)
+    Box(
+        Modifier.padding(16.dp).fillMaxWidth().height(84.dp).clip(MaterialTheme.shapes.medium)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2A3346), androidx.compose.ui.graphics.Color(0xFF0D0F14)))),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val base = MaterialTheme.typography.titleMedium
+        val style = base.copy(
+            fontSize = base.fontSize * st.size.scale,
+            shadow = if (st.edge == SubtitleEdge.Box) null else androidx.compose.ui.graphics.Shadow(
+                androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.geometry.Offset(2f, 2f), if (st.edge == SubtitleEdge.Outline) 1f else 6f,
+            ),
+        )
+        Text(
+            "The signal came from the north.", color = color, style = style,
+            modifier = Modifier.padding(bottom = 10.dp).then(
+                if (st.edge == SubtitleEdge.Box) Modifier.background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
+            ),
         )
     }
 }

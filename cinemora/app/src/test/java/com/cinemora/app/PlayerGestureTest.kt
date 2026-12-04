@@ -1,0 +1,121 @@
+package com.cinemora.app
+
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import androidx.media3.common.MimeTypes
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.cinemora.app.core.player.GestureLayer
+import com.cinemora.app.core.player.PlayerMath
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowLooper
+import java.time.Duration
+
+@RunWith(AndroidJUnit4::class)
+class PlayerGestureTest {
+    private val events = mutableListOf<String>()
+    private var controls = false
+    private var locked = false
+    private var childTouches = 0
+    private lateinit var layer: GestureLayer
+
+    @Before fun setUp() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        layer = GestureLayer(ctx, object : GestureLayer.Callbacks {
+            override fun controlsVisible() = controls
+            override fun locked() = locked
+            override fun onTap() { events += "tap" }
+            override fun onDoubleTap(forward: Boolean) { events += if (forward) "seek+" else "seek-" }
+            override fun onBrightness(delta: Float) { events += if (delta > 0) "bright+" else "bright-" }
+            override fun onVolume(delta: Float) { events += if (delta > 0) "vol+" else "vol-" }
+            override fun onGestureEnd() { events += "end" }
+        })
+        layer.addView(object : View(ctx) {
+            override fun onTouchEvent(event: MotionEvent): Boolean { childTouches++; return true }
+        })
+        layer.measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY))
+        layer.layout(0, 0, 2000, 1000)
+    }
+
+    private var t = 1_000L
+    private fun ev(action: Int, x: Float, y: Float, down: Long) = MotionEvent.obtain(down, t, action, x, y, 0).also { layer.dispatchTouchEvent(it); it.recycle() }
+
+    private fun tap(x: Float, y: Float) {
+        val down = t
+        ev(MotionEvent.ACTION_DOWN, x, y, down); t += 40
+        ev(MotionEvent.ACTION_UP, x, y, down); t += 60
+    }
+
+    private fun swipe(x: Float, fromY: Float, toY: Float) {
+        val down = t
+        ev(MotionEvent.ACTION_DOWN, x, fromY, down)
+        for (i in 1..10) { t += 16; ev(MotionEvent.ACTION_MOVE, x, fromY + (toY - fromY) * i / 10, down) }
+        t += 16; ev(MotionEvent.ACTION_UP, x, toY, down); t += 400
+    }
+
+    private fun settle() = ShadowLooper.idleMainLooper(ViewConfiguration.getDoubleTapTimeout() + 50L, java.util.concurrent.TimeUnit.MILLISECONDS)
+
+    @Test fun singleTapShowsControls() { tap(1000f, 500f); settle(); assertEquals(listOf("tap"), events) }
+
+    @Test fun doubleTapSeeksBySide() {
+        tap(1700f, 500f); tap(1700f, 500f); settle()
+        tap(300f, 500f); tap(300f, 500f); settle()
+        assertEquals(listOf("seek+", "seek-"), events)
+    }
+
+    @Test fun verticalSwipesChangeBrightnessAndVolume() {
+        swipe(300f, 700f, 300f)
+        assertTrue(events.first() == "bright+" && events.last() == "end" && "vol+" !in events)
+        events.clear()
+        swipe(1700f, 300f, 700f)
+        assertTrue(events.first() == "vol-" && events.last() == "end")
+    }
+
+    @Test fun edgeAndHorizontalSwipesAreIgnored() {
+        swipe(300f, 20f, 500f)       // starts in the status-bar zone
+        val down = t
+        ev(MotionEvent.ACTION_DOWN, 500f, 500f, down)
+        for (i in 1..10) { t += 16; ev(MotionEvent.ACTION_MOVE, 500f + i * 60, 505f, down) }
+        ev(MotionEvent.ACTION_UP, 1100f, 505f, down); settle()
+        assertTrue(events.none { it.startsWith("bright") || it.startsWith("vol") })
+    }
+
+    @Test fun visibleControlsReceiveTouches() {
+        controls = true
+        tap(1000f, 500f); settle()
+        assertTrue(events.isEmpty())
+        assertTrue(childTouches >= 2)
+    }
+
+    @Test fun lockedBlocksGesturesButReportsTaps() {
+        locked = true; controls = true
+        swipe(300f, 700f, 300f)
+        tap(1700f, 500f); tap(1700f, 500f); settle()
+        assertEquals(0, childTouches)
+        assertTrue(events.none { it.startsWith("bright") || it.startsWith("seek") })
+    }
+
+    @Test fun seekMath() {
+        assertEquals(0L, PlayerMath.seekTarget(4_000, -10_000, 60_000))
+        assertEquals(59_500L, PlayerMath.seekTarget(55_000, 10_000, 60_000))
+        assertEquals(25_000L, PlayerMath.seekTarget(15_000, 10_000, 0)) // unknown duration
+        assertEquals("+30 s", PlayerMath.seekLabel(30_000))
+        assertEquals("−10 s", PlayerMath.seekLabel(-10_000))
+    }
+
+    @Test fun subtitleTypes() {
+        assertEquals(MimeTypes.APPLICATION_SUBRIP, PlayerMath.subtitleMime("Movie.EN.srt"))
+        assertEquals(MimeTypes.TEXT_VTT, PlayerMath.subtitleMime("https://x/sub.vtt?token=1"))
+        assertEquals(MimeTypes.TEXT_SSA, PlayerMath.subtitleMime("anime.ASS"))
+        assertNull(PlayerMath.subtitleMime("movie.mkv"))
+    }
+
+    @Suppress("unused") private val unused = Duration.ZERO to SystemClock.uptimeMillis()
+}

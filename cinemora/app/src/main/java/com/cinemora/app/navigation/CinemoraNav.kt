@@ -143,6 +143,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     addonCount = addons.size,
                     onDebrid = { nav.navigate("debrid") },
                     onAddons = { nav.navigate("addons") },
+                    onSubtitles = vm::setSubtitles,
                 )
             }
             composable("details/{type}/{id}") { e ->

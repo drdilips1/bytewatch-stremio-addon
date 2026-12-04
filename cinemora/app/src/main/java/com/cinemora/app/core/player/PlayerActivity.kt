@@ -6,18 +6,30 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Rational
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -35,12 +47,19 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
+import com.cinemora.app.R
 import com.cinemora.app.container
+import com.cinemora.app.core.data.settings.SubtitleEdge
+import com.cinemora.app.core.data.settings.SubtitleStyle
 import com.cinemora.app.core.network.Http
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
-/** Something the player can open. Sources (later phases) resolve to this; the player never knows about them. */
+/** Something the player can open. Sources resolve to this; the player never knows about them. */
 data class Playable(
     val uri: String,
     val title: String,
@@ -48,23 +67,43 @@ data class Playable(
     val origin: String,
     /** Request headers some add-on streams require (behaviorHints.proxyHeaders). */
     val headers: Map<String, String> = emptyMap(),
-    /** External subtitle files offered with the stream. */
+    /** External subtitle files offered with the stream: (url, language). */
     val subtitles: List<Pair<String, String?>> = emptyList(),
 )
 
 /**
  * Full-screen Media3 player: hardware decoding with software fallback, HLS/DASH/MP4/MKV/WebM,
- * embedded audio and subtitle tracks, speed, 10 s seek, picture-in-picture and resume.
+ * embedded and external subtitles, speed, picture-in-picture and resume. Touch: tap for controls,
+ * double-tap left/right to seek 10 s, swipe the left/right half for brightness/volume, and a screen lock.
  */
 @UnstableApi
-class PlayerActivity : ComponentActivity() {
+class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private lateinit var playable: Playable
     private lateinit var playerView: PlayerView
+    private lateinit var topBar: View
+    private lateinit var indicator: TextView
+    private lateinit var unlockButton: ImageButton
     private var player: ExoPlayer? = null
     private var ended = false
+    private var controlsShowing = false
+    private var isLocked = false
+    private var brightness = -1f
+    private var volume = -1f
+    private var seekTotal = 0L
+    private val extraSubtitles = mutableListOf<MediaItem.SubtitleConfiguration>()
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+
     private val handler = Handler(Looper.getMainLooper())
     private val saveTick = object : Runnable {
         override fun run() { save(); handler.postDelayed(this, 5000) }
+    }
+    private val hideIndicator = Runnable { indicator.visibility = View.GONE; seekTotal = 0 }
+    private val hideUnlock = Runnable { unlockButton.visibility = View.GONE }
+
+    private val pickSubtitle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::addSubtitleFile) }
+
+    private val lockedBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { flashUnlock(); toast("Screen locked: tap the lock to unlock") }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,7 +122,29 @@ class PlayerActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        onBackPressedDispatcher.addCallback(this, lockedBack)
+        setContentView(buildViews())
 
+        lifecycleScope.launch {
+            applySubtitleStyle(container.settings.settings.first().subtitles)
+            val saved = container.playback.get(playable.key)
+            val start = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
+            startPlayback(start)
+        }
+    }
+
+    private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).roundToInt()
+
+    private fun iconButton(icon: Int, description: String, onClick: () -> Unit) = ImageButton(this).apply {
+        setImageResource(icon)
+        contentDescription = description
+        setBackgroundColor(Color.TRANSPARENT)
+        setColorFilter(Color.WHITE)
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        setOnClickListener { onClick() }
+    }
+
+    private fun buildViews(): View {
         playerView = PlayerView(this).apply {
             setBackgroundColor(Color.BLACK)
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
@@ -97,21 +158,92 @@ class PlayerActivity : ComponentActivity() {
             setTextColor(Color.WHITE)
             textSize = 16f
             maxLines = 1
-            setPadding(48, 32, 48, 32)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(0x66000000)
+            setPadding(dp(16), dp(4), dp(4), dp(4))
+            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(iconButton(R.drawable.ic_subtitles, "Load subtitle file") { pickSubtitle.launch(arrayOf("*/*")) })
+            addView(iconButton(R.drawable.ic_lock, "Lock screen") { lock() })
         }
-        val root = FrameLayout(this).apply {
-            addView(playerView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(title, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        // Keep the top bar clear of the camera cutout and status bar area.
+        ViewCompat.setOnApplyWindowInsetsListener(topBar) { v, insets ->
+            val i = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(dp(16) + i.left, dp(4) + i.top, dp(4) + i.right, dp(4))
+            insets
         }
-        playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> title.visibility = v })
-        setContentView(root)
+        playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
+            controlsShowing = v == View.VISIBLE
+            topBar.visibility = if (isLocked) View.GONE else v
+        })
+        val gestures = GestureLayer(this, this).apply {
+            addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(topBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        }
+        indicator = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xB3000000.toInt()) }
+            visibility = View.GONE
+        }
+        unlockButton = iconButton(R.drawable.ic_lock_open, "Unlock screen") { unlock() }.apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+            visibility = View.GONE
+        }
+        return FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(gestures, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(indicator, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            addView(unlockButton, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(32) })
+        }
+    }
 
-        lifecycleScope.launch {
-            val saved = container.playback.get(playable.key)
-            val start = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
-            startPlayback(start)
+    private fun applySubtitleStyle(st: SubtitleStyle) {
+        playerView.subtitleView?.apply {
+            setApplyEmbeddedFontSizes(false)
+            setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * st.size.scale)
+            setStyle(
+                CaptionStyleCompat(
+                    st.color.argb,
+                    if (st.edge == SubtitleEdge.Box) 0x99000000.toInt() else Color.TRANSPARENT,
+                    Color.TRANSPARENT,
+                    when (st.edge) {
+                        SubtitleEdge.Shadow -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+                        SubtitleEdge.Outline -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                        SubtitleEdge.Box -> CaptionStyleCompat.EDGE_TYPE_NONE
+                    },
+                    Color.BLACK,
+                    Typeface.DEFAULT_BOLD,
+                )
+            )
         }
+    }
+
+    private fun buildItem(): MediaItem {
+        val lower = playable.uri.lowercase()
+        val streamSubs = playable.subtitles.mapIndexed { i, (url, lang) ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+                .setMimeType(PlayerMath.subtitleMime(Uri.parse(url).path.orEmpty()) ?: MimeTypes.APPLICATION_SUBRIP)
+                .setLanguage(lang)
+                .setLabel(lang?.let { "$it ${i + 1}" } ?: "Subtitle ${i + 1}")
+                .build()
+        }
+        return MediaItem.Builder()
+            .setUri(Uri.parse(playable.uri))
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(playable.title).build())
+            .setSubtitleConfigurations(streamSubs + extraSubtitles)
+            .apply {
+                when {
+                    "m3u8" in lower -> setMimeType(MimeTypes.APPLICATION_M3U8)
+                    ".mpd" in lower -> setMimeType(MimeTypes.APPLICATION_MPD)
+                }
+            }
+            .build()
     }
 
     private fun startPlayback(startMs: Long) {
@@ -130,45 +262,119 @@ class PlayerActivity : ComponentActivity() {
             .build()
         player = exo
         playerView.player = exo
-
-        val lower = playable.uri.lowercase()
-        val item = MediaItem.Builder()
-            .setUri(Uri.parse(playable.uri))
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(playable.title).build())
-            .setSubtitleConfigurations(playable.subtitles.mapIndexed { i, (url, lang) ->
-                val path = Uri.parse(url).path?.lowercase().orEmpty()
-                MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
-                    .setMimeType(
-                        when {
-                            path.endsWith(".vtt") -> MimeTypes.TEXT_VTT
-                            path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
-                            else -> MimeTypes.APPLICATION_SUBRIP
-                        }
-                    )
-                    .setLanguage(lang)
-                    .setLabel(lang?.let { "$it ${i + 1}" } ?: "Subtitle ${i + 1}")
-                    .build()
-            })
-            .apply {
-                when {
-                    "m3u8" in lower -> setMimeType(MimeTypes.APPLICATION_M3U8)
-                    ".mpd" in lower -> setMimeType(MimeTypes.APPLICATION_MPD)
-                }
-            }
-            .build()
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) { ended = true; save(); finish() }
             }
             override fun onPlayerError(error: PlaybackException) = showError(error)
         })
-        exo.setMediaItem(item, startMs)
+        exo.setMediaItem(buildItem(), startMs)
         exo.prepare()
         exo.playWhenReady = true
         playerView.requestFocus()
-        if (startMs > 0) Toast.makeText(this, "Resuming at ${formatTime(startMs)}", Toast.LENGTH_SHORT).show()
+        if (startMs > 0) toast("Resuming at ${formatTime(startMs)}")
         handler.postDelayed(saveTick, 5000)
     }
+
+    /** Adds a subtitle file picked from the device and switches to it, keeping the current position. */
+    private fun addSubtitleFile(uri: Uri) {
+        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: uri.lastPathSegment.orEmpty()
+        val mime = PlayerMath.subtitleMime(name) ?: run { toast("Unsupported subtitle file. Use .srt, .vtt, .ass or .ttml"); return }
+        val exo = player ?: return
+        extraSubtitles.forEachIndexed { i, s -> extraSubtitles[i] = s.buildUpon().setSelectionFlags(0).build() }
+        extraSubtitles += MediaItem.SubtitleConfiguration.Builder(uri)
+            .setMimeType(mime)
+            .setLabel(name.substringBeforeLast('.'))
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT or C.SELECTION_FLAG_FORCED)
+            .build()
+        val position = exo.currentPosition
+        val wasPlaying = exo.playWhenReady
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .build()
+        exo.setMediaItem(buildItem(), position)
+        exo.prepare()
+        exo.playWhenReady = wasPlaying
+        toast("Subtitles: $name")
+    }
+
+    // ---------- gestures ----------
+
+    override fun controlsVisible() = controlsShowing
+    override fun locked() = isLocked
+
+    override fun onTap() {
+        if (isLocked) flashUnlock() else playerView.showController()
+    }
+
+    override fun onDoubleTap(forward: Boolean) {
+        val exo = player ?: return
+        val step = if (forward) 10_000L else -10_000L
+        // Repeated double-taps add up while the label is still showing.
+        seekTotal = if (indicator.visibility == View.VISIBLE && (seekTotal > 0) == forward && seekTotal != 0L) seekTotal + step else step
+        val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        exo.seekTo(PlayerMath.seekTarget(exo.currentPosition, step, duration))
+        showIndicator(PlayerMath.seekLabel(seekTotal), keepSeek = true)
+    }
+
+    override fun onBrightness(delta: Float) {
+        if (brightness < 0) {
+            brightness = window.attributes.screenBrightness.takeIf { it >= 0 }
+                ?: (Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f)
+        }
+        brightness = (brightness + delta).coerceIn(0.01f, 1f)
+        window.attributes = window.attributes.apply { screenBrightness = brightness }
+        showIndicator("Brightness ${(brightness * 100).roundToInt()}%")
+    }
+
+    override fun onVolume(delta: Float) {
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
+        if (volume < 0) volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+        volume = (volume + delta * max).coerceIn(0f, max)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, volume.roundToInt(), 0)
+        showIndicator(if (volume.roundToInt() == 0) "Muted" else "Volume ${(volume / max * 100).roundToInt()}%")
+    }
+
+    override fun onGestureEnd() { volume = -1f }
+
+    private fun showIndicator(text: String, keepSeek: Boolean = false) {
+        if (!keepSeek) seekTotal = 0
+        indicator.text = text
+        indicator.visibility = View.VISIBLE
+        handler.removeCallbacks(hideIndicator)
+        handler.postDelayed(hideIndicator, 800)
+    }
+
+    // ---------- lock ----------
+
+    private fun lock() {
+        isLocked = true
+        playerView.hideController()
+        playerView.useController = false
+        topBar.visibility = View.GONE
+        lockedBack.isEnabled = true
+        flashUnlock()
+    }
+
+    private fun unlock() {
+        isLocked = false
+        lockedBack.isEnabled = false
+        unlockButton.visibility = View.GONE
+        playerView.useController = true
+        playerView.showController()
+    }
+
+    private fun flashUnlock() {
+        unlockButton.visibility = View.VISIBLE
+        handler.removeCallbacks(hideUnlock)
+        handler.postDelayed(hideUnlock, 3000)
+    }
+
+    // ---------- lifecycle ----------
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private fun save() {
         val p = player ?: return
@@ -206,7 +412,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
-        playerView.useController = !isInPip
+        playerView.useController = !isInPip && !isLocked
+        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE }
     }
 
     override fun onPause() { super.onPause(); save() }
@@ -217,7 +424,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(saveTick)
+        handler.removeCallbacksAndMessages(null)
         save()
         player?.release()
         player = null
@@ -248,4 +455,3 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 }
-

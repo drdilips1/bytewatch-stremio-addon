@@ -31,6 +31,7 @@ import com.cinemora.app.feature.watch.WatchContent
 import com.cinemora.app.feature.watch.WatchState
 import com.cinemora.app.core.data.playback.PlaybackEntry
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.cinemora.app.core.data.addons.Addon
 import com.cinemora.app.core.data.addons.AddonEntry
@@ -215,5 +216,17 @@ class ScreenshotTest {
 
     @Test fun settingsConnected() = shot("settings_streaming") {
         SettingsContent(AppSettings(), "Cinemeta", "0.3.0", pad, {}, {}, {}, debridStatus = "Connected as viewer", addonCount = 2)
+    }
+
+    @Test fun settingsSubtitles() = shot("settings_subtitles") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-640).dp)) {
+            SettingsContent(
+                AppSettings(subtitles = com.cinemora.app.core.data.settings.SubtitleStyle(
+                    com.cinemora.app.core.data.settings.SubtitleSize.Large, com.cinemora.app.core.data.settings.SubtitleColor.Yellow,
+                    com.cinemora.app.core.data.settings.SubtitleEdge.Box,
+                )),
+                "Cinemeta", "0.4.0", pad, {}, {}, {},
+            )
+        }
     }
 }
