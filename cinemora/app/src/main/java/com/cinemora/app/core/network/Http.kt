@@ -25,6 +25,15 @@ object Http {
         .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build()) }
         .build()
 
+    /**
+     * Artwork client for Coil. No OkHttp cache: Coil keeps its own disk cache, and caching every image twice
+     * doubled the disk writes while rows were loading.
+     */
+    fun imageClient(base: OkHttpClient): OkHttpClient = base.newBuilder()
+        .cache(null)
+        .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 24 })
+        .build()
+
     /** For the Settings diagnostic: follows a URL by hand and reports every hop. */
     suspend fun probe(client: OkHttpClient, url: String): String = withContext(Dispatchers.IO) {
         val plain = client.newBuilder().followRedirects(false).followSslRedirects(false).cache(null).build()

@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Phase 1 fixes + Phase 2 core (v0.2.0)._
+_Last updated: v0.2.1 (carousel and artwork speed fixes)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -17,6 +17,13 @@ _Last updated: Phase 1 fixes + Phase 2 core (v0.2.0)._
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.2.1: fixes from the device checklist
+- Hero carousel no longer sticks between slides: auto-advance waits for a settled page and pauses while dragging.
+- Artwork loads faster: a dedicated image HTTP client without a second cache layer, a 400 MB Coil disk cache,
+  25% memory cache, the next banner slide composed in advance, and banner backdrops plus the first ten covers
+  of each row prefetched as soon as the home feeds arrive.
+- Still untested on a device: actual load-time improvement (the image hosts aren't reachable from the build machine).
 
 ## v0.2.0: fixes from device testing
 - **Artwork didn't appear on a real phone** (posters, backdrops and logos were blank; episode stills worked). Changes:

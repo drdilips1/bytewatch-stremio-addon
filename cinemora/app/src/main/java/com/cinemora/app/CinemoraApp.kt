@@ -5,6 +5,9 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import okio.Path.Companion.toOkioPath
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.cinemora.app.core.data.library.CinemoraDatabase
 import com.cinemora.app.core.data.library.LibraryRepository
@@ -20,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 /** Manual dependency container: small enough that a DI framework would add more than it saves. */
 class AppContainer(context: Context) {
     val http = Http.client(context)
+    val imageHttp = Http.imageClient(http)
     val metadata: MetadataProvider = CinemetaProvider(http)
     private val db = CinemoraDatabase.create(context)
     val library = LibraryRepository(db.library())
@@ -39,7 +43,9 @@ class CinemoraApp : Application(), SingletonImageLoader.Factory {
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.http })) }
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.imageHttp })) }
+        .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
+        .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("artwork").toOkioPath()).maxSizeBytes(400L * 1024 * 1024).build() }
         // No Coil crossfade: Artwork fades images in itself, which also keeps screenshot tests deterministic.
         .build()
 }

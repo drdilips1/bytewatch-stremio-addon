@@ -24,6 +24,7 @@ import com.cinemora.app.core.data.playback.PlaybackEntry
 import com.cinemora.app.core.design.components.PlaybackRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -50,6 +51,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
+import coil3.request.ImageRequest
+import coil3.SingletonImageLoader
 import com.cinemora.app.core.design.Cinemora
 import com.cinemora.app.core.design.components.Artwork
 import com.cinemora.app.core.design.components.BackdropCard
@@ -73,6 +77,7 @@ fun HomeContent(
 ) {
     val s = Cinemora.spacing
     val f = state.feeds
+    PrefetchArtwork(f)
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
@@ -127,20 +132,38 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
     }
 }
 
+/**
+ * Starts downloading the banner backdrops and the first covers of every row as soon as the feeds arrive,
+ * so they are already in Coil's cache when the user swipes or scrolls to them.
+ */
+@Composable
+private fun PrefetchArtwork(f: HomeFeeds) {
+    val context = LocalContext.current
+    LaunchedEffect(f.featured, f.trendingMovies, f.trendingSeries, f.newReleases, f.topRated) {
+        val loader = SingletonImageLoader.get(context)
+        val urls = f.featured.mapNotNull { it.background } + listOfNotNull(f.tonightsPick?.background) +
+            listOf(f.trendingMovies, f.trendingSeries, f.newReleases, f.topRated).flatMap { row -> row.take(10).mapNotNull { it.poster } }
+        urls.distinct().forEach { loader.enqueue(ImageRequest.Builder(context).data(it).build()) }
+    }
+}
+
 @Composable
 private fun Hero(featured: List<Title>, watchlistIds: Set<String>, onOpen: (Title) -> Unit, onToggleWatchlist: (Title) -> Unit) {
     val pager = rememberPagerState { featured.size }
-    LaunchedEffect(pager.currentPage, featured.size) {
-        if (featured.size > 1) {
+    // Auto-advance only from a settled page, and never while a finger is on the pager: restarting the
+    // animation mid-drag is what left the carousel stuck between two slides.
+    val dragging by pager.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(pager.settledPage, featured.size, dragging) {
+        if (featured.size > 1 && !dragging) {
             delay(7000)
-            pager.animateScrollToPage((pager.currentPage + 1) % featured.size)
+            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.settledPage + 1) % featured.size)
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth > 600.dp
         val height = if (wide) (maxWidth * 0.5f).coerceIn(380.dp, 560.dp) else (maxWidth * 1.3f).coerceIn(440.dp, 600.dp)
         Box(Modifier.fillMaxWidth().height(height)) {
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { featured[it].id }) { page ->
+            HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { featured[it].id }) { page ->
                 HeroPage(featured[page], featured[page].id in watchlistIds, wide, onOpen, onToggleWatchlist)
             }
             // Brand mark, kept clear of the status bar.
