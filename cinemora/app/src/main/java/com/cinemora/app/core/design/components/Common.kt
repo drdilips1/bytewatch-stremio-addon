@@ -1,5 +1,7 @@
 package com.cinemora.app.core.design.components
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -156,5 +158,22 @@ fun SettingsCard(title: String, modifier: Modifier = Modifier, content: @Composa
                 .border(BorderStroke(1.dp, c.outline.copy(alpha = 0.6f)), MaterialTheme.shapes.large)
                 .padding(vertical = 6.dp),
         ) { content() }
+    }
+}
+
+/** Title row with a back arrow, for screens opened from a tab. */
+@Composable
+fun BackHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Row(
+        modifier.statusBarsPadding().padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.IconButton(onClick = onBack) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back",
+                tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
     }
 }

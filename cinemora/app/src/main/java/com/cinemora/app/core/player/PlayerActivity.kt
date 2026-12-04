@@ -41,7 +41,16 @@ import com.cinemora.app.core.network.Http
 import kotlinx.coroutines.launch
 
 /** Something the player can open. Sources (later phases) resolve to this; the player never knows about them. */
-data class Playable(val uri: String, val title: String, val key: String, val origin: String)
+data class Playable(
+    val uri: String,
+    val title: String,
+    val key: String,
+    val origin: String,
+    /** Request headers some add-on streams require (behaviorHints.proxyHeaders). */
+    val headers: Map<String, String> = emptyMap(),
+    /** External subtitle files offered with the stream. */
+    val subtitles: List<Pair<String, String?>> = emptyList(),
+)
 
 /**
  * Full-screen Media3 player: hardware decoding with software fallback, HLS/DASH/MP4/MKV/WebM,
@@ -65,6 +74,8 @@ class PlayerActivity : ComponentActivity() {
             title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
             key = intent.getStringExtra(EXTRA_KEY) ?: intent.getStringExtra(EXTRA_URI).orEmpty(),
             origin = intent.getStringExtra(EXTRA_ORIGIN) ?: "Link",
+            headers = intent.getStringArrayListExtra(EXTRA_HEADERS).orEmpty().chunked(2).filter { it.size == 2 }.associate { it[0] to it[1] },
+            subtitles = intent.getStringArrayListExtra(EXTRA_SUBS).orEmpty().chunked(2).filter { it.size == 2 }.map { it[0] to it[1].ifEmpty { null } },
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -109,6 +120,7 @@ class PlayerActivity : ComponentActivity() {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(20_000)
+            .setDefaultRequestProperties(playable.headers)
         val exo = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -123,6 +135,20 @@ class PlayerActivity : ComponentActivity() {
         val item = MediaItem.Builder()
             .setUri(Uri.parse(playable.uri))
             .setMediaMetadata(MediaMetadata.Builder().setTitle(playable.title).build())
+            .setSubtitleConfigurations(playable.subtitles.mapIndexed { i, (url, lang) ->
+                val path = Uri.parse(url).path?.lowercase().orEmpty()
+                MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+                    .setMimeType(
+                        when {
+                            path.endsWith(".vtt") -> MimeTypes.TEXT_VTT
+                            path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+                            else -> MimeTypes.APPLICATION_SUBRIP
+                        }
+                    )
+                    .setLanguage(lang)
+                    .setLabel(lang?.let { "$it ${i + 1}" } ?: "Subtitle ${i + 1}")
+                    .build()
+            })
             .apply {
                 when {
                     "m3u8" in lower -> setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -203,12 +229,16 @@ class PlayerActivity : ComponentActivity() {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_KEY = "key"
         private const val EXTRA_ORIGIN = "origin"
+        private const val EXTRA_HEADERS = "headers"
+        private const val EXTRA_SUBS = "subtitles"
 
         fun start(context: Context, p: Playable) {
             context.startActivity(
                 Intent(context, PlayerActivity::class.java)
                     .putExtra(EXTRA_URI, p.uri).putExtra(EXTRA_TITLE, p.title)
                     .putExtra(EXTRA_KEY, p.key).putExtra(EXTRA_ORIGIN, p.origin)
+                    .putStringArrayListExtra(EXTRA_HEADERS, ArrayList(p.headers.flatMap { listOf(it.key, it.value) }))
+                    .putStringArrayListExtra(EXTRA_SUBS, ArrayList(p.subtitles.flatMap { listOf(it.first, it.second.orEmpty()) }))
             )
         }
 

@@ -37,6 +37,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.cinemora.app.container
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.cinemora.app.core.data.debrid.DebridAccount
+import com.cinemora.app.feature.addons.AddonsContent
+import com.cinemora.app.feature.addons.AddonsViewModel
+import com.cinemora.app.feature.debrid.RealDebridContent
+import com.cinemora.app.feature.debrid.RealDebridViewModel
+import com.cinemora.app.feature.streams.StreamEvent
+import com.cinemora.app.feature.streams.StreamsSheet
+import com.cinemora.app.feature.streams.StreamsViewModel
 import com.cinemora.app.core.model.Title
 import com.cinemora.app.core.model.TitleType
 import com.cinemora.app.feature.details.DetailsContent
@@ -121,9 +131,18 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val vm = viewModel { SettingsViewModel(container.settings, container.library, container.playback, container.http) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val diagnostic by vm.diagnostic.collectAsStateWithLifecycle()
+                val account by container.realDebrid.account.collectAsStateWithLifecycle()
+                val addons by container.addons.addons.collectAsStateWithLifecycle(emptyList())
                 SettingsContent(
                     state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary,
                     vm::clearHistory, diagnostic, vm::testImages, vm::dismissDiagnostic,
+                    debridStatus = when (val a = account) {
+                        is DebridAccount.Connected -> a.user?.let { "Connected as ${it.username}" } ?: "Connected"
+                        DebridAccount.Disconnected -> "Not connected"
+                    },
+                    addonCount = addons.size,
+                    onDebrid = { nav.navigate("debrid") },
+                    onAddons = { nav.navigate("addons") },
                 )
             }
             composable("details/{type}/{id}") { e ->
@@ -131,11 +150,43 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val id = e.arguments?.getString("id").orEmpty()
                 val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id) }
                 val state by vm.state.collectAsStateWithLifecycle()
+                val streamsVm = viewModel { StreamsViewModel(container.addons, container.realDebrid) }
+                val streams by streamsVm.state.collectAsStateWithLifecycle()
+                LaunchedEffect(streamsVm) {
+                    streamsVm.events.collect { ev ->
+                        when (ev) {
+                            is StreamEvent.Play -> { streamsVm.close(); play(ev.playable) }
+                            is StreamEvent.Open -> runCatching { uri.openUri(ev.url) }
+                        }
+                    }
+                }
+                StreamsSheet(
+                    streams, streamsVm::pick, streamsVm::close, streamsVm::cancelResolve,
+                    onManageAddons = { streamsVm.close(); nav.navigate("addons") },
+                    onConnectDebrid = { streamsVm.close(); nav.navigate("debrid") },
+                )
                 DetailsContent(
                     state, padding, onBack = { nav.popBackStack() }, onRetry = vm::load,
                     onToggleWatchlist = vm::toggleWatchlist, onToggleFavourite = vm::toggleFavourite,
                     onGenre = { t, g -> browse(BrowseSpec(t, "genre", g)) },
                     onTrailer = { yt -> uri.openUri("https://www.youtube.com/watch?v=$yt") },
+                    onPlay = streamsVm::open,
+                )
+            }
+            composable("addons") {
+                val vm = viewModel { AddonsViewModel(container.addons) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                AddonsContent(state, padding, { nav.popBackStack() }, vm::install, vm::remove, vm::setEnabled, vm::move)
+            }
+            composable("debrid") {
+                val vm = viewModel { RealDebridViewModel(container.realDebrid) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                val clipboard = LocalClipboardManager.current
+                RealDebridContent(
+                    state, padding, { nav.popBackStack() }, vm::startLogin, vm::cancelLogin,
+                    onOpenUrl = { runCatching { uri.openUri(it) } },
+                    onCopy = { clipboard.setText(AnnotatedString(it)) },
+                    onUseToken = vm::useToken, onSignOut = vm::signOut,
                 )
             }
             composable("browse/{type}/{kind}/{value}") { e ->

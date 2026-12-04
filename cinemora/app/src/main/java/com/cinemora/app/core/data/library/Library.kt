@@ -11,6 +11,8 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.cinemora.app.core.data.addons.AddonDao
+import com.cinemora.app.core.data.addons.AddonEntry
 import com.cinemora.app.core.data.playback.PlaybackDao
 import com.cinemora.app.core.data.playback.PlaybackEntry
 import com.cinemora.app.core.model.Title
@@ -58,10 +60,11 @@ interface LibraryDao {
     suspend fun clear()
 }
 
-@Database(entities = [LibraryEntry::class, PlaybackEntry::class], version = 2, exportSchema = false)
+@Database(entities = [LibraryEntry::class, PlaybackEntry::class, AddonEntry::class], version = 3, exportSchema = false)
 abstract class CinemoraDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun playback(): PlaybackDao
+    abstract fun addons(): AddonDao
 
     companion object {
         private val ADD_PLAYBACK = object : Migration(1, 2) {
@@ -74,8 +77,17 @@ abstract class CinemoraDatabase : RoomDatabase() {
             }
         }
 
+        private val ADD_ADDONS = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `addons` (`manifestUrl` TEXT NOT NULL, `manifestJson` TEXT NOT NULL, " +
+                        "`position` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `installedAt` INTEGER NOT NULL, PRIMARY KEY(`manifestUrl`))"
+                )
+            }
+        }
+
         fun create(context: Context) = Room.databaseBuilder(context, CinemoraDatabase::class.java, "cinemora.db")
-            .addMigrations(ADD_PLAYBACK)
+            .addMigrations(ADD_PLAYBACK, ADD_ADDONS)
             .build()
     }
 }

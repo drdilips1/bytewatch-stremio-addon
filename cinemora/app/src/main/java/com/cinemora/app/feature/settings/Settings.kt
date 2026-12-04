@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -88,7 +89,7 @@ class SettingsViewModel(
 /** Upcoming modules, shown as plain information (nothing here pretends to be a working setting). */
 private val Upcoming = listOf(
     "Sources" to "SMB, WebDAV, Plex, Jellyfin, Emby, M3U playlists",
-    "Debrid accounts" to "Real-Debrid, AllDebrid, Premiumize",
+    "More debrid services" to "AllDebrid, Premiumize",
     "Subtitles" to "Styling, delay and language preferences",
     "Metadata" to "TMDB with your own API key, Trakt",
     "Backup & sync" to "Optional, local-first",
@@ -107,6 +108,10 @@ fun SettingsContent(
     diagnostic: String? = null,
     onTestImages: () -> Unit = {},
     onDismissDiagnostic: () -> Unit = {},
+    debridStatus: String = "Not connected",
+    addonCount: Int = 0,
+    onDebrid: () -> Unit = {},
+    onAddons: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -125,6 +130,13 @@ fun SettingsContent(
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Accent.entries.forEach { a -> Swatch(a, a == state.accent) { onAccent(a) } }
                 }
+            }
+        }
+        item {
+            SettingsCard("Streaming") {
+                NavRow("Real-Debrid", debridStatus, onDebrid)
+                Divider()
+                NavRow("Add-ons", if (addonCount == 0) "Stremio & Nuvio compatible · none installed" else "$addonCount installed", onAddons)
             }
         }
         item {
@@ -210,6 +222,17 @@ fun SettingsContent(
             confirmButton = { TextButton(onClick = { confirmClear = false; onClearLibrary() }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

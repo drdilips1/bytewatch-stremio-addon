@@ -1,6 +1,7 @@
 package com.cinemora.app.feature.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,6 +66,7 @@ import com.cinemora.app.core.model.Title
 import com.cinemora.app.core.model.TitleDetails
 import com.cinemora.app.core.model.TitleType
 import com.cinemora.app.feature.home.HeroLogo
+import com.cinemora.app.feature.streams.StreamTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -118,6 +119,7 @@ fun DetailsContent(
     onToggleFavourite: () -> Unit,
     onGenre: (TitleType, String) -> Unit,
     onTrailer: (String) -> Unit,
+    onPlay: (StreamTarget) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
@@ -141,12 +143,24 @@ fun DetailsContent(
                             ).joinToString("  ·  ")
                             Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                             Spacer(Modifier.height(18.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val firstEpisode = d.episodes.firstOrNull { it.season > 0 } ?: d.episodes.firstOrNull()
+                                val playTarget = when {
+                                    t.type == TitleType.Movie -> StreamTarget(t.type, t.id, t.name)
+                                    firstEpisode != null -> firstEpisode.target(t)
+                                    else -> null
+                                }
+                                if (playTarget != null) {
+                                    Button(onClick = { onPlay(playTarget) }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
+                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                                        Text(if (t.type == TitleType.Movie || firstEpisode == null) "Play" else "Play S${firstEpisode.season} E${firstEpisode.number}")
+                                    }
+                                }
                                 val inList = state.entry?.watchlist == true
                                 Button(
                                     onClick = onToggleWatchlist,
                                     contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
-                                    colors = if (inList) ButtonDefaults.buttonColors(containerColor = c.surfaceVariant, contentColor = c.onSurface) else ButtonDefaults.buttonColors(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.surfaceVariant, contentColor = c.onSurface),
                                 ) {
                                     Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp)); Text(if (inList) "In Watchlist" else "Add to Watchlist")
@@ -164,12 +178,6 @@ fun DetailsContent(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(14.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Info, null, Modifier.size(14.dp), tint = c.onSurfaceVariant)
-                                Spacer(Modifier.width(6.dp))
-                                Text("No playback sources connected yet", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                            }
                             if (!t.overview.isNullOrBlank()) {
                                 Spacer(Modifier.height(18.dp))
                                 Text(t.overview, style = MaterialTheme.typography.bodyLarge, color = c.onBackground.copy(alpha = 0.9f))
@@ -185,7 +193,7 @@ fun DetailsContent(
                             Credits("Starring", d.cast)
                         }
                     }
-                    if (d.episodes.isNotEmpty()) item("episodes") { Episodes(d) }
+                    if (d.episodes.isNotEmpty()) item("episodes") { Episodes(d) { onPlay(it.target(t)) } }
                 }
             }
         }
@@ -220,7 +228,7 @@ private fun Credits(label: String, names: List<String>) {
 }
 
 @Composable
-private fun Episodes(d: TitleDetails) {
+private fun Episodes(d: TitleDetails, onEpisode: (Episode) -> Unit) {
     val s = Cinemora.spacing
     val seasons = d.seasons
     var season by rememberSaveable(d.title.id) { mutableStateOf(seasons.firstOrNull() ?: 1) }
@@ -231,15 +239,15 @@ private fun Episodes(d: TitleDetails) {
             items(seasons) { n -> Pill(if (n == 0) "Specials" else "Season $n", selected = n == season, onClick = { season = n }) }
         }
         Spacer(Modifier.height(s.lg))
-        d.episodes.filter { it.season == season }.forEach { EpisodeRow(it) }
+        d.episodes.filter { it.season == season }.forEach { e -> EpisodeRow(e) { onEpisode(e) } }
     }
 }
 
 @Composable
-private fun EpisodeRow(e: Episode) {
+private fun EpisodeRow(e: Episode, onClick: () -> Unit) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(horizontal = s.screen, vertical = 8.dp)) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = s.screen, vertical = 8.dp)) {
         Artwork(e.thumbnail, "E${e.number}", Modifier.width(132.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -249,6 +257,13 @@ private fun EpisodeRow(e: Episode) {
         }
     }
 }
+
+/** Cinemeta episode ids are "tt…:season:episode", which is what stream add-ons expect. */
+private fun Episode.target(t: Title) = StreamTarget(
+    TitleType.Series, id.ifEmpty { "${t.id}:$season:$number" },
+    "${t.name} · S$season E$number" + (name.takeIf { it.isNotBlank() && !it.startsWith("Episode ") }?.let { " · $it" } ?: ""),
+    season to number,
+)
 
 @Composable
 private fun DetailsPlaceholder() {

@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: v0.2.1 (carousel and artwork speed fixes)._
+_Last updated: v0.3.0 (Real-Debrid and Stremio-compatible add-ons)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -17,6 +17,24 @@ _Last updated: v0.2.1 (carousel and artwork speed fixes)._
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.3.0: Real-Debrid + add-ons (Phase 5 started early, at the user's request)
+- **Add-ons** (Settings → Add-ons): install any Stremio-protocol add-on by manifest URL (stremio:// accepted),
+  enable/disable, reorder, remove. Stored in Room (migration 2→3, SQL verified against Room's schema).
+  Only the host is shown, since configured URLs can contain keys. None are bundled.
+- **Streams**: Details has Play (movies) / Play S1 E1, and every episode row opens a stream sheet. Every enabled add-on
+  serving `stream` for that type and id prefix is queried in parallel; each shows its own loading/error state.
+  Direct URLs play immediately, with proxyHeaders and stream subtitles passed to the player. ytId/externalUrl open outside.
+- **Real-Debrid** (Settings → Real-Debrid): device-code OAuth with RD's public open-source client id, or a pasted
+  API token (verified before saving). Tokens are AES-256-GCM encrypted with an Android Keystore key, refreshed
+  automatically, and never logged. Shows username, premium status and expiry.
+- **Torrent streams** (infoHash): added to the user's RD account, the right file selected (add-on fileIdx, filename,
+  SxxEyy match, else largest video), progress shown while RD fetches uncached files, then unrestricted and played.
+  Without RD they are labelled "needs Real-Debrid"; there is no P2P engine in the app.
+- Tests: 8 mock-server tests (add-on install/streams/errors, URL normalising, RD device login, bad token,
+  torrent resolution, file picking) plus screenshots of the new screens.
+- Not done yet: add-on catalogs on Home/Discover, subtitle add-ons, RD cached-availability (RD disabled that
+  endpoint), AllDebrid/Premiumize. Untested against the live RD API from the build machine (host not reachable).
 
 ## v0.2.1: fixes from the device checklist
 - Hero carousel no longer sticks between slides: auto-advance waits for a settled page and pauses while dragging.

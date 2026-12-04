@@ -9,6 +9,10 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import okio.Path.Companion.toOkioPath
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.cinemora.app.core.data.addons.AddonRepository
+import com.cinemora.app.core.data.debrid.RealDebrid
+import com.cinemora.app.core.security.KeystoreSecretStore
+import com.cinemora.app.core.security.SecretStore
 import com.cinemora.app.core.data.library.CinemoraDatabase
 import com.cinemora.app.core.data.library.LibraryRepository
 import com.cinemora.app.core.data.metadata.CinemetaProvider
@@ -28,6 +32,9 @@ class AppContainer(context: Context) {
     private val db = CinemoraDatabase.create(context)
     val library = LibraryRepository(db.library())
     val playback = PlaybackRepository(db.playback())
+    val addons = AddonRepository(db.addons(), http)
+    private val secrets: SecretStore = KeystoreSecretStore(context)
+    val realDebrid = RealDebrid(http, secrets)
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)

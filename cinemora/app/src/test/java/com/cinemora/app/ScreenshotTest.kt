@@ -32,6 +32,22 @@ import com.cinemora.app.feature.watch.WatchState
 import com.cinemora.app.core.data.playback.PlaybackEntry
 import androidx.compose.foundation.layout.size
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.cinemora.app.core.data.addons.Addon
+import com.cinemora.app.core.data.addons.AddonEntry
+import com.cinemora.app.core.data.addons.AddonManifest
+import com.cinemora.app.core.data.addons.AddonResource
+import com.cinemora.app.core.data.addons.AddonStream
+import com.cinemora.app.core.data.addons.AddonStreams
+import com.cinemora.app.core.data.debrid.DebridAccount
+import com.cinemora.app.core.data.debrid.DebridUser
+import com.cinemora.app.core.data.debrid.DeviceCode
+import com.cinemora.app.feature.addons.AddonsContent
+import com.cinemora.app.feature.addons.AddonsState
+import com.cinemora.app.feature.debrid.DebridScreenState
+import com.cinemora.app.feature.debrid.RealDebridContent
+import com.cinemora.app.feature.streams.StreamTarget
+import com.cinemora.app.feature.streams.StreamsList
+import com.cinemora.app.feature.streams.StreamsState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -149,4 +165,55 @@ class ScreenshotTest {
     @Test fun library() = shot("library") { LibraryContent(LibraryState(watchlist = movies.take(7)), pad, {}, {}, {}, {}) }
 
     @Test fun settings() = shot("settings") { SettingsContent(AppSettings(), "Cinemeta", "0.1.0", pad, {}, {}, {}) }
+
+    private fun addon(n: Int, name: String, enabled: Boolean = true) = Addon(
+        AddonEntry("https://addon$n.example/cfg/manifest.json", "", n, enabled, 0),
+        AddonManifest("id$n", name, "1.$n.0", "Streams and catalogs for films and series.", null, listOf("movie", "series"), listOf("tt"),
+            listOf(AddonResource("stream", null, null), AddonResource("catalog", null, null)), false),
+    )
+
+    @Test fun addons() = shot("addons") {
+        AddonsContent(AddonsState(listOf(addon(1, "Community Streams"), addon(2, "Public Domain Films", enabled = false)), message = "Installed Public Domain Films"), pad, {}, { _, _ -> }, {}, { _, _ -> }, { _, _ -> })
+    }
+
+    @Test fun addonsEmpty() = shot("addons_empty") { AddonsContent(AddonsState(), pad, {}, { _, _ -> }, {}, { _, _ -> }, { _, _ -> }) }
+
+    @Test fun debridSignIn() = shot("debrid_signin") { RealDebridContent(DebridScreenState(), pad, {}, {}, {}, {}, {}, {}, {}) }
+
+    @Test fun debridCode() = shot("debrid_code") {
+        RealDebridContent(DebridScreenState(code = DeviceCode("d", "XK4T9QPL", "https://real-debrid.com/device", 5, 0)), pad, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun debridConnected() = shot("debrid_connected") {
+        RealDebridContent(DebridScreenState(account = DebridAccount.Connected(DebridUser("viewer", true, "2027-01-31", 120), false)), pad, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    private fun stream(name: String, desc: String, url: String? = null, hash: String? = null) =
+        AddonStream("Community Streams", name, desc, url, hash, null, null, null, null, emptyMap(), emptyList())
+
+    @Test fun streams() = shot("streams") {
+        StreamsList(
+            StreamsState(
+                StreamTarget(TitleType.Series, "tt1:1:2", "Northern Lights · S1 E2 · The Signal", 1 to 2),
+                listOf(
+                    AddonStreams("Community Streams", false, listOf(
+                        stream("CS\n1080p", "Northern.Lights.S01E02.1080p.WEB.mkv\n2.1 GB", url = "https://x"),
+                        stream("CS\n4K", "Northern.Lights.S01E02.2160p.HDR.mkv\n8.4 GB", hash = "a".repeat(40)),
+                    )),
+                    AddonStreams("Public Domain Films", true),
+                    AddonStreams("Archive", false, error = "Timed out"),
+                ),
+                debridConnected = false,
+            ),
+            {}, {}, {},
+        )
+    }
+
+    @Test fun streamsNoAddons() = shot("streams_none") {
+        StreamsList(StreamsState(StreamTarget(TitleType.Movie, "tt1", "The Long Night"), hasStreamAddons = false), {}, {}, {})
+    }
+
+    @Test fun settingsConnected() = shot("settings_streaming") {
+        SettingsContent(AppSettings(), "Cinemeta", "0.3.0", pad, {}, {}, {}, debridStatus = "Connected as viewer", addonCount = 2)
+    }
 }
