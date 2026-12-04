@@ -12,7 +12,7 @@ LINES = [
     ("daniel", "voice2", "Hi, I'm Daniel, and I could read to you."),
     ("lily", "voice3", "Or I could read to you instead."),
     ("maya", "medical", "Even medical papers are read the way doctors say them."),
-    ("maya", "cta", "Get Narrato today, on Google Play."),
+    ("maya", "cta", "Try Narrato free on your iPhone with the link in bio, or get it on Google Play."),
 ]
 tts = make_engine()
 refs = {}

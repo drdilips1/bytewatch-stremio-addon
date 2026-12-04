@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
     for (const t of ts) { await p.evaluate(t => render(+t), t); await p.screenshot({ path: `test_${t}.jpg`, quality: 80, type: 'jpeg' }); }
   } else {
     const fs = require('fs'); fs.mkdirSync('frames', { recursive: true });
-    const N = Math.round(36 * 30);
+    const N = Math.round(38 * 30);
     for (let i = 0; i < N; i++) { await p.evaluate(t => render(t), i / 30); await p.screenshot({ path: `frames/f${String(i).padStart(4, '0')}.jpg`, quality: 92, type: 'jpeg' }); }
   }
   await b.close();

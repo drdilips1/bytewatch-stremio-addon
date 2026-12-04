@@ -7,7 +7,7 @@ def load(k):
 # when each line starts (s)
 CUES = [("hook", 0.5), ("intro", 2.5), ("demo", 8.9), ("offline", 16.2), ("tap", 19.6),
         ("voices", 22.5), ("voice2", 24.5), ("voice3", 27.0), ("medical", 28.8), ("cta", 32.1)]
-TOTAL = 36.0
+TOTAL = 38.0
 N = int(TOTAL * R)
 voice = np.zeros(N, np.float32)
 timing = {}

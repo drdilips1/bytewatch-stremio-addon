@@ -7,3 +7,4 @@ test_*.jpg
 *.mp4
 assets/*.ttf
 assets/icon-1024.png
+make.log

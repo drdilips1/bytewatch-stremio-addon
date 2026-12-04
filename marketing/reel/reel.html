@@ -139,7 +139,7 @@ body { font-family: Inter, sans-serif; color: #f3eee4; }
   <div class="scene" id="s8">
     <img id="s8icon" src="assets/icon-1024.png" style="position:absolute;left:380px;top:420px;width:320px;height:320px;border-radius:76px;box-shadow:0 30px 90px rgba(63,95,214,.55)">
     <div class="center serif" id="s8a" style="top:800px;font-size:170px;line-height:1">Narrato<span class="accent">.</span></div>
-    <div class="center" id="s8b" style="top:1010px;font-size:52px;color:#c9cfdc">Any book, read aloud.</div>
+    <div class="center" id="s8b" style="top:1010px;font-size:52px;color:#c9cfdc">Now on iPhone · link in bio</div>
     <div class="cta" id="s8c" style="top:1150px"><svg width="54" height="54" viewBox="0 0 24 24"><path fill="#34a853" d="M4 3l10 9-10 9c-.6-.3-1-1-1-1.7V4.7C3 4 3.4 3.3 4 3z"/><path fill="#fbbc04" d="M17.5 8.7L14 12l3.5 3.3 3-1.7c1.2-.7 1.2-2.5 0-3.2z"/><path fill="#4285f4" d="M4 3l10 9 3.5-3.3L6 2.2C5.3 1.8 4.6 2.6 4 3z"/><path fill="#ea4335" d="M4 21l10-9 3.5 3.3L6 21.8c-.7.4-1.4.4-2-.8z"/></svg>Get it on Google Play</div>
   </div>
 
@@ -154,7 +154,7 @@ const eb = x => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1,
 const inn = (t, s, d = .5) => cl((t - s) / d);
 // scene windows [start, end]
 const SC = { s1: [0, 2.35], s2: [2.25, 8.75], s3: [8.65, 16.05], s4: [15.95, 19.45], s5: [19.35, 22.35],
-             s6: [22.25, 28.65], s7: [28.55, 31.95], s8: [31.85, 36.5] };
+             s6: [22.25, 28.65], s7: [28.55, 31.95], s8: [31.85, 38.5] };
 function vis(id, t) { const [a, b] = SC[id]; const o = Math.min(cl((t - a) / .3), cl((b - t) / .3)); $(id).style.opacity = o; return o > 0; }
 const tr = (el, s) => { $(el).style.transform = s; };
 const op = (el, o) => { $(el).style.opacity = o; };
