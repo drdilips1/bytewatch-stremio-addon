@@ -207,7 +207,7 @@ class ScreenshotTest {
                     AddonStreams("Public Domain Films", true),
                     AddonStreams("Archive", false, error = "Timed out"),
                 ),
-                debridConnected = false,
+                debridName = null,
             ),
             {}, {}, {},
         )
@@ -231,5 +231,51 @@ class ScreenshotTest {
                 "Cinemeta", "0.4.0", pad, {}, {}, {},
             )
         }
+    }
+
+    @Test fun streamsTorBox() = shot("streams_torbox") {
+        val hash1 = "a".repeat(40); val hash2 = "b".repeat(40)
+        StreamsList(
+            StreamsState(
+                StreamTarget(TitleType.Movie, "tt1", "A Talent for Murder"),
+                listOf(AddonStreams("Comet | TB", false, listOf(
+                    AddonStream("Comet | TB", "[TB🔄] Comet\nSync", "Sync debrid account library now.\nSelect this stream, then retry this title in a few seconds.", "https://c/sync", null, null, null, null, null, emptyMap(), emptyList()),
+                    stream("[TB⚡] Comet\n2160p", "A.Talent.For.Murder.2026.2160p.WEB-DL.mkv\nhevc · HDR", url = "https://c/1"),
+                    stream("Comet\n1080p", "A.Talent.For.Murder.2026.1080p.WEB-DL.mkv", hash = hash1),
+                    stream("Comet\n720p", "A.Talent.For.Murder.2026.720p.WEB.mkv", hash = hash2),
+                ))),
+                debridName = "TorBox", cached = setOf(hash1), notice = "Synced. The list has been refreshed.",
+            ),
+            {}, {}, {},
+        )
+    }
+
+    @Test fun torBox() = shot("torbox") { com.cinemora.app.feature.debrid.TorBoxContent(DebridScreenState(), pad, {}, {}, {}) }
+
+    @Test fun torBoxConnected() = shot("torbox_connected") {
+        com.cinemora.app.feature.debrid.TorBoxContent(DebridScreenState(account = DebridAccount.Connected(DebridUser("viewer@example.com", true, "2027-02-01", null, "Pro"), true)), pad, {}, {}, {})
+    }
+
+    @Test fun settingsBothDebrid() = shot("settings_both_debrid") {
+        SettingsContent(AppSettings(preferredDebrid = "tb"), "Cinemeta", "0.5.0", pad, {}, {}, {},
+            debridStatus = "Connected as viewer", torBoxStatus = "Connected as viewer@example.com", bothDebridConnected = true, addonCount = 3)
+    }
+
+    @Test fun homeAddonRows() = shot("home_addon_rows") {
+        val cat = com.cinemora.app.core.data.addons.AddonCatalog("https://a/manifest.json", "Anime Hub", TitleType.Series, "top", "Top Anime", true)
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-200).dp)) {
+            HomeContent(
+                HomeUiState(HomeFeeds(loading = false, topRated = movies), addonRows = listOf(com.cinemora.app.feature.home.AddonRow(cat, series))),
+                pad, {}, {}, {},
+            )
+        }
+    }
+
+    @Test fun discoverAddons() = shot("discover_addons") {
+        DiscoverContent(
+            DiscoverState(type = TitleType.Series), listOf("Action", "Drama"), pad, {}, {}, {}, {},
+            listOf(com.cinemora.app.core.data.addons.AddonCatalog("https://a/manifest.json", "Anime Hub", TitleType.Series, "top", "Top Anime", true),
+                com.cinemora.app.core.data.addons.AddonCatalog("https://a/manifest.json", "Anime Hub", TitleType.Series, "new", "New Episodes", true)),
+        )
     }
 }

@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.cinemora.app.core.data.addons.AddonCatalog
+import com.cinemora.app.core.data.addons.AddonRepository
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
 
 data class HomeFeeds(
@@ -30,10 +35,14 @@ data class HomeFeeds(
     val topRated: List<Title> = emptyList(),
 )
 
+/** A row from an installed add-on's catalog. */
+data class AddonRow(val catalog: AddonCatalog, val items: List<Title>)
+
 data class HomeUiState(
     val feeds: HomeFeeds = HomeFeeds(),
     val watchlist: List<Title> = emptyList(),
     val continueWatching: List<PlaybackEntry> = emptyList(),
+    val addonRows: List<AddonRow> = emptyList(),
 ) {
     val watchlistIds: Set<String> = watchlist.mapTo(HashSet()) { it.id }
 }
@@ -42,11 +51,27 @@ class HomeViewModel(
     private val metadata: MetadataProvider,
     private val library: LibraryRepository,
     playback: PlaybackRepository,
+    private val addons: AddonRepository? = null,
 ) : ViewModel() {
     private val feeds = MutableStateFlow(HomeFeeds())
+    private val addonRows = MutableStateFlow<List<AddonRow>>(emptyList())
 
-    val state: StateFlow<HomeUiState> = combine(feeds, library.watchlist, playback.continueWatching) { f, w, c -> HomeUiState(f, w, c) }
+    val state: StateFlow<HomeUiState> = combine(feeds, library.watchlist, playback.continueWatching, addonRows) { f, w, c, a -> HomeUiState(f, w, c, a) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    init {
+        // Add-on rows follow the installed/enabled add-ons; each row loads on its own and empty ones are hidden.
+        addons?.let { repo ->
+            viewModelScope.launch {
+                repo.catalogs.distinctUntilChanged().collectLatest { catalogs ->
+                    val loaded = coroutineScope {
+                        catalogs.take(MAX_ADDON_ROWS).map { c -> async { runCatching { AddonRow(c, repo.catalogPage(c, 0)) }.getOrNull() } }.awaitAll()
+                    }
+                    addonRows.value = loaded.filterNotNull().filter { it.items.isNotEmpty() }
+                }
+            }
+        }
+    }
 
     init { refresh() }
 
@@ -91,6 +116,8 @@ class HomeViewModel(
     }
 
     fun toggleWatchlist(title: Title) { viewModelScope.launch { library.toggleWatchlist(title) } }
+
+    private companion object { const val MAX_ADDON_ROWS = 12 }
 
     private suspend fun load(feed: Feed): List<Title>? = runCatching { metadata.feed(feed) }.getOrNull()
 }

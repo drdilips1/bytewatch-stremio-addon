@@ -53,7 +53,7 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 2 | Media3 player, local files (SAF), direct URLs, resume, history, gestures, PiP | **Done** |
 | 3 | TMDB adapter (user key), cast/crew, similar titles, collections, richer series data | |
 | 4 | Source adapters: SMB, WebDAV, Jellyfin, Emby, Plex (official APIs), M3U | |
-| 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens; Stremio-compatible add-ons | Real-Debrid + add-on streams done |
+| 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens; Stremio-compatible add-ons | Real-Debrid, TorBox, add-on streams and catalogs done; AllDebrid/Premiumize next |
 | 6 | Subtitle styling/delay/providers, recommendations, Mood Cinema 2.0, skip intro where chapters exist | |
 | 7 | Testing, accessibility, performance, signed production build | |
 

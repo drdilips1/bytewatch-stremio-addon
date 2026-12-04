@@ -118,6 +118,9 @@ fun HomeContent(
         if (f.trendingSeries.isNotEmpty()) row("series", "Trending Series", f.trendingSeries, onOpen, s.section)
         if (f.newReleases.isNotEmpty()) row("new", "New This Year", f.newReleases, onOpen, s.section)
         if (f.topRated.isNotEmpty()) row("top", "All-Time Greats", f.topRated, onOpen, s.section, "The highest rated films")
+        state.addonRows.forEach { r ->
+            row("addon-" + r.catalog.key, r.catalog.name, r.items, onOpen, s.section, "From ${r.catalog.addonName}")
+        }
     }
 }
 

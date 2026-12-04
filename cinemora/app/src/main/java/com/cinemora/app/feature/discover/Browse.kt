@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cinemora.app.core.data.addons.AddonCatalog
+import com.cinemora.app.core.data.addons.AddonRepository
 import com.cinemora.app.core.data.metadata.Feed
 import com.cinemora.app.core.data.metadata.MetadataProvider
 import com.cinemora.app.core.design.Cinemora
@@ -59,6 +61,7 @@ data class BrowseSpec(val type: TitleType, val kind: String, val value: String) 
             "new" -> "New ${type.label}"
             "decade" -> "${type.label} of the ${value}s"
             "mood" -> Mood.entries.firstOrNull { it.name == value }?.title ?: value
+            "addon" -> AddonCatalog.keyParts(value)?.first() ?: "Add-on"
             else -> "$value ${type.label}"
         }
 
@@ -80,10 +83,14 @@ data class BrowseState(
 )
 
 /** Pages through one or more feeds, interleaving them and dropping duplicates. */
-class BrowseViewModel(private val metadata: MetadataProvider, val spec: BrowseSpec) : ViewModel() {
+class BrowseViewModel(private val metadata: MetadataProvider, val spec: BrowseSpec, private val addons: AddonRepository? = null) : ViewModel() {
     private val _state = MutableStateFlow(BrowseState())
     val state: StateFlow<BrowseState> = _state
-    private val feeds = spec.feeds()
+    /** For an add-on catalog page: the catalog, rebuilt from the route. */
+    private val addonCatalog: AddonCatalog? = if (spec.kind == "addon") AddonCatalog.keyParts(spec.value)?.let { (name, id, type, url) ->
+        AddonCatalog(url, "", TitleType.from(type), id, name, supportsSkip = true)
+    } else null
+    private val feeds = if (addonCatalog != null) listOf(Feed.Popular(spec.type)) else spec.feeds()
     private val skips = IntArray(feeds.size)
     private val exhausted = BooleanArray(feeds.size)
 
@@ -97,7 +104,13 @@ class BrowseViewModel(private val metadata: MetadataProvider, val spec: BrowseSp
             try {
                 val pages = coroutineScope {
                     feeds.indices.map { i ->
-                        async { if (exhausted[i]) emptyList() else metadata.feed(feeds[i], skips[i]) }
+                        async {
+                            when {
+                                exhausted[i] -> emptyList()
+                                addonCatalog != null && addons != null -> addons.catalogPage(addonCatalog, skips[i])
+                                else -> metadata.feed(feeds[i], skips[i])
+                            }
+                        }
                     }.awaitAll()
                 }
                 pages.forEachIndexed { i, p -> skips[i] += p.size; if (p.isEmpty()) exhausted[i] = true }

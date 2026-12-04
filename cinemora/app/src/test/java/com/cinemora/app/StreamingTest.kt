@@ -201,4 +201,127 @@ class StreamingTest {
         assertEquals(3, RealDebrid.pickFile(files, null, "sample.mkv", null)!!.id)
     }
 
+
+    // ---------- v0.5: TorBox, catalogs, actions, cleanup ----------
+
+    private fun tb(secrets: MemorySecretStore = MemorySecretStore()) =
+        com.cinemora.app.core.data.debrid.TorBox(http, secrets, server.url("").toString().trimEnd('/'), pollMs = 10)
+
+    private fun env(data: String) = json("""{"success":true,"error":null,"detail":"ok","data":$data}""")
+
+    @Test fun torBoxConnectsWithVerifiedKey() = runBlocking {
+        routes = { r -> if (r.path == "/v1/api/user/me") env("""{"email":"viewer@example.com","plan":2,"premium_expires_at":"2027-02-01T00:00:00Z"}""") else MockResponse().setResponseCode(404) }
+        val secrets = MemorySecretStore()
+        val t = tb(secrets)
+        t.connect("  abcdef0123456789abcdef  ")
+        assertEquals("abcdef0123456789abcdef", secrets.get("tb_key"))
+        assertEquals("Bearer abcdef0123456789abcdef", requests.last().getHeader("Authorization"))
+        val u = (t.account.value as DebridAccount.Connected).user!!
+        assertEquals("Pro", u.plan); assertEquals("2027-02-01", u.expiration)
+    }
+
+    @Test fun torBoxRejectedKeyIsNotSaved() = runBlocking {
+        routes = { MockResponse().setResponseCode(401).setBody("""{"success":false,"error":"BAD_TOKEN","detail":"Invalid token","data":null}""") }
+        val secrets = MemorySecretStore()
+        assertTrue(runCatching { tb(secrets).connect("x".repeat(36)) }.isFailure)
+        assertNull(secrets.get("tb_key"))
+    }
+
+    @Test fun torBoxReportsCachedHashes() = runBlocking {
+        routes = { env("""[{"name":"A","size":1,"hash":"AAAA"},{"name":"B","size":2,"hash":"bbbb"}]""") }
+        val t = tb(MemorySecretStore().apply { put("tb_key", "KEY") })
+        assertEquals(setOf("aaaa", "bbbb"), t.cachedHashes(listOf("AAAA", "bbbb", "cccc")))
+        assertTrue(requests.last().path!!.startsWith("/v1/api/torrents/checkcached?hash=aaaa,bbbb,cccc&format=list"))
+    }
+
+    @Test fun torBoxResolvesTorrent() = runBlocking {
+        var polls = 0
+        routes = { r ->
+            val p = r.path!!
+            when {
+                p == "/v1/api/torrents/createtorrent" -> env("""{"torrent_id":77,"hash":"h","auth_id":"a"}""")
+                p.startsWith("/v1/api/torrents/mylist?id=77") -> if (++polls < 2)
+                    env("""{"id":77,"download_state":"downloading","progress":0.5,"download_finished":false,"download_present":false,"files":[]}""")
+                    else env("""{"id":77,"download_state":"cached","progress":1,"download_finished":true,"download_present":true,
+                        "files":[{"id":0,"name":"Show/Show.S01E01.mkv","size":800},{"id":1,"name":"Show/Show.S01E02.mkv","size":900},{"id":2,"name":"Show/sample.mkv","size":5}]}""")
+                p.startsWith("/v1/api/torrents/requestdl") -> env("\"https://store.torbox.app/dl/xyz\"")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val progress = mutableListOf<ResolveProgress>()
+        val url = tb(MemorySecretStore().apply { put("tb_key", "KEY") }).resolveTorrent("a".repeat(40), null, null, 1 to 2) { progress += it }
+        assertEquals("https://store.torbox.app/dl/xyz", url)
+        val create = requests.first { it.path == "/v1/api/torrents/createtorrent" }
+        assertTrue(create.getHeader("Content-Type")!!.startsWith("multipart/form-data"))
+        assertTrue(create.body.readUtf8().contains("magnet:?xt=urn:btih:" + "a".repeat(40)))
+        assertTrue(requests.last().path!!.contains("torrent_id=77&file_id=1"))
+        assertTrue(progress.any { it is ResolveProgress.Downloading && it.percent == 50 })
+    }
+
+    @Test fun torBoxDeletesFailedTorrent() = runBlocking {
+        routes = { r ->
+            when {
+                r.path == "/v1/api/torrents/createtorrent" -> env("""{"torrent_id":5}""")
+                r.path!!.startsWith("/v1/api/torrents/mylist") -> env("""{"id":5,"download_state":"error","progress":0,"files":[]}""")
+                r.path == "/v1/api/torrents/controltorrent" -> env("null")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        assertTrue(runCatching { tb(MemorySecretStore().apply { put("tb_key", "KEY") }).resolveTorrent("b".repeat(40), null, null, null) {} }.isFailure)
+        val del = requests.first { it.path == "/v1/api/torrents/controltorrent" }.body.readUtf8()
+        assertEquals("""{"torrent_id":5,"operation":"delete","all":false}""", del)
+    }
+
+    @Test fun realDebridDeletesFailedTorrentAndExplainsBlocks() = runBlocking {
+        routes = { r ->
+            when {
+                r.path == "/rest/1.0/torrents/addMagnet" -> json("""{"id":"T9"}""")
+                r.path == "/rest/1.0/torrents/info/T9" -> json("""{"id":"T9","status":"downloaded","progress":100,"files":[{"id":1,"path":"/a.mkv","bytes":9,"selected":1}],"links":["https://real-debrid.com/d/X"]}""")
+                r.path == "/rest/1.0/unrestrict/link" -> MockResponse().setResponseCode(451).setBody("""{"error":"infringing_file","error_code":35}""")
+                r.path == "/rest/1.0/torrents/delete/T9" -> MockResponse().setResponseCode(204)
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val e = runCatching { rd(MemorySecretStore().apply { put("rd_access", "TOKEN") }).resolveTorrent("c".repeat(40), null, null, null) {} }.exceptionOrNull()!!
+        assertTrue(e.message!!.contains("Try another stream"))
+        assertTrue(requests.any { it.path == "/rest/1.0/torrents/delete/T9" && it.method == "DELETE" })
+    }
+
+    @Test fun addonCatalogsAndDetails() = runBlocking {
+        routes = { r ->
+            val p = r.path!!
+            when {
+                p == "/an/manifest.json" -> json("""{"id":"org.anime","name":"Anime Hub","version":"1","types":["series","movie"],
+                    "resources":["catalog","meta","stream"],"idPrefixes":["kitsu:"],
+                    "catalogs":[{"type":"series","id":"top","name":"Top Anime","extra":[{"name":"skip"},{"name":"genre"}]},
+                                {"type":"series","id":"search","name":"Search","extra":[{"name":"search","isRequired":true}]},
+                                {"type":"channel","id":"tv","name":"TV"}]}""")
+                p == "/an/catalog/series/top.json" -> json("""{"metas":[{"id":"kitsu:1","type":"series","name":"Cowboy","poster":"https://p/1.jpg"}]}""")
+                p == "/an/catalog/series/top/skip=1.json" -> json("""{"metas":[{"id":"kitsu:2","type":"series","name":"Bebop"}]}""")
+                p == "/an/meta/series/kitsu:1.json" -> json("""{"meta":{"id":"kitsu:1","type":"series","name":"Cowboy","description":"Space","videos":[{"id":"kitsu:1:1:1","season":1,"episode":1,"name":"Asteroid"}]}}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val repo = AddonRepository(MemoryAddonDao(), http)
+        repo.install(server.url("/an/manifest.json").toString())
+        val cats = repo.catalogs.first()
+        assertEquals(listOf("Top Anime"), cats.map { it.name }) // required-search and non-film types are skipped
+        assertEquals("Cowboy", repo.catalogPage(cats[0], 0).single().name)
+        assertEquals("Bebop", repo.catalogPage(cats[0], 1).single().name)
+        val d = repo.details(TitleType.Series, "kitsu:1")!!
+        assertEquals("Space", d.title.overview)
+        assertEquals("kitsu:1:1:1", d.episodes.single().id)
+        assertNull(repo.details(TitleType.Series, "tt123")) // add-on only serves kitsu ids
+        assertEquals(cats[0], com.cinemora.app.core.data.addons.AddonCatalog.keyParts(cats[0].key)!!.let { (n, id, t, u) ->
+            cats[0].copy(name = n, id = id, type = TitleType.from(t), addonUrl = u) })
+    }
+
+    @Test fun recognisesActionEntries() {
+        val repo = AddonRepository(MemoryAddonDao(), http)
+        val streams = repo.parseStreams("Comet", """{"streams":[
+            {"name":"[TB🔄] Comet\nSync","description":"Sync debrid account library now.\nSelect this stream, then retry this title in a few seconds.","url":"https://comet.example/sync"},
+            {"name":"[TB⚡] Comet 2160p","description":"Film.2160p.mkv","url":"https://comet.example/play/1"}]}""")
+        assertTrue(streams[0].isAction)
+        assertTrue(!streams[1].isAction)
+    }
 }

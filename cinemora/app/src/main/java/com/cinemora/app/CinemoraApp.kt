@@ -11,6 +11,8 @@ import okio.Path.Companion.toOkioPath
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.cinemora.app.core.data.addons.AddonRepository
 import com.cinemora.app.core.data.debrid.RealDebrid
+import com.cinemora.app.core.data.debrid.TorBox
+import com.cinemora.app.core.data.debrid.DebridRegistry
 import com.cinemora.app.core.security.KeystoreSecretStore
 import com.cinemora.app.core.security.SecretStore
 import com.cinemora.app.core.data.library.CinemoraDatabase
@@ -35,6 +37,8 @@ class AppContainer(context: Context) {
     val addons = AddonRepository(db.addons(), http)
     private val secrets: SecretStore = KeystoreSecretStore(context)
     val realDebrid = RealDebrid(http, secrets)
+    val torBox = TorBox(http, secrets)
+    val debrid = DebridRegistry(listOf(realDebrid, torBox))
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)

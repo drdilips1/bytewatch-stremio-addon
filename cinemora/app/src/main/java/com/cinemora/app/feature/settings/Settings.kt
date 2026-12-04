@@ -87,6 +87,7 @@ class SettingsViewModel(
     }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setThemeMode(m) } }
     fun setAccent(a: Accent) { viewModelScope.launch { settings.setAccent(a) } }
+    fun setPreferredDebrid(id: String) { viewModelScope.launch { settings.setPreferredDebrid(id) } }
     fun setSubtitles(st: SubtitleStyle) { viewModelScope.launch { settings.setSubtitleStyle(st) } }
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
 }
@@ -114,6 +115,11 @@ fun SettingsContent(
     onTestImages: () -> Unit = {},
     onDismissDiagnostic: () -> Unit = {},
     debridStatus: String = "Not connected",
+    torBoxStatus: String = "Not connected",
+    onTorBox: () -> Unit = {},
+    /** Shown only when both services are connected. */
+    bothDebridConnected: Boolean = false,
+    onPreferredDebrid: (String) -> Unit = {},
     addonCount: Int = 0,
     onDebrid: () -> Unit = {},
     onAddons: () -> Unit = {},
@@ -141,6 +147,17 @@ fun SettingsContent(
         item {
             SettingsCard("Streaming") {
                 NavRow("Real-Debrid", debridStatus, onDebrid)
+                Divider()
+                NavRow("TorBox", torBoxStatus, onTorBox)
+                if (bothDebridConnected) {
+                    Divider()
+                    Label("Use for torrents")
+                    Segmented(
+                        listOf("rd", "tb"), if (state.preferredDebrid == "tb") "tb" else "rd",
+                        { if (it == "rd") "Real-Debrid" else "TorBox" }, onPreferredDebrid,
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
+                }
                 Divider()
                 NavRow("Add-ons", if (addonCount == 0) "Stremio & Nuvio compatible · none installed" else "$addonCount installed", onAddons)
             }

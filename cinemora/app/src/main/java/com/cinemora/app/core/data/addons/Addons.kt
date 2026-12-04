@@ -5,6 +5,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import com.cinemora.app.core.data.metadata.CinemetaProvider
+import com.cinemora.app.core.model.Title
+import com.cinemora.app.core.model.TitleDetails
 import com.cinemora.app.core.model.TitleType
 import com.cinemora.app.core.network.getText
 import kotlinx.coroutines.async
@@ -60,6 +63,9 @@ interface AddonDao {
 
 data class AddonResource(val name: String, val types: List<String>?, val idPrefixes: List<String>?)
 
+/** A catalog an add-on offers (e.g. "Popular anime"). Only those needing no required filter are used. */
+data class AddonCatalogDef(val type: String, val id: String, val name: String, val supportsSkip: Boolean)
+
 data class AddonManifest(
     val id: String,
     val name: String,
@@ -70,6 +76,7 @@ data class AddonManifest(
     val idPrefixes: List<String>?,
     val resources: List<AddonResource>,
     val configurable: Boolean,
+    val catalogs: List<AddonCatalogDef> = emptyList(),
 ) {
     /** Whether this add-on offers [resource] (e.g. "stream") for this type and id, per the Stremio protocol. */
     fun serves(resource: String, type: String, id: String): Boolean {
@@ -104,10 +111,30 @@ data class AddonStream(
     val subtitles: List<StreamSubtitle>,
 ) {
     val label: String get() = name?.replace('\n', ' ')?.trim().orEmpty().ifEmpty { addonName }
+
+    /**
+     * Some add-ons (e.g. Comet's "Sync debrid account library") list an action as if it were a stream.
+     * Recognised by its wording; opening its URL performs the action, there is nothing to watch.
+     */
+    val isAction: Boolean get() = url != null && ACTION.containsMatchIn("${name.orEmpty()} ${description.orEmpty()}")
+
+    private companion object { val ACTION = Regex("(?i)\\bsync\\b.{0,40}\\b(library|account)\\b|\\b(library|account)\\b.{0,40}\\bsync") }
+}
+
+/** A browsable catalog from an installed add-on, for Home rows and Discover. */
+data class AddonCatalog(val addonUrl: String, val addonName: String, val type: TitleType, val id: String, val name: String, val supportsSkip: Boolean) {
+    /** Encodes this catalog for a navigation route. */
+    val key: String get() = listOf(name, id, type.key, addonUrl).joinToString(SEP)
+    companion object {
+        const val SEP = "\u001F"
+        fun keyParts(key: String): List<String>? = key.split(SEP).takeIf { it.size == 4 }
+    }
 }
 
 /** Streams from one add-on: loading, failed or done. */
 data class AddonStreams(val addonName: String, val loading: Boolean, val streams: List<AddonStream> = emptyList(), val error: String? = null)
+
+private const val CINEMETA_ID = "com.linvo.cinemeta"
 
 class AddonRepository(private val dao: AddonDao, private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -174,6 +201,34 @@ class AddonRepository(private val dao: AddonDao, private val http: OkHttpClient)
         }
     }
 
+    /** Browsable movie/series catalogs of enabled add-ons, in add-on order. Cinemeta's are skipped (Home has them). */
+    val catalogs: Flow<List<AddonCatalog>> = addons.map { list ->
+        list.filter { it.entry.enabled && it.manifest.id != CINEMETA_ID }.flatMap { a ->
+            a.manifest.catalogs.mapNotNull { c ->
+                val type = when (c.type) { "movie" -> TitleType.Movie; "series" -> TitleType.Series; else -> return@mapNotNull null }
+                AddonCatalog(a.url, a.manifest.name, type, c.id, c.name, c.supportsSkip)
+            }
+        }
+    }
+
+    private fun provider(addonUrl: String, name: String) = CinemetaProvider(http, addonUrl.removeSuffix("/manifest.json").trimEnd('/'), name)
+
+    suspend fun catalogPage(c: AddonCatalog, skip: Int): List<Title> {
+        if (skip > 0 && !c.supportsSkip) return emptyList()
+        return withTimeout(20_000) { provider(c.addonUrl, c.addonName).catalog(c.type, c.id, if (skip > 0) listOf("skip=$skip") else emptyList()) }
+    }
+
+    /** Details from the first enabled add-on that serves "meta" for this id (for ids Cinemeta doesn't know). */
+    suspend fun details(type: TitleType, id: String): TitleDetails? {
+        val addon = addons.first().firstOrNull { it.entry.enabled && it.manifest.serves("meta", type.key, id) } ?: return null
+        return withTimeout(20_000) { provider(addon.url, addon.manifest.name).details(type, id) }
+    }
+
+    /** Opens an action "stream" (see [AddonStream.isAction]) without downloading anything. */
+    suspend fun triggerAction(url: String) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        http.newCall(okhttp3.Request.Builder().url(url).header("Range", "bytes=0-0").build()).execute().use { it.code }
+    }
+
     fun parseManifest(text: String): AddonManifest {
         val o = json.parseToJsonElement(text).jsonObject
         val types = o.strings("types")
@@ -194,6 +249,14 @@ class AddonRepository(private val dao: AddonDao, private val http: OkHttpClient)
             idPrefixes = o.stringsOrNull("idPrefixes"),
             resources = resources,
             configurable = ((o["behaviorHints"] as? JsonObject)?.get("configurable") as? JsonPrimitive)?.booleanOrNull == true,
+            catalogs = (o["catalogs"] as? JsonArray).orEmpty().mapNotNull { el ->
+                val c = el as? JsonObject ?: return@mapNotNull null
+                val extras = (c["extra"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                val required = c.strings("extraRequired") + extras.filter { (it["isRequired"] as? JsonPrimitive)?.booleanOrNull == true }.mapNotNull { it.str("name") }
+                if (required.isNotEmpty()) return@mapNotNull null // needs a search term or filter: not a browsable row
+                val supported = c.strings("extraSupported") + extras.mapNotNull { it.str("name") }
+                AddonCatalogDef(c.str("type") ?: return@mapNotNull null, c.str("id") ?: return@mapNotNull null, c.str("name") ?: c.str("id")!!, "skip" in supported)
+            },
         )
     }
 

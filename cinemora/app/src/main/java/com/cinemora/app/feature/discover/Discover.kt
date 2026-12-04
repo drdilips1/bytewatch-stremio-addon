@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cinemora.app.core.data.addons.AddonCatalog
 import com.cinemora.app.core.data.metadata.MetadataProvider
 import com.cinemora.app.core.design.Cinemora
 import com.cinemora.app.core.design.components.EmptyState
@@ -129,6 +130,7 @@ fun DiscoverContent(
     onType: (TitleType) -> Unit,
     onBrowse: (BrowseSpec) -> Unit,
     onOpen: (Title) -> Unit,
+    addonCatalogs: List<AddonCatalog> = emptyList(),
 ) {
     val s = Cinemora.spacing
     LazyColumn(
@@ -172,6 +174,14 @@ fun DiscoverContent(
                 listOf("Popular" to "popular", "Top Rated" to "top", "New" to "new").forEach { (label, kind) ->
                     ExploreTile(label, Modifier.weight(1f)) { onBrowse(BrowseSpec(state.type, kind, "")) }
                 }
+            }
+        }
+        val fromAddons = addonCatalogs.filter { it.type == state.type }
+        if (fromAddons.isNotEmpty()) item {
+            Spacer(Modifier.height(s.section))
+            SectionHeader("From your add-ons")
+            FlowRow(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                fromAddons.forEach { c -> Pill("${c.name} · ${c.addonName}", onClick = { onBrowse(BrowseSpec(c.type, "addon", c.key)) }) }
             }
         }
         item {

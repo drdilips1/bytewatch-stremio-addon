@@ -44,6 +44,8 @@ import com.cinemora.app.feature.addons.AddonsContent
 import com.cinemora.app.feature.addons.AddonsViewModel
 import com.cinemora.app.feature.debrid.RealDebridContent
 import com.cinemora.app.feature.debrid.RealDebridViewModel
+import com.cinemora.app.feature.debrid.TorBoxContent
+import com.cinemora.app.feature.debrid.TorBoxViewModel
 import com.cinemora.app.feature.streams.StreamEvent
 import com.cinemora.app.feature.streams.StreamsSheet
 import com.cinemora.app.feature.streams.StreamsViewModel
@@ -108,14 +110,15 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
             popEnterTransition = { fadeIn(tween(220)) }, popExitTransition = { fadeOut(tween(160)) },
         ) {
             composable(Tab.Home.route) {
-                val vm = viewModel { HomeViewModel(container.metadata, container.library, container.playback) }
+                val vm = viewModel { HomeViewModel(container.metadata, container.library, container.playback, container.addons) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 HomeContent(state, padding, open, vm::toggleWatchlist, vm::refresh) { play(it.toPlayable()) }
             }
             composable(Tab.Discover.route) {
                 val vm = viewModel { DiscoverViewModel(container.metadata) }
                 val state by vm.state.collectAsStateWithLifecycle()
-                DiscoverContent(state, vm.genres, padding, vm::setQuery, vm::setType, browse, open)
+                val catalogs by container.addons.catalogs.collectAsStateWithLifecycle(emptyList())
+                DiscoverContent(state, vm.genres, padding, vm::setQuery, vm::setType, browse, open, catalogs)
             }
             composable(Tab.Watch.route) {
                 val vm = viewModel { WatchViewModel(container.playback) }
@@ -132,6 +135,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val state by vm.state.collectAsStateWithLifecycle()
                 val diagnostic by vm.diagnostic.collectAsStateWithLifecycle()
                 val account by container.realDebrid.account.collectAsStateWithLifecycle()
+                val tbAccount by container.torBox.account.collectAsStateWithLifecycle()
                 val addons by container.addons.addons.collectAsStateWithLifecycle(emptyList())
                 SettingsContent(
                     state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary,
@@ -140,6 +144,13 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                         is DebridAccount.Connected -> a.user?.let { "Connected as ${it.username}" } ?: "Connected"
                         DebridAccount.Disconnected -> "Not connected"
                     },
+                    torBoxStatus = when (val a = tbAccount) {
+                        is DebridAccount.Connected -> a.user?.let { "Connected as ${it.username}" } ?: "Connected"
+                        DebridAccount.Disconnected -> "Not connected"
+                    },
+                    onTorBox = { nav.navigate("torbox") },
+                    bothDebridConnected = account is DebridAccount.Connected && tbAccount is DebridAccount.Connected,
+                    onPreferredDebrid = vm::setPreferredDebrid,
                     addonCount = addons.size,
                     onDebrid = { nav.navigate("debrid") },
                     onAddons = { nav.navigate("addons") },
@@ -149,9 +160,9 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
             composable("details/{type}/{id}") { e ->
                 val type = TitleType.from(e.arguments?.getString("type").orEmpty())
                 val id = e.arguments?.getString("id").orEmpty()
-                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id) }
+                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons) }
                 val state by vm.state.collectAsStateWithLifecycle()
-                val streamsVm = viewModel { StreamsViewModel(container.addons, container.realDebrid) }
+                val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings) }
                 val streams by streamsVm.state.collectAsStateWithLifecycle()
                 LaunchedEffect(streamsVm) {
                     streamsVm.events.collect { ev ->
@@ -190,13 +201,18 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onUseToken = vm::useToken, onSignOut = vm::signOut,
                 )
             }
+            composable("torbox") {
+                val vm = viewModel { TorBoxViewModel(container.torBox) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                TorBoxContent(state, padding, { nav.popBackStack() }, vm::connect, vm::signOut)
+            }
             composable("browse/{type}/{kind}/{value}") { e ->
                 val spec = BrowseSpec(
                     TitleType.from(e.arguments?.getString("type").orEmpty()),
                     e.arguments?.getString("kind").orEmpty(),
                     e.arguments?.getString("value").orEmpty().let { if (it == "-") "" else it },
                 )
-                val vm = viewModel { BrowseViewModel(container.metadata, spec) }
+                val vm = viewModel { BrowseViewModel(container.metadata, spec, container.addons) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 BrowseContent(spec.title, state, padding, { nav.popBackStack() }, open, vm::loadMore, vm::loadMore)
             }

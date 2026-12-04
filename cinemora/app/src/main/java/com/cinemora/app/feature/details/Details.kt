@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cinemora.app.core.data.addons.AddonRepository
 import com.cinemora.app.core.data.library.LibraryEntry
 import com.cinemora.app.core.data.library.LibraryRepository
 import com.cinemora.app.core.data.metadata.MetadataProvider
@@ -86,6 +87,7 @@ class DetailsViewModel(
     private val library: LibraryRepository,
     private val type: TitleType,
     private val id: String,
+    private val addons: AddonRepository? = null,
 ) : ViewModel() {
     private val loaded = MutableStateFlow(DetailsState())
     val state: StateFlow<DetailsState> = combine(loaded, library.state(id)) { s, e -> s.copy(entry = e) }
@@ -97,11 +99,19 @@ class DetailsViewModel(
         loaded.value = DetailsState(loading = true)
         viewModelScope.launch {
             loaded.value = try {
-                DetailsState(loading = false, details = metadata.details(type, id))
+                DetailsState(loading = false, details = fetch())
             } catch (e: Exception) {
                 DetailsState(loading = false, error = e.message ?: "Network error")
             }
         }
+    }
+
+    /** Cinemeta knows IMDb ids; titles from add-on catalogs (e.g. kitsu:…) get details from the add-on itself. */
+    private suspend fun fetch(): TitleDetails {
+        if (id.startsWith("tt")) {
+            return try { metadata.details(type, id) } catch (e: Exception) { addons?.details(type, id) ?: throw e }
+        }
+        return addons?.details(type, id) ?: throw IllegalStateException("None of your add-ons provides details for this title")
     }
 
     fun toggleWatchlist() { state.value.details?.title?.let { viewModelScope.launch { library.toggleWatchlist(it) } } }

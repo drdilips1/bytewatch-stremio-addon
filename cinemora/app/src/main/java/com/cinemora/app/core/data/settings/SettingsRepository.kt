@@ -26,6 +26,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.Dark,
     val accent: Accent = Accent.Gold,
     val subtitles: SubtitleStyle = SubtitleStyle(),
+    /** Which debrid service to use for torrents when more than one is connected ("rd" / "tb"). */
+    val preferredDebrid: String? = null,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -36,6 +38,7 @@ class SettingsRepository(private val context: Context) {
     private val subSizeKey = stringPreferencesKey("sub_size")
     private val subColorKey = stringPreferencesKey("sub_color")
     private val subEdgeKey = stringPreferencesKey("sub_edge")
+    private val debridKey = stringPreferencesKey("debrid_pref")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
@@ -46,11 +49,13 @@ class SettingsRepository(private val context: Context) {
                 color = SubtitleColor.entries.firstOrNull { it.name == p[subColorKey] } ?: SubtitleColor.White,
                 edge = SubtitleEdge.entries.firstOrNull { it.name == p[subEdgeKey] } ?: SubtitleEdge.Shadow,
             ),
+            preferredDebrid = p[debridKey],
         )
     }
 
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[themeKey] = mode.name } }
     suspend fun setAccent(accent: Accent) { context.dataStore.edit { it[accentKey] = accent.name } }
+    suspend fun setPreferredDebrid(id: String) { context.dataStore.edit { it[debridKey] = id } }
     suspend fun setSubtitleStyle(s: SubtitleStyle) {
         context.dataStore.edit { it[subSizeKey] = s.size.name; it[subColorKey] = s.color.name; it[subEdgeKey] = s.edge.name }
     }

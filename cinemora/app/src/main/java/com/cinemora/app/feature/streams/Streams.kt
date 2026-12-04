@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,7 +37,9 @@ import androidx.lifecycle.viewModelScope
 import com.cinemora.app.core.data.addons.AddonRepository
 import com.cinemora.app.core.data.addons.AddonStream
 import com.cinemora.app.core.data.addons.AddonStreams
-import com.cinemora.app.core.data.debrid.RealDebrid
+import com.cinemora.app.core.data.debrid.DebridRegistry
+import com.cinemora.app.core.data.debrid.DebridService
+import com.cinemora.app.core.data.settings.SettingsRepository
 import com.cinemora.app.core.data.debrid.ResolveProgress
 import com.cinemora.app.core.model.TitleType
 import com.cinemora.app.core.player.Playable
@@ -60,16 +63,27 @@ data class StreamsState(
     val target: StreamTarget? = null,
     val groups: List<AddonStreams> = emptyList(),
     val hasStreamAddons: Boolean = true,
-    val debridConnected: Boolean = false,
+    /** Name of the debrid service torrents will go through, or null if none is connected. */
+    val debridName: String? = null,
+    /** Hashes the debrid service says are cached, or null when it can't tell (Real-Debrid). */
+    val cached: Set<String>? = null,
     val resolve: ResolveState? = null,
-)
+    /** Shown after an action entry (e.g. a library sync) was opened. */
+    val notice: String? = null,
+) {
+    val debridConnected: Boolean get() = debridName != null
+}
 
 sealed interface StreamEvent {
     data class Play(val playable: Playable) : StreamEvent
     data class Open(val url: String) : StreamEvent
 }
 
-class StreamsViewModel(private val addons: AddonRepository, private val debrid: RealDebrid) : ViewModel() {
+class StreamsViewModel(
+    private val addons: AddonRepository,
+    private val debrid: DebridRegistry,
+    private val settings: SettingsRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow(StreamsState())
     val state: StateFlow<StreamsState> = _state
     private val _events = Channel<StreamEvent>(Channel.BUFFERED)
@@ -77,13 +91,23 @@ class StreamsViewModel(private val addons: AddonRepository, private val debrid: 
     private var loadJob: Job? = null
     private var resolveJob: Job? = null
 
-    fun open(target: StreamTarget) {
+    private suspend fun service(): DebridService? = debrid.active(settings.settings.first().preferredDebrid)
+
+    fun open(target: StreamTarget, notice: String? = null) {
         loadJob?.cancel()
-        _state.value = StreamsState(target = target, debridConnected = debrid.isConnected)
         loadJob = viewModelScope.launch {
+            val svc = service()
+            _state.value = StreamsState(target = target, debridName = svc?.name, notice = notice)
             val any = addons.addons.first().any { it.entry.enabled && "stream" in it.manifest.resourceNames }
             if (!any) { _state.value = _state.value.copy(hasStreamAddons = false); return@launch }
-            addons.streams(target.type, target.videoId).collect { groups -> _state.value = _state.value.copy(groups = groups) }
+            var groups = emptyList<AddonStreams>()
+            addons.streams(target.type, target.videoId).collect { g -> groups = g; _state.value = _state.value.copy(groups = g) }
+            // Once every add-on has answered, ask the debrid service which torrents are cached (TorBox can say).
+            val hashes = groups.flatMap { it.streams }.filter { it.url == null }.mapNotNull { it.infoHash }
+            if (svc != null && hashes.isNotEmpty()) {
+                val cached = runCatching { svc.cachedHashes(hashes) }.getOrNull()
+                _state.value = _state.value.copy(cached = cached)
+            }
         }
     }
 
@@ -95,6 +119,7 @@ class StreamsViewModel(private val addons: AddonRepository, private val debrid: 
     fun pick(stream: AddonStream) {
         val target = _state.value.target ?: return
         when {
+            stream.isAction -> runAction(target, stream)
             stream.url != null -> play(target, stream, stream.url)
             stream.infoHash != null -> resolveTorrent(target, stream)
             stream.ytId != null -> viewModelScope.launch { _events.send(StreamEvent.Open("https://www.youtube.com/watch?v=${stream.ytId}")) }
@@ -107,22 +132,42 @@ class StreamsViewModel(private val addons: AddonRepository, private val debrid: 
         _state.value = _state.value.copy(resolve = null)
     }
 
-    private fun resolveTorrent(target: StreamTarget, stream: AddonStream) {
-        if (!debrid.isConnected) {
-            _state.value = _state.value.copy(resolve = ResolveState.Failed("Torrent streams play through Real-Debrid. Connect your account in Settings → Real-Debrid."))
-            return
-        }
+    /** Opens an action entry's URL (it performs e.g. a library sync), then reloads the list. */
+    private fun runAction(target: StreamTarget, stream: AddonStream) {
         resolveJob?.cancel()
-        _state.value = _state.value.copy(resolve = ResolveState.Working("Sending to Real-Debrid…"))
+        _state.value = _state.value.copy(resolve = ResolveState.Working("${stream.label.ifEmpty { "Running" }}…"))
         resolveJob = viewModelScope.launch {
             try {
-                val url = debrid.resolveTorrent(stream.infoHash!!, stream.fileIdx, stream.filename, target.episode) { p ->
+                addons.triggerAction(stream.url!!)
+                kotlinx.coroutines.delay(4000) // the add-on needs a moment before its list reflects the sync
+                _state.value = _state.value.copy(resolve = null)
+                open(target, notice = "Synced. The list has been refreshed.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(resolve = ResolveState.Failed("${stream.addonName} didn't respond: ${e.message ?: "network error"}"))
+            }
+        }
+    }
+
+    private fun resolveTorrent(target: StreamTarget, stream: AddonStream) {
+        resolveJob?.cancel()
+        resolveJob = viewModelScope.launch {
+            val svc = service()
+            if (svc == null) {
+                _state.value = _state.value.copy(resolve = ResolveState.Failed("Torrent streams play through a debrid account. Connect Real-Debrid or TorBox in Settings → Streaming."))
+                return@launch
+            }
+            val n = svc.name
+            _state.value = _state.value.copy(resolve = ResolveState.Working("Sending to $n…"))
+            try {
+                val url = svc.resolveTorrent(stream.infoHash!!, stream.fileIdx, stream.filename, target.episode) { p ->
                     _state.value = _state.value.copy(
                         resolve = when (p) {
-                            ResolveProgress.Adding -> ResolveState.Working("Sending to Real-Debrid…")
+                            ResolveProgress.Adding -> ResolveState.Working("Sending to $n…")
                             is ResolveProgress.Downloading -> ResolveState.Working(
-                                if (p.status == "downloading") "Real-Debrid is fetching this file. It isn't cached yet, so this can take a while."
-                                else "Real-Debrid: ${p.status.replace('_', ' ')}",
+                                if (p.status == "downloading") "$n is fetching this file. It isn't cached yet, so this can take a while."
+                                else "$n: ${p.status.replace('_', ' ')}",
                                 p.percent.takeIf { p.status == "downloading" },
                             )
                         }
@@ -219,6 +264,9 @@ fun StreamsList(state: StreamsState, onPick: (AddonStream) -> Unit, onManageAddo
                 }
             }
         }
+        if (state.notice != null) {
+            item { Text(state.notice, style = MaterialTheme.typography.bodySmall, color = c.primary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        }
         val hasTorrents = state.groups.any { g -> g.streams.any { it.url == null && it.infoHash != null } }
         if (hasTorrents && !state.debridConnected) {
             item {
@@ -227,7 +275,7 @@ fun StreamsList(state: StreamsState, onPick: (AddonStream) -> Unit, onManageAddo
                         .background(c.primary.copy(alpha = 0.10f)).clickable(onClick = onConnectDebrid).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Torrent streams need Real-Debrid. Tap to connect.", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
+                    Text("Torrent streams need Real-Debrid or TorBox. Tap to connect.", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -243,17 +291,34 @@ fun StreamsList(state: StreamsState, onPick: (AddonStream) -> Unit, onManageAddo
                     }
                 }
             }
-            items(g.streams) { s -> StreamRow(s, state.debridConnected) { onPick(s) } }
+            val actions = g.streams.filter { it.isAction }
+            if (actions.isNotEmpty()) item(key = "a-" + g.addonName) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    actions.forEach { a ->
+                        androidx.compose.material3.AssistChip(
+                            onClick = { onPick(a) },
+                            label = { Text(a.description?.lineSequence()?.firstOrNull()?.trim()?.trimEnd('.')?.ifEmpty { null } ?: a.label, maxLines = 1) },
+                            leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Refresh, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                }
+            }
+            items(g.streams.filter { !it.isAction }) { s -> StreamRow(s, state) { onPick(s) } }
         }
     }
 }
 
 @Composable
-private fun StreamRow(s: AddonStream, debridConnected: Boolean, onClick: () -> Unit) {
+private fun StreamRow(s: AddonStream, state: StreamsState, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val kind = when {
         s.url != null -> null
-        s.infoHash != null -> if (debridConnected) "Torrent · via Real-Debrid" else "Torrent · needs Real-Debrid"
+        s.infoHash != null -> when {
+            state.debridName == null -> "Torrent · needs Real-Debrid or TorBox"
+            state.cached == null -> "Torrent · via ${state.debridName}"
+            s.infoHash in state.cached -> "⚡ Cached on ${state.debridName}"
+            else -> "Not cached · ${state.debridName} will fetch it first"
+        }
         s.ytId != null -> "YouTube"
         else -> "Opens in browser"
     }

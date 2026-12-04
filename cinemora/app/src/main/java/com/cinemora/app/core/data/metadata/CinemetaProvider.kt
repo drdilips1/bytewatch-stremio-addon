@@ -19,13 +19,16 @@ import java.net.URLEncoder
  * Keyless metadata from Cinemeta (IMDb-based catalogue used by Stremio). Used until the TMDB adapter
  * (Phase 3), which needs the user's own API key. Responses are parsed leniently because field types vary.
  */
-class CinemetaProvider(private val http: OkHttpClient) : MetadataProvider {
-    override val name = "Cinemeta"
+class CinemetaProvider(
+    private val http: OkHttpClient,
+    /** Any Stremio add-on base URL works here: add-on catalogs and meta use the same format. */
+    private val base: String = "https://v3-cinemeta.strem.io",
+    override val name: String = "Cinemeta",
+) : MetadataProvider {
     override val genres = listOf(
         "Action", "Adventure", "Animation", "Biography", "Comedy", "Crime", "Documentary", "Drama", "Family",
         "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller", "War", "Western",
     )
-    private val base = "https://v3-cinemeta.strem.io"
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun feed(feed: Feed, skip: Int): List<Title> {
@@ -65,7 +68,7 @@ class CinemetaProvider(private val http: OkHttpClient) : MetadataProvider {
         )
     }
 
-    private suspend fun catalog(type: TitleType, id: String, extras: List<String>): List<Title> {
+    suspend fun catalog(type: TitleType, id: String, extras: List<String>): List<Title> {
         val path = "$base/catalog/${type.key}/$id" + (if (extras.isEmpty()) "" else "/" + extras.joinToString("&")) + ".json"
         val root = json.parseToJsonElement(http.getText(path)).jsonObject
         return (root["metas"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.toTitle(type) }
@@ -111,5 +114,5 @@ class CinemetaProvider(private val http: OkHttpClient) : MetadataProvider {
         else -> emptyList()
     }
 
-    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20").replace("%3A", ":")
 }

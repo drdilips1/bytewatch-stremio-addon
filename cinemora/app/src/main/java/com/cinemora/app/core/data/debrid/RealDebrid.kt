@@ -30,7 +30,7 @@ data class DeviceCode(
     val expiresAtMs: Long,
 )
 
-data class DebridUser(val username: String, val premium: Boolean, val expiration: String?, val points: Int?)
+data class DebridUser(val username: String, val premium: Boolean, val expiration: String?, val points: Int?, val plan: String? = null)
 
 sealed interface DebridAccount {
     data object Disconnected : DebridAccount
@@ -63,7 +63,9 @@ class RealDebrid(
     private val secrets: SecretStore,
     host: String = "https://api.real-debrid.com",
     private val pollMs: Long = 3000,
-) {
+) : DebridService {
+    override val id = "rd"
+    override val name = "Real-Debrid"
     private val json = Json { ignoreUnknownKeys = true }
     private val oauth = "$host/oauth/v2"
     private val api = "$host/rest/1.0"
@@ -71,8 +73,7 @@ class RealDebrid(
     private val _account = MutableStateFlow<DebridAccount>(
         if (secrets.get(K_ACCESS) != null) DebridAccount.Connected(null, secrets.get(K_REFRESH) == null) else DebridAccount.Disconnected
     )
-    val account: StateFlow<DebridAccount> = _account
-    val isConnected get() = _account.value is DebridAccount.Connected
+    override val account: StateFlow<DebridAccount> = _account
 
     // ---------- sign-in ----------
 
@@ -153,7 +154,7 @@ class RealDebrid(
      * Real-Debrid fetches it and returns a direct link. Nothing is downloaded to the phone.
      * [fileIdx] is the add-on's 0-based index into the torrent's files; [episode] helps when it is missing.
      */
-    suspend fun resolveTorrent(
+    override suspend fun resolveTorrent(
         infoHash: String,
         fileIdx: Int?,
         filename: String?,
@@ -163,6 +164,16 @@ class RealDebrid(
         onProgress(ResolveProgress.Adding)
         val magnet = "magnet:?xt=urn:btih:$infoHash"
         val id = postForm("$api/torrents/addMagnet", mapOf("magnet" to magnet)).str("id") ?: throw DebridException("Real-Debrid didn't accept the torrent")
+        try {
+            return fetchFile(id, fileIdx, filename, episode, onProgress)
+        } catch (e: DebridException) {
+            // Don't leave a failed torrent behind in the user's account. (A cancelled one keeps downloading there.)
+            runCatching { deleteTorrent(id) }
+            throw e
+        }
+    }
+
+    private suspend fun fetchFile(id: String, fileIdx: Int?, filename: String?, episode: Pair<Int, Int>?, onProgress: (ResolveProgress) -> Unit): String {
         var info = torrentInfo(id)
         var waited = 0
         while (info.status == "magnet_conversion" && waited < 60) { delay(pollMs); waited += 2; info = torrentInfo(id) }
@@ -240,7 +251,7 @@ class RealDebrid(
         code == 401 -> "Real-Debrid sign-in expired. Sign in again in Settings."
         code == 403 && err == "permission_denied" -> "Real-Debrid refused this: a premium account is needed."
         code == 503 || err == "hoster_unavailable" -> "Real-Debrid can't reach that host right now."
-        err == "infringing_file" -> "Real-Debrid has blocked this file."
+        err == "infringing_file" -> "Real-Debrid won't serve this torrent (it's blocked on their side). Try another stream."
         err == "too_many_active_downloads" -> "Too many active Real-Debrid downloads. Remove some in your account."
         err != null -> "Real-Debrid: ${err.replace('_', ' ')}"
         else -> "Real-Debrid error (HTTP $code)"
@@ -278,19 +289,11 @@ class RealDebrid(
         private const val K_CLIENT_ID = "rd_client_id"
         private const val K_CLIENT_SECRET = "rd_client_secret"
         private const val K_EXPIRES = "rd_expires"
-        private val VIDEO = Regex("\\.(mkv|mp4|m4v|avi|mov|webm|ts|m2ts|wmv|mpg|mpeg)$", RegexOption.IGNORE_CASE)
 
-        /** Picks the file to stream: the add-on's index, then a filename or SxxEyy match, then the largest video. */
+        /** Picks the file to stream. Real-Debrid file ids are 1-based in torrent order. */
         fun pickFile(files: List<RdFile>, fileIdx: Int?, filename: String?, episode: Pair<Int, Int>?): RdFile? {
-            val videos = files.filter { VIDEO.containsMatchIn(it.path) }.ifEmpty { files }
-            if (filename != null) videos.firstOrNull { it.path.substringAfterLast('/').equals(filename, ignoreCase = true) }?.let { return it }
-            if (fileIdx != null) files.firstOrNull { it.id == fileIdx + 1 }?.takeIf { VIDEO.containsMatchIn(it.path) }?.let { return it }
-            if (episode != null) {
-                val (s, e) = episode
-                val re = Regex("(?i)(s0*${s}[ ._-]*e0*${e}(?!\\d))|(\\b0*${s}x0*${e}(?!\\d))")
-                videos.filter { re.containsMatchIn(it.path) }.maxByOrNull { it.bytes }?.let { return it }
-            }
-            return videos.maxByOrNull { it.bytes }
+            val picked = DebridFiles.pick(files.map { DebridFile(it.id, it.path, it.bytes) }, fileIdx, filename, episode) { it + 1 }
+            return picked?.let { p -> files.first { it.id == p.id } }
         }
     }
 }

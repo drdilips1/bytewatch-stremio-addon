@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: v0.4.1 (Continue Watching covers, in-player subtitle menu)._
+_Last updated: v0.5.0 (TorBox, add-on catalogs, action entries, debrid clean-up)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -17,6 +17,24 @@ _Last updated: v0.4.1 (Continue Watching covers, in-player subtitle menu)._
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.5.0: Phase 5 continued
+- **TorBox** (Settings → Streaming → TorBox): API key verified against /user/me, Keystore-encrypted. Torrent streams
+  resolve through createtorrent → mylist polling → requestdl. Before you pick, checkcached marks streams
+  "⚡ Cached on TorBox" or "Not cached". Failed torrents are deleted (controltorrent). Endpoints, methods and body
+  encodings come from TorBox's SDK API docs. Response field names for the torrent list and user profile could not
+  be confirmed (docs host blocked here), so parsing accepts the likely variants. **Not yet tried against the live API.**
+- `DebridService` interface + `DebridRegistry`. With both services connected, Settings → "Use for torrents"
+  picks one; otherwise the connected one is used.
+- **Add-on catalogs**: browsable movie/series catalogs (no required filters) from enabled add-ons appear as Home rows
+  ("From <add-on>") and under Discover → "From your add-ons", with paged browse pages. Titles with non-IMDb ids
+  (e.g. kitsu:) get details from the add-on's meta resource. Cinemeta's own catalogs are skipped.
+- **Action entries**: streams like Comet's "Sync debrid account library" are shown as a button. Tapping it opens the
+  URL in the background, waits, then reloads the list. Detected by wording (sync + library/account).
+- **Real-Debrid**: failed torrents are removed from the account, and the blocked-file message suggests another stream.
+- Fix: ids with ":" (kitsu:1, tt1:1:2) were sent percent-encoded to add-on meta/catalog URLs.
+- Tests: 8 new mock-server tests (TorBox connect/bad key/cached/resolve/delete, RD clean-up, catalogs + details,
+  action detection), 6 new screenshots. 54 tests in total.
 
 ## v0.4.1: from device feedback
 - Continue Watching on Home is a row of cover cards (backdrop, S/E badge, progress bar, time left). Artwork comes
