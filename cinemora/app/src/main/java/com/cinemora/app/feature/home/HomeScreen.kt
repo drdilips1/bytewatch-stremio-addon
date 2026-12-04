@@ -47,6 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import coil3.request.allowHardware
+import coil3.toBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -247,19 +251,51 @@ private fun HeroPage(title: Title, inWatchlist: Boolean, wide: Boolean, onOpen: 
 fun HeroLogo(title: Title, modifier: Modifier = Modifier) {
     var failed by remember(title.logo) { mutableStateOf(title.logo == null) }
     var loaded by remember(title.logo) { mutableStateOf(false) }
+    // Logos are usually drawn for dark backgrounds; if one has too little contrast with the page, draw it in the text colour.
+    var logoLuminance by remember(title.logo) { mutableStateOf<Float?>(null) }
+    val bg = MaterialTheme.colorScheme.background
+    val ink = MaterialTheme.colorScheme.onBackground
+    val context = LocalContext.current
+    val request = remember(title.logo) { ImageRequest.Builder(context).data(title.logo).allowHardware(false).build() }
     Box(modifier) {
         if (!loaded) {
-            Text(title.name, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title.name, style = MaterialTheme.typography.displaySmall, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (!failed) {
+            val tint = logoLuminance?.let { if (LogoContrast.needsTint(it, bg.luminance())) ColorFilter.tint(ink) else null }
             AsyncImage(
-                model = title.logo, contentDescription = title.name, contentScale = ContentScale.Fit,
+                model = request, contentDescription = title.name, contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,
-                onSuccess = { s -> loaded = s.result.image.width > 4 && s.result.image.height > 4 },
+                colorFilter = tint,
+                onSuccess = { s ->
+                    loaded = s.result.image.width > 4 && s.result.image.height > 4
+                    logoLuminance = runCatching { LogoContrast.luminance(s.result.image.toBitmap()) }.getOrNull()
+                },
                 onError = { failed = true },
                 modifier = Modifier.heightIn(max = 84.dp).widthIn(max = 280.dp).fillMaxWidth(),
             )
         }
+    }
+}
+
+object LogoContrast {
+    /** Average relative luminance of the visible (non-transparent) pixels, or null if there are none. */
+    fun luminance(bitmap: android.graphics.Bitmap): Float? {
+        val small = android.graphics.Bitmap.createScaledBitmap(bitmap, 48, (48f * bitmap.height / bitmap.width).toInt().coerceIn(1, 48), true)
+        var sum = 0.0; var weight = 0.0
+        for (y in 0 until small.height) for (x in 0 until small.width) {
+            val p = small.getPixel(x, y)
+            val a = (p ushr 24 and 0xFF) / 255.0
+            if (a < 0.2) continue
+            sum += Color(p).luminance() * a; weight += a
+        }
+        return if (weight > 0) (sum / weight).toFloat() else null
+    }
+
+    /** WCAG contrast below 2.5:1 between logo and background. */
+    fun needsTint(logo: Float, background: Float): Boolean {
+        val hi = maxOf(logo, background) + 0.05f; val lo = minOf(logo, background) + 0.05f
+        return hi / lo < 2.5f
     }
 }
 

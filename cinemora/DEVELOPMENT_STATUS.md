@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v0.6.0 (stream page, badges, Dolby Vision profile 7 fallback)._
+_Last updated: v0.6.1 (title logo contrast fix)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 60, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 62, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -17,6 +17,9 @@ _Last updated: v0.6.0 (stream page, badges, Dolby Vision profile 7 fallback)._
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.6.1: from device feedback
+- Title logos that are hard to see against the page (e.g. a cream logo in the light theme) are drawn in the theme's text colour instead. The check measures the logo's brightness against the page; logos with enough contrast keep their own colours.
 
 ## v0.6.0: stream page and Dolby Vision
 - **Full stream page** replaces the bottom sheet. It has the episode or movie artwork as a header (S/E, title, show name), a refresh chip, **All** plus one filter chip per add-on with its stream count, and one card per stream.
