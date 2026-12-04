@@ -740,7 +740,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - 4 Dec: My debrid on the user's Mac runs WITHOUT Docker (Docker Desktop there is old, can't update, its API keeps returning 500; user blamed our containers — all removed from Docker Desktop: compose down, image, build cache). Now: qBittorrent Mac app Web UI on 8082 (bypass localhost auth), `zsh start-mac.sh` (work: PORT / QBIT_URL from .env, SEVENZIP), server on 8687, link http://100.93.52.89:8687/<token>. Phone reached it. Never touch the user's Docker qBittorrent / abs-home.sh / abs-leave.sh.
 - 4 Dec, work: result chips named every service (My debrid showed a blank "not cached"; LABEL/SHORT via providerName). Not built.
 - Built 4 Dec: full test APK #70 (v1.0.70, test = work 2bf3bac, dispatch full) and store APK+AAB #71 (v1.0.71, work 2bf3bac, dispatch store) — both OK. Today's fixes: Rename, Your copies compact + duplicate gone, store phone fallback, My debrid chips named + ready/Play · My debrid, 409 fix, Mac start-mac.sh (Seagate, no auto-delete, in abs-home/abs-leave scripts).
-- Next: user tests #70 (My debrid Play) and #71.
+- 4 Dec after #70: server serves files from qBittorrent's save_path (old downloads folder), book page for my: went to tbDetails (uid regex missed my) → fixed (debrid.js, identity OWN, epub isCloudEbook). Built full test APK #72 (v1.0.72, work 711b73c) OK.
+- Next: user tests #72 (My debrid book page Play) and store #71.
+
 ; user runs My debrid on the Mac.
 
 ## RELEASED 2 Dec
