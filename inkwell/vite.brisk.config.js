@@ -65,6 +65,12 @@ const EDITS = {
   [src('lib/getplay.js')]: [[/myanonamouse/gi, 'xmam']],
   [src('sources/addons.js')]: [[/mobilism/gi, 'xm']],
   [src('lib/ai.js')]: [[/https:\/\/drdilips1\.github\.io\/bytewatch-stremio-addon\//g, 'https://github.com/']],
+  // Audiohub's own download hosts (shared updater / StoryShots): the public Audibrisk ones instead.
+  [src('lib/hosting.js')]: [
+    [/https:\/\/dl\.audiohubapp\.com\//g, 'https://github.com/drdilips1/audibrisk/releases/latest/download/'],
+    [/https:\/\/drdilips1\.github\.io\/bytewatch-stremio-addon\//g, 'https://drdilips1.github.io/audibrisk/'],
+    [/dl\.audiohubapp\.com/g, 'the download host'],
+  ],
   // Links to the private repository: the public Audibrisk repository instead.
   [src('lib/report.js')]: [[/drdilips1\/bytewatch-stremio-addon/g, 'drdilips1/audibrisk']],
   [src('lib/transcript.js')]: [[/drdilips1\/bytewatch-stremio-addon/g, 'drdilips1/audibrisk']],

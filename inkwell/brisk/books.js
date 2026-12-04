@@ -19,6 +19,7 @@ import * as phone from '../src/sources/local.js';
 import { samePhoneBook } from '../src/lib/match.js';
 import { registerPlugin } from '@capacitor/core';
 import { toast } from '../src/components/common.jsx';
+import { seenNow } from '../src/lib/seen.js';
 import { rankResults, fitsWords, syncSources, mixFree, deepSearchFor, rescueOrder, copyKey, applyChapters, seriesOf, nextInSeries, healthBonus, earlierPlace, isCodeName, nameFromParts, orderParts } from './logic.js';
 
 const Web = registerPlugin('InkwellWeb');
@@ -524,6 +525,7 @@ export const dismissJob = (uid) =>
   });
 let timer = 0;
 let checking = false;
+let lastCheck = 0;
 export function startWatching() {
   if (timer) return;
   timer = setInterval(checkJobs, 20000);
@@ -536,7 +538,10 @@ async function checkJobs() {
     timer = 0;
     return;
   }
+  // Screen off: check about once a minute instead of every 20 s (battery).
+  if (!seenNow() && Date.now() - lastCheck < 55000) return;
   if (checking) return;
+  lastCheck = Date.now();
   checking = true;
   try {
     for (const [uid, j] of open) {

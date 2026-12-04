@@ -15,6 +15,7 @@ export const dreamOn = persisted('briskDream', true);
 import * as player from '../src/lib/player.js';
 import { useCoverColor } from '../src/components/player-ui.jsx';
 import { backAfterInterruption } from './logic.js';
+import { seenNow } from '../src/lib/seen.js';
 
 // 5 seconds back after a call or a notification sound took the audio, even a short one, once.
 // (The shared player already does it after longer breaks; this never doubles it.)
@@ -33,9 +34,17 @@ player.subscribe((s) => {
 
 const leftInBook = () => Math.max(0, player.totalDuration() - player.globalTime());
 
+// Screen off / app hidden: nobody sees the player, so skip its redraws (battery); catch up on return.
 function usePlayer() {
   const [s, setS] = useState(player.getState());
-  useEffect(() => player.subscribe(setS), []);
+  useEffect(() => {
+    const off = player.subscribe((x) => seenNow() && setS(x));
+    const back = () => seenNow() && setS(player.getState());
+    const mo = new MutationObserver(back);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-away'] });
+    document.addEventListener('visibilitychange', back);
+    return () => (off(), mo.disconnect(), document.removeEventListener('visibilitychange', back));
+  }, []);
   return s;
 }
 

@@ -290,7 +290,14 @@
     plain as "C" (search, play, resume); extras only via long-press / More.
 - Not Audibrisk (noted for Audiohub+): user asks for Mobilism as an in-app username/password login
   that re-logs in by itself when the site logs out, opening the website only if that fails.
-- SUGGESTED (4 Dec, waiting on the user's pick):
+- DONE 4 Dec (committed, NOT pushed / built; user "build whatever you recommended"): B1 brisk.css
+  html[data-away] pauses animations + hides .b-book-bg blur + mini-player backdrop blur; B2 books.js
+  job check ~60 s while !seenNow() (20 s when seen); B3 player.jsx usePlayer skips redraws while
+  away, catches up on data-away / visibilitychange. F3 + F4 already exist in the shared player
+  (catchUp on resume, end-of-chapter sleep + fadeOutAndPause) — nothing to do. Also fixed the
+  public-only build failure: shared src/lib/hosting.js (Audiohub+ c3d33b6) put dl.audiohubapp.com +
+  the private repo's Pages link in; vite.brisk.config.js EDITS now swaps them for audibrisk links.
+- SUGGESTED (4 Dec):
   Battery (Audibrisk already gets the shared screen-off fixes: MainActivity sets html[data-away],
   shared player reports its place every 3 s while away): (B1) brisk.css: pause animations +
   drop the blurred book background / mini-player backdrop blur under html[data-away] (copy of

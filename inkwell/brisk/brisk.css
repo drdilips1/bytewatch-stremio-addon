@@ -494,3 +494,8 @@ button, a, .b-cont, .b-job-text { touch-action: manipulation; -webkit-tap-highli
 /* Mini player: a clearer progress line over a faint track. */
 .b-mini::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: color-mix(in srgb, var(--b-acc) 14%, transparent); }
 .b-mini-bar { height: 4px; z-index: 1; border-radius: 0 4px 4px 0; }
+
+/* Screen off (html[data-away], set by the Android app): stop animations and drop the blurs (battery). */
+html[data-away] *, html[data-away] *::before, html[data-away] *::after { animation-play-state: paused !important; transition: none !important; }
+html[data-away] .b-book-bg { display: none; }
+html[data-away] .b-mini { -webkit-backdrop-filter: none; backdrop-filter: none; }
