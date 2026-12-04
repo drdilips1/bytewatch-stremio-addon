@@ -741,6 +741,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - 4 Dec, work: result chips named every service (My debrid showed a blank "not cached"; LABEL/SHORT via providerName). Not built.
 - Built 4 Dec: full test APK #70 (v1.0.70, test = work 2bf3bac, dispatch full) and store APK+AAB #71 (v1.0.71, work 2bf3bac, dispatch store) — both OK. Today's fixes: Rename, Your copies compact + duplicate gone, store phone fallback, My debrid chips named + ready/Play · My debrid, 409 fix, Mac start-mac.sh (Seagate, no auto-delete, in abs-home/abs-leave scripts).
 - 4 Dec after #70: server serves files from qBittorrent's save_path (old downloads folder), book page for my: went to tbDetails (uid regex missed my) → fixed (debrid.js, identity OWN, epub isCloudEbook). Built full test APK #72 (v1.0.72, work 711b73c) OK.
+- User decision (4 Dec): keep My debrid as a spare only (TorBox + auto-send to the home qBittorrent already puts books in ABS); don't use both for one book (two qBittorrents → two copies on the Seagate). Idea offered, not asked for: warn before My debrid add when the book is already in TorBox.
 - Next: user tests #72 (My debrid book page Play) and store #71.
 
 ; user runs My debrid on the Mac.
