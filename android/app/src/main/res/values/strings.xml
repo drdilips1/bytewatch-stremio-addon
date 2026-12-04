@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">ByteWatch</string>
+    <string name="next_episode">Next ▶</string>
+    <string name="cant_play">Can\'t play this source</string>
+    <string name="external_player">External player</string>
+    <string name="close">Close</string>
+</resources>

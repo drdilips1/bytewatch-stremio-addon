@@ -23,6 +23,7 @@ bytewatch-stremio-addon/
 ├── unified-extractor.js   # Centralized scraper logic for multiple providers
 ├── logger.js              # Logger setup using Winston
 ├── app/                   # ByteWatch Player web app (served at /app/)
+├── android/               # Android / Android TV app (ExoPlayer) wrapping app/
 ├── package.json           # Metadata and dependencies
 └── README.md              # Documentation
 ```
@@ -42,6 +43,15 @@ A video player app that runs in the browser, in the spirit of [Debrify](https://
 - **Any Stremio addon:** add or remove addons by manifest URL on the *Addons* page. Torrent-only addons need a debrid service set up in the addon so it returns direct links.
 
 The app is plain HTML/CSS/JS in `app/`, with no build step.
+
+### Android app (APK)
+
+`android/` wraps the same screens in a native Android app for phones and Android TV. Videos play in **ExoPlayer** (Media3) instead of the browser, so MKV, HEVC, AC3 and other formats the browser can't handle play too. It also has subtitles, audio/subtitle track selection, speed, picture-in-picture and remote/D-pad support.
+
+- **Download:** each push builds the APK in GitHub Actions (*Actions → Android APK → artifact*). Pushes to the default branch also publish it to the `latest` release.
+- **Your ByteWatch server:** set the repository variable `BYTEWATCH_URL` (e.g. `https://your-app.onrender.com`) so it's a default addon, or add it on the app's *Addons* page.
+- **Updates:** without a release key, builds are signed with a throwaway debug key, and you'll have to uninstall before installing a newer build. To avoid that, add the secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+- **Build locally** (JDK 17+ and the Android SDK): `cd android && ./gradlew assembleRelease`. The APK ends up at `android/app/build/outputs/apk/release/app-release.apk`.
 
 ---
 

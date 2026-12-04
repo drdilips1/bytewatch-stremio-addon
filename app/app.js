@@ -38,13 +38,25 @@ async function fetchJSON(url, timeoutMs = 15000) {
 const spinner = () => '<div class="spinner" role="status" aria-label="Loading"></div>';
 
 // ---------- addons ----------
-// The app is normally served by the ByteWatch addon itself at /app, so its own manifest is on this origin.
-const SELF_MANIFEST = location.origin + '/manifest.json';
+// Inside the Android app, window.BWNative is a bridge to the native side (ExoPlayer, file access, intents).
+const NATIVE = window.BWNative || null;
+// On the web, the app is served by the ByteWatch addon itself at /app, so its manifest is on this origin.
+// The Android app bundles the page, so the ByteWatch server comes from the build config (or the Addons page).
+const SELF_MANIFEST = NATIVE ? (NATIVE.serverUrl() ? normalizeManifestUrl(NATIVE.serverUrl()) : null) : location.origin + '/manifest.json';
 const DEFAULT_ADDONS = [
   'https://v3-cinemeta.strem.io/manifest.json',     // catalogs, search and metadata
   SELF_MANIFEST,                                     // ByteWatch streams
   'https://opensubtitles-v3.strem.io/manifest.json', // subtitles
-];
+].filter(Boolean);
+
+// Text fetch that avoids CORS inside the Android app (IPTV servers rarely send CORS headers).
+const nativeCallbacks = {};
+let nativeCallbackId = 0;
+window.bwNativeCb = (id, ok, text) => { const cb = nativeCallbacks[id]; delete nativeCallbacks[id]; if (cb) ok ? cb.resolve(text) : cb.reject(new Error(text)); };
+function fetchText(url) {
+  if (NATIVE) return new Promise((resolve, reject) => { const id = ++nativeCallbackId; nativeCallbacks[id] = { resolve, reject }; NATIVE.fetchText(url, id); });
+  return fetch(url).then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); });
+}
 
 function normalizeManifestUrl(u) {
   u = u.trim().replace(/^stremio:\/\//i, 'https://');
@@ -343,6 +355,8 @@ function viewSettings() {
     <p class="muted small" style="margin-bottom:1rem">ByteWatch Player speaks the Stremio addon protocol. Catalog addons fill the home page and search,
       stream addons provide the sources and subtitle addons provide subtitles. Paste any addon’s manifest URL (or its <code>stremio://</code> link).
       Torrent-only addons need a debrid service configured in the addon itself so it returns direct links.</p>
+    ${NATIVE && !addons.some(a => a.manifest?.id === 'org.bytetan.bytewatch') ? `<div class="panel small">To get ByteWatch sources, add your ByteWatch server here,
+      for example <code>https://your-app.onrender.com/manifest.json</code>.</div>` : ''}
     <form class="panel field" id="addForm">
       <input id="addUrl" placeholder="https://example.com/manifest.json" required>
       <button class="btn primary">Add addon</button>
@@ -436,10 +450,9 @@ function viewIptv() {
     if (!url) return;
     $('#iptvBody').innerHTML = spinner();
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await fetchText(url);
       store.set('iptvUrl', url);
-      setPlaylist(await res.text());
+      setPlaylist(text);
     } catch (err) { $('#iptvBody').innerHTML = `<div class="empty">Could not load the playlist (${esc(err.message)}).</div>`; }
   };
   $('#m3uFile').onchange = async e => { const f = e.target.files[0]; if (f) setPlaylist(await f.text()); };
@@ -487,6 +500,7 @@ const playerEl = $('#player');
 let hls = null, session = null, saveTick = 0, sleepTimer = null;
 
 function openPlayer(opts) {
+  if (NATIVE) { nativePlay(opts); return; }
   session = opts;
   playerEl.classList.remove('hidden');
   playerEl.setAttribute('aria-hidden', 'false');
@@ -692,7 +706,10 @@ function closePlayer(fromPop = false) {
   playerEl.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
   if (!fromPop && history.state?.player) history.back();
-  // refresh episode badges / continue-watching rows
+  refreshAfterPlayback();
+}
+// refresh episode badges / continue-watching rows
+function refreshAfterPlayback() {
   if (location.hash.startsWith('#/detail') && detailCtx?.current) {
     const cur = document.querySelector('.episode.active');
     const p = progress[detailCtx.current.id];
@@ -704,6 +721,42 @@ function closePlayer(fromPop = false) {
   } else if (location.hash === '' || location.hash === '#/') viewHome();
 }
 window.addEventListener('popstate', () => { if (session) closePlayer(true); });
+
+// ---------- native player (Android app) ----------
+let nativeSession = null;
+async function nativePlay(opts) {
+  nativeSession = opts;
+  toast('Loading…');
+  let subs = (opts.embeddedSubs || []).filter(s => safeUrl(s.url));
+  const q = opts.subtitleQuery;
+  if (q) {
+    const lists = await Promise.all(addons.filter(a => supports(a, 'subtitles', q.type, q.id)).map(a =>
+      fetchJSON(resourceUrl(a, 'subtitles', q.type, q.id), 6000).then(r => r.subtitles || []).catch(() => [])));
+    subs = subs.concat(...lists).filter(s => safeUrl(s.url));
+  }
+  if (nativeSession !== opts) return;
+  const pref = (navigator.language || 'en').slice(0, 2);
+  subs.sort((a, b) => ((b.lang || '').startsWith(pref) - (a.lang || '').startsWith(pref)));
+  const p = opts.key && progress[opts.key];
+  NATIVE.play(JSON.stringify({
+    url: opts.url, title: opts.title || '', key: opts.key || '', live: !!opts.live, hasNext: !!opts.next,
+    start: p && !p.done && p.t > 30 ? p.t : 0,
+    subtitles: subs.slice(0, 40).map(s => ({ url: safeUrl(s.url), lang: s.lang || '' })),
+  }));
+}
+// Called by the native player when it closes: {position, duration (ms), ended, next}
+window.bwNativeResult = r => {
+  const s = nativeSession;
+  nativeSession = null;
+  if (!s) return;
+  if (s.key && !s.live && r.duration > 0) {
+    const t = r.position / 1000, d = r.duration / 1000;
+    progress[s.key] = { t, d, updated: Date.now(), done: !!r.ended || t / d > 0.92, item: s.item || null, label: s.title };
+    saveProgress();
+  }
+  refreshAfterPlayback();
+  if (r.next && s.next) s.next();
+};
 
 document.addEventListener('keydown', e => {
   if (!session || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -769,5 +822,5 @@ $('#searchForm').onsubmit = e => {
   await loadAddons();
   window.addEventListener('hashchange', route);
   route();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
