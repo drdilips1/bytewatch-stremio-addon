@@ -260,3 +260,11 @@ is set from its binary. Check Apple's verdict any time with a push whose message
   external TestFlight / App Store; UserDefaults and file-date reasons, no tracking); book cover on the lock screen;
   lock-screen progress as time left in the chapter (now paragraphs shown as seconds); first-run tour; Tonight's list
   (BGProcessingTask) after this build is checked.
+
+## 4 Dec 2026
+- User: iPhone voices repeat a lot; Android is fine. The iPhone engine is an exact port (same samples from
+  android lite assets, numSteps 5, temperature 0.6, "Well." lead-in, second takes, same pieces). Only difference
+  found: the iPhone kept each voice's pace in memory only, so after every launch the repeat check ran in its
+  looser no-pace mode (≤1.75× instead of ≤1.4×). Now kept in UserDefaults (`narrato.voicePaces`), as Android's
+  MyVoices.pace. Committed `[skip ci]`, not compiled (no Xcode here), not built. If repeats remain after the next
+  iPhone build: ask which voice and what kind (word doubled / sentence twice / start repeated), then compare on device.

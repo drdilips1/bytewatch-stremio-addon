@@ -11,7 +11,10 @@ final class NeuralEngine {
     private var key = ""
     private var tts: SherpaOnnxOfflineTtsWrapper?
     /// Each copied voice's usual pace (characters a second), learned as it reads (as on Android).
-    private var paces: [String: Double] = [:]
+    /// Each copied voice's usual pace (characters a second), kept between launches as on Android
+    /// (MyVoices.pace): with it known, a sentence said twice is caught and made again.
+    private static let pacesKey = "narrato.voicePaces"
+    private var paces: [String: Double] = (UserDefaults.standard.dictionary(forKey: NeuralEngine.pacesKey) as? [String: Double]) ?? [:]
 
     struct Audio {
         let samples: [Float]
@@ -115,6 +118,7 @@ final class NeuralEngine {
         let now = Double(chars) / seconds
         let avg = paces[voice].map { $0 * 0.85 + now * 0.15 } ?? now
         paces[voice] = min(22, max(8, avg))
+        UserDefaults.standard.set(paces, forKey: NeuralEngine.pacesKey)
     }
 
     /// [text] spoken by [voice] at [speed] (the engine's own speed; the player does the rest).
