@@ -290,6 +290,19 @@
     plain as "C" (search, play, resume); extras only via long-press / More.
 - Not Audibrisk (noted for Audiohub+): user asks for Mobilism as an in-app username/password login
   that re-logs in by itself when the site logs out, opening the website only if that fails.
+- SUGGESTED (4 Dec, waiting on the user's pick):
+  Battery (Audibrisk already gets the shared screen-off fixes: MainActivity sets html[data-away],
+  shared player reports its place every 3 s while away): (B1) brisk.css: pause animations +
+  drop the blurred book background / mini-player backdrop blur under html[data-away] (copy of
+  src/styles.css rule); (B2) books.js job check: 20 s → 60 s while away / hidden, back to 20 s on
+  return; (B3) player.jsx: skip setS re-renders while away (no one sees them); (B4) a "Battery saver"
+  switch: no blur, no scenes, no glow — plain colours (AudioYam's light-look switches).
+  Features: (F1) iTunes covers (still waiting); (F2) Find cover with an editable search box (noted
+  26 Nov); (F3) auto-rewind by time away (Audiohub+ catchUpFor: short / a day / longer);
+  (F4) sleep timer "end of chapter" with a 30 s fade (AudioYam idea); (F5) shake to extend sleep
+  (Audiohub+ has it, Android); (F6) search your own phone/cloud books first; (F7) small private
+  "your listening" card (hours this week, streak) from shared stats; (F8) friendlier network errors
+  (Audiohub+ formaterror.js explainNetError).
 - Pending / ideas: optional "Add your own source link" under Settings (recommended: keep built-in
   sources, offer adding one as an advanced option); public release link; notification-shade alert (on hold — user said avoid for now).
 
