@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v0.5.0 (TorBox, add-on catalogs, action entries, debrid clean-up)._
+_Last updated: v0.6.0 (stream page, badges, Dolby Vision profile 7 fallback)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- `recordRoborazziDebug`: 11 screen renders, all pass (Home, Home loading, Home light, Discover, Search, Browse, Details, Watch, Library, Library empty, Settings)
+- Unit and screen-render tests: 60, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -17,6 +17,17 @@ _Last updated: v0.5.0 (TorBox, add-on catalogs, action entries, debrid clean-up)
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.6.0: stream page and Dolby Vision
+- **Full stream page** replaces the bottom sheet. It has the episode or movie artwork as a header (S/E, title, show name), a refresh chip, **All** plus one filter chip per add-on with its stream count, and one card per stream.
+- **Stream cards:** a bold heading (e.g. "2160p · TorBox ⚡ Instant" or "· not cached"), the add-on's own text, and Cinemora's own text badges.
+  - Badges cover service, resolution, source, Dolby Vision / DV P7, HDR10/HDR10+/HLG, codec, audio, channels and size. All are read from the stream's name, description and file name (`StreamInfo.parse`).
+  - Warnings: "Plays as HDR10" for DV profile 7; "DV only · colours may be off" on phones without a DV decoder; "Low quality" for CAM/TS.
+  - Detection is heuristic, from free-text names. A file can be mislabelled.
+- **Dolby Vision profile 7 fallback:** `DolbyVisionFallbackRenderer` decodes DV P7 (UHD Blu-ray remux) video as its HDR10 HEVC base layer, because phones have no P7 decoder. Previously this played sound with no picture. Decoder fallback is also on.
+  - **Not yet tested on a device.**
+- **No-picture guard:** if a file has video that no decoder on the phone can play, the player pauses and offers Close / Other player / Sound only. Playback errors also offer "Other player" (Android's open-with chooser, a user choice).
+- Version 0.6.0 (code 8).
 
 ## v0.5.0: Phase 5 continued
 - **TorBox** (Settings → Streaming → TorBox): API key verified against /user/me, Keystore-encrypted. Torrent streams
@@ -110,5 +121,7 @@ _Last updated: v0.5.0 (TorBox, add-on catalogs, action entries, debrid clean-up)
 - Room tables for playback progress and history; resume rules (never marked watched just for opening it)
 
 ## Known issues
+- DV profile 5 files ("DV only") show wrong colours on phones without Dolby Vision (e.g. Galaxy S24 Ultra); they're flagged with a badge, not fixed
+- DV P7 fallback shows the HDR10 base layer only (no DV enhancement), and is unverified on hardware
 - Titles from the catalogue can't be played yet: that needs sources (Phase 4) or debrid (Phase 5)
 - Release builds aren't minified yet (APK about 12 MB); R8 comes in Phase 7

@@ -1,6 +1,27 @@
 package com.cinemora.app.feature.streams
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.cinemora.app.core.data.addons.Badge
+import com.cinemora.app.core.data.addons.BadgeKind
+import com.cinemora.app.core.data.addons.StreamInfo
+import com.cinemora.app.core.design.components.Artwork
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +43,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +71,17 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 /** What the user wants to watch: a movie, or one episode of a series. */
-data class StreamTarget(val type: TitleType, val videoId: String, val title: String, val episode: Pair<Int, Int>? = null)
+data class StreamTarget(
+    val type: TitleType,
+    val videoId: String,
+    /** Saved with playback history, e.g. "Show · S1 E2 · Episode name". */
+    val title: String,
+    val episode: Pair<Int, Int>? = null,
+    /** For the stream page header. */
+    val showName: String? = null,
+    val episodeName: String? = null,
+    val backdrop: String? = null,
+)
 
 sealed interface ResolveState {
     data class Working(val message: String, val percent: Int? = null) : ResolveState
@@ -70,6 +99,8 @@ data class StreamsState(
     val resolve: ResolveState? = null,
     /** Shown after an action entry (e.g. a library sync) was opened. */
     val notice: String? = null,
+    /** Add-on name to show only its streams, or null for all. */
+    val filter: String? = null,
 ) {
     val debridConnected: Boolean get() = debridName != null
 }
@@ -97,7 +128,8 @@ class StreamsViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val svc = service()
-            _state.value = StreamsState(target = target, debridName = svc?.name, notice = notice)
+            _state.value = StreamsState(target = target, debridName = svc?.name, notice = notice,
+                filter = _state.value.filter.takeIf { _state.value.target?.videoId == target.videoId })
             val any = addons.addons.first().any { it.entry.enabled && "stream" in it.manifest.resourceNames }
             if (!any) { _state.value = _state.value.copy(hasStreamAddons = false); return@launch }
             var groups = emptyList<AddonStreams>()
@@ -110,6 +142,10 @@ class StreamsViewModel(
             }
         }
     }
+
+    fun setFilter(addon: String?) { _state.value = _state.value.copy(filter = addon) }
+
+    fun refresh() { _state.value.target?.let { open(it) } }
 
     fun close() {
         loadJob?.cancel(); resolveJob?.cancel()
@@ -197,20 +233,193 @@ class StreamsViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Full stream page: the title's artwork as a header, filter chips per add-on, and a card per stream with a
+ * heading and badges read from the add-on's text.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StreamsSheet(
+fun StreamsContent(
     state: StreamsState,
+    contentPadding: PaddingValues,
+    onBack: () -> Unit,
     onPick: (AddonStream) -> Unit,
-    onDismiss: () -> Unit,
+    onFilter: (String?) -> Unit,
+    onRefresh: () -> Unit,
     onCancelResolve: () -> Unit,
     onManageAddons: () -> Unit,
     onConnectDebrid: () -> Unit,
+    deviceSupportsDolbyVision: Boolean = false,
 ) {
-    if (state.target == null) return
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        StreamsList(state, onPick, onManageAddons, onConnectDebrid)
+    val c = MaterialTheme.colorScheme
+    val target = state.target ?: return
+    val groups = state.groups.filter { state.filter == null || it.addonName == state.filter }
+    LazyColumn(
+        Modifier.fillMaxSize().background(c.background),
+        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp),
+    ) {
+        item("header") { Header(target, onBack) }
+        item("chips") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(selected = false, onClick = onRefresh, label = { Icon(Icons.Filled.Refresh, "Refresh", Modifier.size(18.dp)) })
+                }
+                item { FilterChip(selected = state.filter == null, onClick = { onFilter(null) }, label = { Text("All") }) }
+                items(state.groups.map { it.addonName }.distinct()) { name ->
+                    val count = state.groups.firstOrNull { it.addonName == name }?.streams?.count { !it.isAction } ?: 0
+                    FilterChip(
+                        selected = state.filter == name, onClick = { onFilter(if (state.filter == name) null else name) },
+                        label = { Text(if (count > 0) "$name  $count" else name, maxLines = 1) },
+                    )
+                }
+            }
+        }
+        if (state.notice != null) {
+            item { Text(state.notice, style = MaterialTheme.typography.bodySmall, color = c.primary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        }
+        if (!state.hasStreamAddons) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("No stream add-ons installed", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Install a Stremio-compatible add-on that provides streams you're allowed to watch. Cinemora doesn't ship any.",
+                        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = onManageAddons) { Text("Manage add-ons") }
+                }
+            }
+        }
+        val hasTorrents = state.groups.any { g -> g.streams.any { it.url == null && it.infoHash != null } }
+        if (hasTorrents && !state.debridConnected) {
+            item {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .background(c.primary.copy(alpha = 0.10f)).clickable(onClick = onConnectDebrid).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Torrent streams need Real-Debrid or TorBox. Tap to connect.", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        groups.forEach { g ->
+            item(key = "h-" + g.addonName) {
+                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(g.addonName, style = MaterialTheme.typography.titleMedium, color = c.onBackground, modifier = Modifier.weight(1f))
+                    when {
+                        g.loading -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        g.error != null -> Text(g.error, style = MaterialTheme.typography.labelSmall, color = c.error, maxLines = 1)
+                        g.streams.isEmpty() -> Text("No streams", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    }
+                }
+            }
+            val actions = g.streams.filter { it.isAction }
+            if (actions.isNotEmpty()) item(key = "a-" + g.addonName) {
+                FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    actions.forEach { a ->
+                        AssistChip(
+                            onClick = { onPick(a) },
+                            label = { Text(a.description?.lineSequence()?.firstOrNull()?.trim()?.trimEnd('.')?.ifEmpty { null } ?: a.label, maxLines = 1) },
+                            leadingIcon = { Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                }
+            }
+            items(g.streams.filter { !it.isAction }) { s -> StreamCard(s, state, deviceSupportsDolbyVision) { onPick(s) } }
+        }
     }
+    ResolveDialogs(state, onCancelResolve, onConnectDebrid)
+}
+
+@Composable
+private fun Header(target: StreamTarget, onBack: () -> Unit) {
+    val bg = MaterialTheme.colorScheme.background
+    Box(Modifier.fillMaxWidth().height(260.dp)) {
+        Artwork(target.backdrop, target.showName ?: target.title, Modifier.fillMaxSize(), showFallbackText = false)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.35f to Color.Transparent, 1f to bg)))
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.statusBarsPadding().padding(start = 8.dp, top = 4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
+        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 8.dp)) {
+            target.episode?.let { (s, e) ->
+                Text("S$s E$e", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
+            }
+            Text(
+                target.episodeName ?: target.showName ?: target.title, style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (target.episode != null && target.showName != null) {
+                Text(target.showName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** "2160p · TorBox ⚡ Instant", from the stream's own tags plus what Cinemora knows (cached check, connected service). */
+private fun heading(s: AddonStream, info: StreamInfo, state: StreamsState): String {
+    val via = when {
+        s.url != null && info.debrid != null -> StreamInfo.debridName(info.debrid) + if (info.cached) " ⚡ Instant" else ""
+        s.infoHash != null && state.debridName != null -> state.debridName + when {
+            state.cached == null -> ""
+            s.infoHash in state.cached -> " ⚡ Instant"
+            else -> " · not cached"
+        }
+        s.infoHash != null -> "Torrent · needs Real-Debrid or TorBox"
+        s.ytId != null -> "YouTube"
+        s.externalUrl != null -> "Opens in browser"
+        else -> null
+    }
+    return listOfNotNull(info.resolution, via).joinToString(" · ").ifEmpty { s.label }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StreamCard(s: AddonStream, state: StreamsState, deviceSupportsDolbyVision: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val info = remember(s) { StreamInfo.parse(s.name, s.description, s.filename) }
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.large)
+            .background(c.surface).clickable(onClick = onClick).padding(16.dp),
+    ) {
+        Text(heading(s, info, state), style = MaterialTheme.typography.titleMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val details = s.description?.trim()?.ifEmpty { null } ?: s.name?.replace('\n', ' ')
+        if (details != null) {
+            Text(details, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        }
+        val badges = info.badges(deviceSupportsDolbyVision)
+        if (badges.isNotEmpty()) {
+            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                badges.forEach { BadgeChip(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadgeChip(b: Badge) {
+    val color = when (b.kind) {
+        BadgeKind.Resolution -> Color(0xFFE8B04B)
+        BadgeKind.DolbyVision -> Color(0xFFB98BFF)
+        BadgeKind.Hdr -> Color(0xFFFF9F43)
+        BadgeKind.Codec -> Color(0xFF6BD968)
+        BadgeKind.Audio -> Color(0xFF5BB8FF)
+        BadgeKind.Source -> Color(0xFF4FD1C5)
+        BadgeKind.Service -> Color(0xFFFF6B6B)
+        BadgeKind.Cached -> Color(0xFFFFD84D)
+        BadgeKind.Warning -> Color(0xFFFF5C5C)
+        BadgeKind.Info -> Color(0xFF9AA4B2)
+        BadgeKind.Size -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(
+        if (b.kind == BadgeKind.Resolution) b.text else b.text.uppercase(), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1,
+        modifier = Modifier.border(1.5.dp, color.copy(alpha = 0.85f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun ResolveDialogs(state: StreamsState, onCancelResolve: () -> Unit, onConnectDebrid: () -> Unit) {
     when (val r = state.resolve) {
         is ResolveState.Working -> AlertDialog(
             onDismissRequest = {},
@@ -237,110 +446,3 @@ fun StreamsSheet(
         null -> Unit
     }
 }
-
-/** The sheet's content; separate so screenshot tests can render it without a bottom sheet. */
-@Composable
-fun StreamsList(state: StreamsState, onPick: (AddonStream) -> Unit, onManageAddons: () -> Unit, onConnectDebrid: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val target = state.target ?: return
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 640.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(target.title, style = MaterialTheme.typography.titleLarge, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Streams from your add-ons", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            }
-        }
-        if (!state.hasStreamAddons) {
-            item {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No stream add-ons installed", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Install a Stremio-compatible add-on that provides streams you're allowed to watch. Cinemora doesn't ship any.",
-                        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = onManageAddons) { Text("Manage add-ons") }
-                }
-            }
-        }
-        if (state.notice != null) {
-            item { Text(state.notice, style = MaterialTheme.typography.bodySmall, color = c.primary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
-        }
-        val hasTorrents = state.groups.any { g -> g.streams.any { it.url == null && it.infoHash != null } }
-        if (hasTorrents && !state.debridConnected) {
-            item {
-                Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                        .background(c.primary.copy(alpha = 0.10f)).clickable(onClick = onConnectDebrid).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Torrent streams need Real-Debrid or TorBox. Tap to connect.", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-        state.groups.forEach { g ->
-            item(key = "h-" + g.addonName) {
-                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(g.addonName.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    when {
-                        g.loading -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        g.error != null -> Text(g.error, style = MaterialTheme.typography.labelSmall, color = c.error, maxLines = 1)
-                        g.streams.isEmpty() -> Text("No streams", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                        else -> Text("${g.streams.size}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                    }
-                }
-            }
-            val actions = g.streams.filter { it.isAction }
-            if (actions.isNotEmpty()) item(key = "a-" + g.addonName) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    actions.forEach { a ->
-                        androidx.compose.material3.AssistChip(
-                            onClick = { onPick(a) },
-                            label = { Text(a.description?.lineSequence()?.firstOrNull()?.trim()?.trimEnd('.')?.ifEmpty { null } ?: a.label, maxLines = 1) },
-                            leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Refresh, null, Modifier.size(18.dp)) },
-                        )
-                    }
-                }
-            }
-            items(g.streams.filter { !it.isAction }) { s -> StreamRow(s, state) { onPick(s) } }
-        }
-    }
-}
-
-@Composable
-private fun StreamRow(s: AddonStream, state: StreamsState, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val kind = when {
-        s.url != null -> null
-        s.infoHash != null -> when {
-            state.debridName == null -> "Torrent · needs Real-Debrid or TorBox"
-            state.cached == null -> "Torrent · via ${state.debridName}"
-            s.infoHash in state.cached -> "⚡ Cached on ${state.debridName}"
-            else -> "Not cached · ${state.debridName} will fetch it first"
-        }
-        s.ytId != null -> "YouTube"
-        else -> "Opens in browser"
-    }
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            s.label, style = MaterialTheme.typography.labelLarge, color = c.primary, maxLines = 3,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            if (!s.description.isNullOrBlank()) {
-                Text(s.description.trim(), style = MaterialTheme.typography.bodySmall, color = c.onSurface, maxLines = 5, overflow = TextOverflow.Ellipsis)
-            }
-            if (kind != null) {
-                Box(Modifier.padding(top = 4.dp)) {
-                    Text(kind, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-

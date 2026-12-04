@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -47,7 +48,8 @@ import com.cinemora.app.feature.debrid.RealDebridViewModel
 import com.cinemora.app.feature.debrid.TorBoxContent
 import com.cinemora.app.feature.debrid.TorBoxViewModel
 import com.cinemora.app.feature.streams.StreamEvent
-import com.cinemora.app.feature.streams.StreamsSheet
+import com.cinemora.app.feature.streams.StreamsContent
+import com.cinemora.app.core.player.DolbyVisionFallbackRenderer
 import com.cinemora.app.feature.streams.StreamsViewModel
 import com.cinemora.app.core.model.Title
 import com.cinemora.app.core.model.TitleType
@@ -162,27 +164,37 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val id = e.arguments?.getString("id").orEmpty()
                 val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons) }
                 val state by vm.state.collectAsStateWithLifecycle()
+                // Owned by the details entry so the stream page (pushed on top) can share it.
                 val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings) }
-                val streams by streamsVm.state.collectAsStateWithLifecycle()
-                LaunchedEffect(streamsVm) {
-                    streamsVm.events.collect { ev ->
-                        when (ev) {
-                            is StreamEvent.Play -> { streamsVm.close(); play(ev.playable) }
-                            is StreamEvent.Open -> runCatching { uri.openUri(ev.url) }
-                        }
-                    }
-                }
-                StreamsSheet(
-                    streams, streamsVm::pick, streamsVm::close, streamsVm::cancelResolve,
-                    onManageAddons = { streamsVm.close(); nav.navigate("addons") },
-                    onConnectDebrid = { streamsVm.close(); nav.navigate("debrid") },
-                )
                 DetailsContent(
                     state, padding, onBack = { nav.popBackStack() }, onRetry = vm::load,
                     onToggleWatchlist = vm::toggleWatchlist, onToggleFavourite = vm::toggleFavourite,
                     onGenre = { t, g -> browse(BrowseSpec(t, "genre", g)) },
                     onTrailer = { yt -> uri.openUri("https://www.youtube.com/watch?v=$yt") },
-                    onPlay = streamsVm::open,
+                    onPlay = { target -> streamsVm.open(target); nav.navigate("streams") },
+                )
+            }
+            composable("streams") { e ->
+                val owner = remember(e) { nav.previousBackStackEntry }
+                if (owner == null) { LaunchedEffect(Unit) { nav.popBackStack() }; return@composable }
+                val streamsVm = viewModel(owner) { StreamsViewModel(container.addons, container.debrid, container.settings) }
+                val streams by streamsVm.state.collectAsStateWithLifecycle()
+                LaunchedEffect(streamsVm) {
+                    streamsVm.events.collect { ev ->
+                        when (ev) {
+                            is StreamEvent.Play -> play(ev.playable)
+                            is StreamEvent.Open -> runCatching { uri.openUri(ev.url) }
+                        }
+                    }
+                }
+                StreamsContent(
+                    streams, padding,
+                    onBack = { nav.popBackStack() },
+                    onPick = streamsVm::pick, onFilter = streamsVm::setFilter, onRefresh = streamsVm::refresh,
+                    onCancelResolve = streamsVm::cancelResolve,
+                    onManageAddons = { nav.navigate("addons") },
+                    onConnectDebrid = { nav.navigate("debrid") },
+                    deviceSupportsDolbyVision = DolbyVisionFallbackRenderer.deviceSupportsDolbyVision,
                 )
             }
             composable("addons") {

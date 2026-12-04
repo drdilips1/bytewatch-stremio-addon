@@ -156,7 +156,7 @@ fun DetailsContent(
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 val firstEpisode = d.episodes.firstOrNull { it.season > 0 } ?: d.episodes.firstOrNull()
                                 val playTarget = when {
-                                    t.type == TitleType.Movie -> StreamTarget(t.type, t.id, t.name)
+                                    t.type == TitleType.Movie -> StreamTarget(t.type, t.id, t.name, showName = t.name, backdrop = t.background ?: t.poster)
                                     firstEpisode != null -> firstEpisode.target(t)
                                     else -> null
                                 }
@@ -273,6 +273,9 @@ private fun Episode.target(t: Title) = StreamTarget(
     TitleType.Series, id.ifEmpty { "${t.id}:$season:$number" },
     "${t.name} · S$season E$number" + (name.takeIf { it.isNotBlank() && !it.startsWith("Episode ") }?.let { " · $it" } ?: ""),
     season to number,
+    showName = t.name,
+    episodeName = name.takeIf { it.isNotBlank() },
+    backdrop = thumbnail ?: t.background ?: t.poster,
 )
 
 @Composable

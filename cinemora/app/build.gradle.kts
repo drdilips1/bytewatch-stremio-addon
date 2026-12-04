@@ -16,8 +16,8 @@ android {
         applicationId = "com.cinemora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (setting("VERSION_CODE") ?: "7").toInt()
-        versionName = setting("VERSION_NAME") ?: "0.5.0"
+        versionCode = (setting("VERSION_CODE") ?: "8").toInt()
+        versionName = setting("VERSION_NAME") ?: "0.6.0"
     }
 
     val releaseStore = setting("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }

@@ -47,7 +47,7 @@ import com.cinemora.app.feature.addons.AddonsState
 import com.cinemora.app.feature.debrid.DebridScreenState
 import com.cinemora.app.feature.debrid.RealDebridContent
 import com.cinemora.app.feature.streams.StreamTarget
-import com.cinemora.app.feature.streams.StreamsList
+import com.cinemora.app.feature.streams.StreamsContent
 import com.cinemora.app.feature.streams.StreamsState
 import org.junit.Rule
 import org.junit.Test
@@ -195,8 +195,28 @@ class ScreenshotTest {
     private fun stream(name: String, desc: String, url: String? = null, hash: String? = null) =
         AddonStream("Community Streams", name, desc, url, hash, null, null, null, null, emptyMap(), emptyList())
 
+    @Composable private fun page(state: StreamsState, dv: Boolean = false) =
+        StreamsContent(state, pad, {}, {}, {}, {}, {}, {}, {}, deviceSupportsDolbyVision = dv)
+
+    @Test fun streamsBadges() = shot("streams_badges") {
+        page(
+            StreamsState(
+                StreamTarget(TitleType.Series, "tt1:1:1", "Northern Lights · S1 E1 · Pilot", 1 to 1, "Northern Lights", "Pilot"),
+                listOf(
+                    AddonStreams("Torrentio", false, listOf(
+                        stream("[TB⚡] Torrentio\n4k DV | HDR", "Northern.Lights.S01E01.2160p.UHD.BluRay.REMUX.DV.HDR10P.HEVC.TrueHD.Atmos.7.1-FraMeSToR\n💾 58.2 GB", url = "https://x/1"),
+                        stream("[TB⚡] Torrentio\n4k DV", "Northern.Lights.S01E01.2160p.NF.WEB-DL.DDP5.1.DV.H.265\n💾 9.8 GB", url = "https://x/2"),
+                        stream("[TB+] Torrentio\n1080p", "Northern.Lights.S01E01.1080p.AMZN.WEB-DL.DDP5.1.H.264\n💾 3.1 GB", url = "https://x/3"),
+                    )),
+                    AddonStreams("Comet", false, listOf(stream("Comet\n720p", "Northern.Lights.S01E01.720p.HDTV.x264.AAC 850 MB", hash = "c".repeat(40)))),
+                ),
+                debridName = "TorBox", cached = emptySet(),
+            ),
+        )
+    }
+
     @Test fun streams() = shot("streams") {
-        StreamsList(
+        page(
             StreamsState(
                 StreamTarget(TitleType.Series, "tt1:1:2", "Northern Lights · S1 E2 · The Signal", 1 to 2),
                 listOf(
@@ -209,12 +229,11 @@ class ScreenshotTest {
                 ),
                 debridName = null,
             ),
-            {}, {}, {},
         )
     }
 
     @Test fun streamsNoAddons() = shot("streams_none") {
-        StreamsList(StreamsState(StreamTarget(TitleType.Movie, "tt1", "The Long Night"), hasStreamAddons = false), {}, {}, {})
+        page(StreamsState(StreamTarget(TitleType.Movie, "tt1", "The Long Night"), hasStreamAddons = false))
     }
 
     @Test fun settingsConnected() = shot("settings_streaming") {
@@ -235,7 +254,7 @@ class ScreenshotTest {
 
     @Test fun streamsTorBox() = shot("streams_torbox") {
         val hash1 = "a".repeat(40); val hash2 = "b".repeat(40)
-        StreamsList(
+        page(
             StreamsState(
                 StreamTarget(TitleType.Movie, "tt1", "A Talent for Murder"),
                 listOf(AddonStreams("Comet | TB", false, listOf(
@@ -246,7 +265,6 @@ class ScreenshotTest {
                 ))),
                 debridName = "TorBox", cached = setOf(hash1), notice = "Synced. The list has been refreshed.",
             ),
-            {}, {}, {},
         )
     }
 

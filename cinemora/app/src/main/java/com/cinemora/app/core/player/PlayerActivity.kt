@@ -42,10 +42,10 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
@@ -92,6 +92,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private var ended = false
     private var controlsShowing = false
     private var isLocked = false
+    private var noPictureShown = false
     private var subtitleStyle = SubtitleStyle()
     private var brightness = -1f
     private var volume = -1f
@@ -265,7 +266,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(20_000)
             .setDefaultRequestProperties(playable.headers)
-        val exo = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
@@ -279,6 +280,17 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 if (state == Player.STATE_ENDED) { ended = true; save(); finish() }
             }
             override fun onPlayerError(error: PlaybackException) = showError(error)
+
+            // A video track that no decoder can handle would otherwise play as sound only.
+            override fun onTracksChanged(tracks: Tracks) {
+                val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+                if (video.isEmpty() || video.any { it.isSelected } || noPictureShown) return
+                noPictureShown = true
+                exo.pause()
+                val f = video.first().getTrackFormat(0)
+                val what = listOfNotNull(f.sampleMimeType?.substringAfter('/')?.uppercase(), f.codecs, if (f.height > 0) "${f.height}p" else null).joinToString(" · ")
+                showNoPicture(what)
+            }
         })
         exo.setMediaItem(buildItem(), startMs)
         exo.prepare()
@@ -434,8 +446,40 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             .setTitle("Can’t play this")
             .setMessage("${error.errorCodeName}\n\n${error.cause?.message ?: error.message.orEmpty()}")
             .setPositiveButton("Close") { _, _ -> finish() }
+            .setNeutralButton("Other player") { _, _ -> openExternally() }
             .setCancelable(false)
             .show()
+    }
+
+    private fun showNoPicture(format: String) {
+        if (isFinishing) return
+        AlertDialog.Builder(this)
+            .setTitle("This phone can’t show the picture")
+            .setMessage(
+                "There's no decoder on this phone for this video ($format), so only the sound would play.\n\n" +
+                    "Try another version of the stream (WEB-DL or HDR10 usually work), or open it in another player."
+            )
+            .setPositiveButton("Close") { _, _ -> finish() }
+            .setNeutralButton("Other player") { _, _ -> openExternally() }
+            .setNegativeButton("Sound only") { _, _ -> player?.play() }
+            .setCancelable(false)
+            .show()
+    }
+
+    /** Hands the stream to another installed player (VLC, MX Player, Just Player…). */
+    private fun openExternally() {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(playable.uri), "video/*")
+            putExtra("title", playable.title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            save()
+            startActivity(Intent.createChooser(intent, "Open with"))
+            finish()
+        } catch (e: android.content.ActivityNotFoundException) {
+            toast("No other video player is installed")
+        }
     }
 
     private fun pipParams(): PictureInPictureParams {
