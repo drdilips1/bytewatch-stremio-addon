@@ -9,6 +9,10 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.cinemora.app.core.data.playback.PlaybackDao
+import com.cinemora.app.core.data.playback.PlaybackEntry
 import com.cinemora.app.core.model.Title
 import com.cinemora.app.core.model.TitleType
 import kotlinx.coroutines.flow.Flow
@@ -54,12 +58,25 @@ interface LibraryDao {
     suspend fun clear()
 }
 
-@Database(entities = [LibraryEntry::class], version = 1, exportSchema = false)
+@Database(entities = [LibraryEntry::class, PlaybackEntry::class], version = 2, exportSchema = false)
 abstract class CinemoraDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
+    abstract fun playback(): PlaybackDao
 
     companion object {
-        fun create(context: Context) = Room.databaseBuilder(context, CinemoraDatabase::class.java, "cinemora.db").build()
+        private val ADD_PLAYBACK = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `playback` (`key` TEXT NOT NULL, `uri` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`origin` TEXT NOT NULL, `positionMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, " +
+                        "`finished` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))"
+                )
+            }
+        }
+
+        fun create(context: Context) = Room.databaseBuilder(context, CinemoraDatabase::class.java, "cinemora.db")
+            .addMigrations(ADD_PLAYBACK)
+            .build()
     }
 }
 

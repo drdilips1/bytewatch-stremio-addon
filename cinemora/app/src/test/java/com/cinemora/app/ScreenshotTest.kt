@@ -28,6 +28,9 @@ import com.cinemora.app.feature.library.LibraryContent
 import com.cinemora.app.feature.library.LibraryState
 import com.cinemora.app.feature.settings.SettingsContent
 import com.cinemora.app.feature.watch.WatchContent
+import com.cinemora.app.feature.watch.WatchState
+import com.cinemora.app.core.data.playback.PlaybackEntry
+import androidx.compose.foundation.layout.size
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -98,7 +101,48 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun watch() = shot("watch") { WatchContent(pad) {} }
+    private val played = listOf(
+        PlaybackEntry("k1", "content://x", "Holiday in Lisbon", "Local file", 1_250_000, 3_600_000, false, 2),
+        PlaybackEntry("k2", "https://x/y.mp4", "Conference keynote", "Link", 0, 2_400_000, true, 1),
+    )
+
+    @Test fun watch() = shot("watch") { WatchContent(WatchState(played.take(1), played.drop(1)), pad, {}, {}, {}) }
+
+    @Test fun watchEmpty() = shot("watch_empty") { WatchContent(WatchState(), pad, {}, {}, {}) }
+
+    @Test fun homeContinue() = shot("home_continue") {
+        HomeContent(HomeUiState(HomeFeeds(loading = false, trendingMovies = movies), continueWatching = played.take(1)), pad, {}, {}, {})
+    }
+
+    /** End-to-end image check: Coil + OkHttp fetch a poster through a redirect from a local server and draw it. */
+    @Test fun artworkLoadsThroughRedirect() {
+        val png = java.io.ByteArrayOutputStream().also { out ->
+            val bmp = android.graphics.Bitmap.createBitmap(60, 90, android.graphics.Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(android.graphics.Color.rgb(200, 60, 40))
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        }.toByteArray()
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(302).setHeader("Location", "/real.png"))
+        server.enqueue(okhttp3.mockwebserver.MockResponse().setHeader("Content-Type", "image/png").setBody(okio.Buffer().write(png)))
+        server.start()
+        try {
+            val url = server.url("/poster/medium/tt1/img").toString()
+            shot("artwork_loaded") {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(120.dp, 180.dp)) {
+                    com.cinemora.app.core.design.components.Artwork(url, "Fallback", androidx.compose.ui.Modifier.size(120.dp, 180.dp))
+                }
+            }
+            val first = server.takeRequest(10, java.util.concurrent.TimeUnit.SECONDS)
+            val second = server.takeRequest(10, java.util.concurrent.TimeUnit.SECONDS)
+            org.junit.Assert.assertNotNull("poster request not made", first)
+            org.junit.Assert.assertNotNull("redirect not followed", second)
+            org.junit.Assert.assertTrue("User-Agent should look like a browser", first!!.getHeader("User-Agent")!!.contains("Mozilla"))
+            Thread.sleep(1500)
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/artwork_loaded_after.png")
+        } finally { server.shutdown() }
+    }
 
     @Test fun libraryEmpty() = shot("library_empty") { LibraryContent(LibraryState(), pad, {}, {}, {}, {}) }
 

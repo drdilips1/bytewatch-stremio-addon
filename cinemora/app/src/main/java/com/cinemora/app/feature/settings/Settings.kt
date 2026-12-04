@@ -46,13 +46,40 @@ import com.cinemora.app.core.design.components.ScreenTitle
 import com.cinemora.app.core.design.components.Segmented
 import com.cinemora.app.core.design.components.SettingsCard
 import com.cinemora.app.core.design.isDark
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import com.cinemora.app.core.data.playback.PlaybackRepository
+import com.cinemora.app.core.network.Http
+import okhttp3.OkHttpClient
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val settings: SettingsRepository, private val library: LibraryRepository) : ViewModel() {
+class SettingsViewModel(
+    private val settings: SettingsRepository,
+    private val library: LibraryRepository,
+    private val playback: PlaybackRepository,
+    private val http: OkHttpClient,
+) : ViewModel() {
     val state: StateFlow<AppSettings> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+    val diagnostic = MutableStateFlow<String?>(null)
+    fun clearHistory() { viewModelScope.launch { playback.clear() } }
+    fun dismissDiagnostic() { diagnostic.value = null }
+
+    /** Fetches sample artwork from each image host and reports what came back, hop by hop. */
+    fun testImages() {
+        diagnostic.value = "Testing…"
+        viewModelScope.launch {
+            val samples = listOf(
+                "Poster" to "https://images.metahub.space/poster/medium/tt0111161/img",
+                "Backdrop" to "https://images.metahub.space/background/medium/tt0111161/img",
+                "Episode still" to "https://episodes.metahub.space/tt0903747/1/1/w780.jpg",
+            )
+            val report = StringBuilder()
+            for ((label, url) in samples) report.append(label).append('\n').append(Http.probe(http, url)).append('\n')
+            diagnostic.value = report.toString().trim()
+        }
+    }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setThemeMode(m) } }
     fun setAccent(a: Accent) { viewModelScope.launch { settings.setAccent(a) } }
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
@@ -60,8 +87,7 @@ class SettingsViewModel(private val settings: SettingsRepository, private val li
 
 /** Upcoming modules, shown as plain information (nothing here pretends to be a working setting). */
 private val Upcoming = listOf(
-    "Playback" to "Media3 player, resume, gestures, PiP",
-    "Sources" to "Local files, SMB, WebDAV, Plex, Jellyfin, Emby, direct links",
+    "Sources" to "SMB, WebDAV, Plex, Jellyfin, Emby, M3U playlists",
     "Debrid accounts" to "Real-Debrid, AllDebrid, Premiumize",
     "Subtitles" to "Styling, delay and language preferences",
     "Metadata" to "TMDB with your own API key, Trakt",
@@ -77,6 +103,10 @@ fun SettingsContent(
     onTheme: (ThemeMode) -> Unit,
     onAccent: (Accent) -> Unit,
     onClearLibrary: () -> Unit,
+    onClearHistory: () -> Unit = {},
+    diagnostic: String? = null,
+    onTestImages: () -> Unit = {},
+    onDismissDiagnostic: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -119,15 +149,38 @@ fun SettingsContent(
                     "Clear library", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth().clickable { confirmClear = true }.padding(16.dp),
                 )
+                Divider()
+                Text(
+                    "Clear watch history", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().clickable { onClearHistory() }.padding(16.dp),
+                )
             }
         }
         item {
-            SettingsCard("Coming next") {
-                Upcoming.forEachIndexed { i, (title, line) ->
-                    if (i > 0) Divider()
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                        Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingsCard("Diagnostics") {
+                Row(Modifier.fillMaxWidth().clickable(onClick = onTestImages).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Test image loading", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Checks the artwork servers and shows what they return", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Run", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
+            // A roadmap, styled as information rather than as settings rows.
+            Column(Modifier.padding(horizontal = Cinemora.spacing.screen)) {
+                Text("ON THE ROADMAP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                Upcoming.forEach { (title, line) ->
+                    Row(Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                        }
+                        Text(
+                            "SOON", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
                     }
                 }
             }
@@ -140,6 +193,14 @@ fun SettingsContent(
                 }
             }
         }
+    }
+    if (diagnostic != null) {
+        AlertDialog(
+            onDismissRequest = onDismissDiagnostic,
+            title = { Text("Image servers") },
+            text = { Text(diagnostic, style = MaterialTheme.typography.bodySmall) },
+            confirmButton = { TextButton(onClick = onDismissDiagnostic) { Text("Close") } },
+        )
     }
     if (confirmClear) {
         AlertDialog(

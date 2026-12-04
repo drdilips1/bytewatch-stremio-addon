@@ -53,6 +53,10 @@ import com.cinemora.app.feature.library.LibraryViewModel
 import com.cinemora.app.feature.settings.SettingsContent
 import com.cinemora.app.feature.settings.SettingsViewModel
 import com.cinemora.app.feature.watch.WatchContent
+import com.cinemora.app.feature.watch.WatchViewModel
+import com.cinemora.app.feature.watch.toPlayable
+import com.cinemora.app.core.player.Playable
+import com.cinemora.app.core.player.PlayerActivity
 
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Home("home", "Home", Icons.Filled.Home),
@@ -79,6 +83,8 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
     val uri = LocalUriHandler.current
     val open: (Title) -> Unit = { nav.navigate(detailsRoute(it)) }
     val browse: (BrowseSpec) -> Unit = { nav.navigate(browseRoute(it)) }
+    val context = LocalContext.current
+    val play: (Playable) -> Unit = { PlayerActivity.start(context, it) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -92,25 +98,33 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
             popEnterTransition = { fadeIn(tween(220)) }, popExitTransition = { fadeOut(tween(160)) },
         ) {
             composable(Tab.Home.route) {
-                val vm = viewModel { HomeViewModel(container.metadata, container.library) }
+                val vm = viewModel { HomeViewModel(container.metadata, container.library, container.playback) }
                 val state by vm.state.collectAsStateWithLifecycle()
-                HomeContent(state, padding, open, vm::toggleWatchlist, vm::refresh)
+                HomeContent(state, padding, open, vm::toggleWatchlist, vm::refresh) { play(it.toPlayable()) }
             }
             composable(Tab.Discover.route) {
                 val vm = viewModel { DiscoverViewModel(container.metadata) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 DiscoverContent(state, vm.genres, padding, vm::setQuery, vm::setType, browse, open)
             }
-            composable(Tab.Watch.route) { WatchContent(padding) { switchTab(nav, Tab.Discover) } }
+            composable(Tab.Watch.route) {
+                val vm = viewModel { WatchViewModel(container.playback) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                WatchContent(state, padding, play, vm::remove) { switchTab(nav, Tab.Discover) }
+            }
             composable(Tab.Library.route) {
                 val vm = viewModel { LibraryViewModel(container.library) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 LibraryContent(state, padding, vm::setShelf, vm::setFilter, open) { switchTab(nav, Tab.Discover) }
             }
             composable(Tab.Settings.route) {
-                val vm = viewModel { SettingsViewModel(container.settings, container.library) }
+                val vm = viewModel { SettingsViewModel(container.settings, container.library, container.playback, container.http) }
                 val state by vm.state.collectAsStateWithLifecycle()
-                SettingsContent(state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary)
+                val diagnostic by vm.diagnostic.collectAsStateWithLifecycle()
+                SettingsContent(
+                    state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary,
+                    vm::clearHistory, diagnostic, vm::testImages, vm::dismissDiagnostic,
+                )
             }
             composable("details/{type}/{id}") { e ->
                 val type = TitleType.from(e.arguments?.getString("type").orEmpty())

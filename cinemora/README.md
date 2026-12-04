@@ -50,7 +50,7 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Design system, navigation, Home, Discover, Library, Settings, details, real metadata | **Done** |
-| 2 | Media3 player, local files (SAF), direct URLs, resume, history, gestures, PiP | Next |
+| 2 | Media3 player, local files (SAF), direct URLs, resume, history, gestures, PiP | **Core done**, gestures next |
 | 3 | TMDB adapter (user key), cast/crew, similar titles, collections, richer series data | |
 | 4 | Source adapters: SMB, WebDAV, Jellyfin, Emby, Plex (official APIs), M3U | |
 | 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens | |

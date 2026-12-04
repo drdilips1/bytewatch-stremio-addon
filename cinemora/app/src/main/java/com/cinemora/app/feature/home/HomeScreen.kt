@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import com.cinemora.app.core.data.playback.PlaybackEntry
+import com.cinemora.app.core.design.components.PlaybackRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +69,7 @@ fun HomeContent(
     onOpen: (Title) -> Unit,
     onToggleWatchlist: (Title) -> Unit,
     onRetry: () -> Unit,
+    onPlay: (PlaybackEntry) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val f = state.feeds
@@ -81,6 +87,16 @@ fun HomeContent(
         if (f.error != null) {
             item("error") { ErrorState(f.error, onRetry) }
             return@LazyColumn
+        }
+        if (state.continueWatching.isNotEmpty()) {
+            item("continue") {
+                Column(Modifier.padding(top = s.section)) {
+                    SectionHeader("Continue Watching")
+                    LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                        items(state.continueWatching, key = { it.key }) { e -> PlaybackRow(e, { onPlay(e) }, null, Modifier.width(280.dp)) }
+                    }
+                }
+            }
         }
         f.tonightsPick?.let { pick ->
             item("pick") {
@@ -204,14 +220,20 @@ private fun HeroPage(title: Title, inWatchlist: Boolean, wide: Boolean, onOpen: 
 @Composable
 fun HeroLogo(title: Title, modifier: Modifier = Modifier) {
     var failed by remember(title.logo) { mutableStateOf(title.logo == null) }
-    if (!failed) {
-        AsyncImage(
-            model = title.logo, contentDescription = title.name, contentScale = ContentScale.Fit,
-            alignment = Alignment.BottomStart, onError = { failed = true },
-            modifier = modifier.heightIn(max = 84.dp).widthIn(max = 280.dp).fillMaxWidth(),
-        )
-    } else {
-        Text(title.name, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    var loaded by remember(title.logo) { mutableStateOf(false) }
+    Box(modifier) {
+        if (!loaded) {
+            Text(title.name, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (!failed) {
+            AsyncImage(
+                model = title.logo, contentDescription = title.name, contentScale = ContentScale.Fit,
+                alignment = Alignment.BottomStart,
+                onSuccess = { s -> loaded = s.result.image.width > 4 && s.result.image.height > 4 },
+                onError = { failed = true },
+                modifier = Modifier.heightIn(max = 84.dp).widthIn(max = 280.dp).fillMaxWidth(),
+            )
+        }
     }
 }
 

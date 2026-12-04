@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.cinemora.app.core.data.library.LibraryRepository
 import com.cinemora.app.core.data.metadata.Feed
 import com.cinemora.app.core.data.metadata.MetadataProvider
+import com.cinemora.app.core.data.playback.PlaybackEntry
+import com.cinemora.app.core.data.playback.PlaybackRepository
 import com.cinemora.app.core.model.Title
 import com.cinemora.app.core.model.TitleType
 import kotlinx.coroutines.async
@@ -28,14 +30,22 @@ data class HomeFeeds(
     val topRated: List<Title> = emptyList(),
 )
 
-data class HomeUiState(val feeds: HomeFeeds = HomeFeeds(), val watchlist: List<Title> = emptyList()) {
+data class HomeUiState(
+    val feeds: HomeFeeds = HomeFeeds(),
+    val watchlist: List<Title> = emptyList(),
+    val continueWatching: List<PlaybackEntry> = emptyList(),
+) {
     val watchlistIds: Set<String> = watchlist.mapTo(HashSet()) { it.id }
 }
 
-class HomeViewModel(private val metadata: MetadataProvider, private val library: LibraryRepository) : ViewModel() {
+class HomeViewModel(
+    private val metadata: MetadataProvider,
+    private val library: LibraryRepository,
+    playback: PlaybackRepository,
+) : ViewModel() {
     private val feeds = MutableStateFlow(HomeFeeds())
 
-    val state: StateFlow<HomeUiState> = combine(feeds, library.watchlist) { f, w -> HomeUiState(f, w) }
+    val state: StateFlow<HomeUiState> = combine(feeds, library.watchlist, playback.continueWatching) { f, w, c -> HomeUiState(f, w, c) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init { refresh() }

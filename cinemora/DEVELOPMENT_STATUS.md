@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Phase 1 complete._
+_Last updated: Phase 1 fixes + Phase 2 core (v0.2.0)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -18,9 +18,27 @@ _Last updated: Phase 1 complete._
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
 
+## v0.2.0: fixes from device testing
+- **Artwork didn't appear on a real phone** (posters, backdrops and logos were blank; episode stills worked). Changes:
+  cleartext redirects allowed, a browser User-Agent, 16 parallel requests per host (was 5), no Coil crossfade
+  (Artwork fades in itself), and the placeholder with the title's name always sits under the image, so a card is never blank.
+  A JVM test now loads a poster through a redirect and checks it's drawn. **Settings → Diagnostics → Test image loading**
+  shows what each artwork server returns, in case a phone still can't load images.
+- The "Coming next" rows looked like dead settings; they're now an informational "On the roadmap" list with SOON badges.
+
+## Phase 2 core (done)
+- Media3 player (`core/player/PlayerActivity`): HLS/DASH/MP4/MKV/WebM, decoder fallback, embedded audio/subtitle
+  track selection, speed, 10 s seek, PiP, keep-screen-on, landscape, error dialog
+- Watch tab: open a video from the device (Storage Access Framework, with persisted read access) or play a link
+- Resume: progress saved every 5 s and on exit (Room `playback` table, migration 1→2); resumes past 30 s;
+  marked watched only on reaching the end or 95%
+- Continue Watching (Watch tab + Home) and Recently Played, with remove; clear history in Settings
+
+## Phase 2 remaining
+- Gesture brightness/volume, double-tap seek, screen lock, custom controls styling, external subtitle files, subtitle styling
+
 ## Deliberately not shown yet (no fake controls)
-- Watch tab shows an honest empty state until the player exists (Phase 2)
-- Continue Watching, Continue Series, Watched and History appear once playback records progress
+- Continue Series needs titles linked to sources (Phase 4/5)
 - Languages and actor/director search wait for TMDB (Cinemeta doesn't support them)
 - Details screen states "No playback sources connected yet" instead of showing a Play button
 
@@ -30,5 +48,5 @@ _Last updated: Phase 1 complete._
 - Room tables for playback progress and history; resume rules (never marked watched just for opening it)
 
 ## Known issues
-- No Continue Watching data until Phase 2
+- Titles from the catalogue can't be played yet: that needs sources (Phase 4) or debrid (Phase 5)
 - Release builds aren't minified yet (APK about 12 MB); R8 comes in Phase 7

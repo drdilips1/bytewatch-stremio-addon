@@ -6,19 +6,26 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import coil3.request.crossfade
 import com.cinemora.app.core.data.library.CinemoraDatabase
 import com.cinemora.app.core.data.library.LibraryRepository
 import com.cinemora.app.core.data.metadata.CinemetaProvider
 import com.cinemora.app.core.data.metadata.MetadataProvider
 import com.cinemora.app.core.data.settings.SettingsRepository
 import com.cinemora.app.core.network.Http
+import com.cinemora.app.core.data.playback.PlaybackRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Manual dependency container: small enough that a DI framework would add more than it saves. */
 class AppContainer(context: Context) {
     val http = Http.client(context)
     val metadata: MetadataProvider = CinemetaProvider(http)
-    val library = LibraryRepository(CinemoraDatabase.create(context).library())
+    private val db = CinemoraDatabase.create(context)
+    val library = LibraryRepository(db.library())
+    val playback = PlaybackRepository(db.playback())
+    /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)
 }
 
@@ -33,7 +40,7 @@ class CinemoraApp : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.http })) }
-        .crossfade(true)
+        // No Coil crossfade: Artwork fades images in itself, which also keeps screenshot tests deterministic.
         .build()
 }
 
