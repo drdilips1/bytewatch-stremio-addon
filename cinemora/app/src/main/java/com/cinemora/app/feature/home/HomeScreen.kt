@@ -1,0 +1,226 @@
+package com.cinemora.app.feature.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.cinemora.app.core.design.Cinemora
+import com.cinemora.app.core.design.components.Artwork
+import com.cinemora.app.core.design.components.BackdropCard
+import com.cinemora.app.core.design.components.ErrorState
+import com.cinemora.app.core.design.components.PosterRow
+import com.cinemora.app.core.design.components.PosterRowPlaceholder
+import com.cinemora.app.core.design.components.SectionHeader
+import com.cinemora.app.core.design.components.Shimmer
+import com.cinemora.app.core.model.Title
+import com.cinemora.app.core.model.TitleType
+import kotlinx.coroutines.delay
+
+@Composable
+fun HomeContent(
+    state: HomeUiState,
+    contentPadding: PaddingValues,
+    onOpen: (Title) -> Unit,
+    onToggleWatchlist: (Title) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val s = Cinemora.spacing
+    val f = state.feeds
+    LazyColumn(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
+    ) {
+        item("hero") {
+            when {
+                f.featured.isNotEmpty() -> Hero(f.featured, state.watchlistIds, onOpen, onToggleWatchlist)
+                f.loading -> HeroPlaceholder()
+                else -> Spacer(Modifier.statusBarsPadding().height(s.xl))
+            }
+        }
+        if (f.error != null) {
+            item("error") { ErrorState(f.error, onRetry) }
+            return@LazyColumn
+        }
+        f.tonightsPick?.let { pick ->
+            item("pick") {
+                Column(Modifier.padding(top = s.section)) {
+                    BackdropCard(pick, label = "Tonight’s pick", onClick = { onOpen(pick) }, modifier = Modifier.padding(horizontal = s.screen))
+                }
+            }
+        }
+        if (state.watchlist.isNotEmpty()) row("watchlist", "Your Watchlist", state.watchlist, onOpen, s.section)
+        if (f.loading) {
+            repeat(3) { i -> item("ph$i") { Column(Modifier.padding(top = s.section)) { Shimmer(Modifier.padding(horizontal = s.screen).size(160.dp, 20.dp)); Spacer(Modifier.height(s.md)); PosterRowPlaceholder() } } }
+        }
+        if (f.trendingMovies.isNotEmpty()) row("movies", "Trending Movies", f.trendingMovies, onOpen, s.section)
+        if (f.trendingSeries.isNotEmpty()) row("series", "Trending Series", f.trendingSeries, onOpen, s.section)
+        if (f.newReleases.isNotEmpty()) row("new", "New This Year", f.newReleases, onOpen, s.section)
+        if (f.topRated.isNotEmpty()) row("top", "All-Time Greats", f.topRated, onOpen, s.section, "The highest rated films")
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.row(
+    key: String, title: String, titles: List<Title>, onOpen: (Title) -> Unit, top: androidx.compose.ui.unit.Dp, subtitle: String? = null,
+) {
+    item(key) {
+        Column(Modifier.padding(top = top)) {
+            SectionHeader(title, subtitle = subtitle)
+            PosterRow(titles, onOpen)
+        }
+    }
+}
+
+@Composable
+private fun Hero(featured: List<Title>, watchlistIds: Set<String>, onOpen: (Title) -> Unit, onToggleWatchlist: (Title) -> Unit) {
+    val pager = rememberPagerState { featured.size }
+    LaunchedEffect(pager.currentPage, featured.size) {
+        if (featured.size > 1) {
+            delay(7000)
+            pager.animateScrollToPage((pager.currentPage + 1) % featured.size)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth > 600.dp
+        val height = if (wide) (maxWidth * 0.5f).coerceIn(380.dp, 560.dp) else (maxWidth * 1.3f).coerceIn(440.dp, 600.dp)
+        Box(Modifier.fillMaxWidth().height(height)) {
+            HorizontalPager(pager, Modifier.fillMaxSize(), key = { featured[it].id }) { page ->
+                HeroPage(featured[page], featured[page].id in watchlistIds, wide, onOpen, onToggleWatchlist)
+            }
+            // Brand mark, kept clear of the status bar.
+            Text(
+                "CINEMORA",
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 3),
+                color = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.statusBarsPadding().padding(start = Cinemora.spacing.screen, top = 12.dp),
+            )
+            if (featured.size > 1) {
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(featured.size) { i ->
+                        val active = i == pager.currentPage
+                        Box(
+                            Modifier.height(6.dp).size(if (active) 18.dp else 6.dp, 6.dp).clip(CircleShape)
+                                .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroPage(title: Title, inWatchlist: Boolean, wide: Boolean, onOpen: (Title) -> Unit, onToggleWatchlist: (Title) -> Unit) {
+    val bg = MaterialTheme.colorScheme.background
+    val s = Cinemora.spacing
+    Box(Modifier.fillMaxSize()) {
+        Artwork(title.background, title.name, Modifier.fillMaxSize(), showFallbackText = false)
+        // Top scrim keeps status-bar icons legible; bottom gradient melts the artwork into the page.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.22f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 0.78f to bg.copy(alpha = 0.85f), 1f to bg)))
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(start = s.screen, end = s.screen, bottom = 28.dp)
+                .then(if (wide) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth()),
+        ) {
+            HeroLogo(title)
+            Spacer(Modifier.height(10.dp))
+            val meta = listOfNotNull(
+                if (title.type == TitleType.Series) "Series" else "Film",
+                title.year,
+                title.genres.take(3).joinToString(", ").ifEmpty { null },
+                title.rating?.let { "★ %.1f".format(it) },
+            ).joinToString("  ·  ")
+            Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (wide && title.overview != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(title.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { onOpen(title) },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onBackground, contentColor = bg),
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+                ) {
+                    Icon(Icons.Filled.Info, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Details")
+                }
+                FilledTonalButton(
+                    onClick = { onToggleWatchlist(title) },
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = MaterialTheme.colorScheme.onBackground),
+                ) {
+                    Icon(if (inWatchlist) Icons.Filled.Check else Icons.Filled.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp)); Text(if (inWatchlist) "In Watchlist" else "Watchlist")
+                }
+            }
+        }
+    }
+}
+
+/** The title's logo artwork when there is one, otherwise its name in display type. */
+@Composable
+fun HeroLogo(title: Title, modifier: Modifier = Modifier) {
+    var failed by remember(title.logo) { mutableStateOf(title.logo == null) }
+    if (!failed) {
+        AsyncImage(
+            model = title.logo, contentDescription = title.name, contentScale = ContentScale.Fit,
+            alignment = Alignment.BottomStart, onError = { failed = true },
+            modifier = modifier.heightIn(max = 84.dp).widthIn(max = 280.dp).fillMaxWidth(),
+        )
+    } else {
+        Text(title.name, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    }
+}
+
+@Composable
+private fun HeroPlaceholder() {
+    val s = Cinemora.spacing
+    Column(Modifier.fillMaxWidth().height(480.dp).statusBarsPadding().padding(s.screen), verticalArrangement = Arrangement.Bottom) {
+        Shimmer(Modifier.size(220.dp, 56.dp)); Spacer(Modifier.height(12.dp))
+        Shimmer(Modifier.size(180.dp, 14.dp)); Spacer(Modifier.height(18.dp))
+        Shimmer(Modifier.size(240.dp, 44.dp))
+    }
+}

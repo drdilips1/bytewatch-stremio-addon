@@ -1,0 +1,75 @@
+# Cinemora — Your Personal Cinema
+
+A premium movie and TV app for Android: Apple TV-style elegance, a powerful Media3 player, and pluggable, user-controlled sources (local, network, media servers, direct links and debrid accounts).
+
+Cinemora is a separate product from the ByteWatch addon in this repository and shares no code with it. It does not scrape streaming sites: it plays only what users connect themselves.
+
+## Repository review (what exists today)
+
+| Area | Finding | Reuse in Cinemora |
+|---|---|---|
+| `index.js`, `unified-extractor.js` | Node Stremio addon that scrapes embed sites with Puppeteer | **Not reused**: unauthorised scraping is out of scope |
+| `app/` | Plain-JS web player for Stremio addons | Ideas only (resume rules, subtitle handling) |
+| `android/` | WebView + ExoPlayer wrapper for `app/` | Media3 setup knowledge (data sources, subtitles, PiP) reused in Phase 2 |
+| Build | AGP 8.9, Kotlin 2.1, JDK 17, GitHub Actions APK workflow | Same toolchain and CI pattern |
+
+## Architecture
+
+- **Kotlin + Jetpack Compose + Material 3**, fully restyled through Cinemora's own design system
+- **Single `app` module with feature packages** for now (`core/*`, `feature/*`). The suggested 16-module split would slow builds and add boilerplate before there is enough code to need it. Packages mirror the planned modules, so each can move to its own Gradle module once it grows (likely first: `core-player`, `feature-debrid`).
+- **Manual dependency injection** (`AppContainer`): about five singletons don't justify Hilt yet. Hilt can come with modularisation.
+- **Data**: Room (library, later watch history), DataStore (preferences), OkHttp with an HTTP cache, Coil 3 for images
+- **State**: ViewModel + StateFlow; screens are stateless `XxxContent(state, callbacks)` functions, so they can be screenshot-tested on the JVM
+
+```
+core/design      tokens (colour, type, spacing, shape), CinemoraTheme, components
+core/model       Title, TitleDetails, Episode
+core/network     OkHttp client
+core/data        metadata (MetadataProvider + Cinemeta), library (Room), settings (DataStore)
+feature/*        home, discover (+browse, moods), details, watch, library, settings
+navigation       bottom navigation + routes
+```
+
+### Planned boundaries
+
+```kotlin
+interface MetadataProvider { feed(); search(); details() }           // Cinemeta now, TMDB (user key) in Phase 3
+interface Source {                                                     // Phase 4
+    val id: String; val capabilities: Set<Capability>                  // BROWSE, SEARCH, RESOLVE, AUTH…
+    suspend fun status(): SourceStatus
+    suspend fun find(title: TitleRef): List<SourceItem>                // files/streams matching a title
+    suspend fun resolve(item: SourceItem): Playable                    // final URL + headers + subtitles
+}
+interface DebridProvider : Source { authenticate(); account(); cached(hashes); unrestrict(link) }  // Phase 5
+interface PlaybackEngine { play(Playable, start); events: Flow<PlaybackEvent> }                    // Phase 2 (Media3)
+```
+The player only ever sees a `Playable`, so it never depends on a particular provider.
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Design system, navigation, Home, Discover, Library, Settings, details, real metadata | **Done** |
+| 2 | Media3 player, local files (SAF), direct URLs, resume, history, gestures, PiP | Next |
+| 3 | TMDB adapter (user key), cast/crew, similar titles, collections, richer series data | |
+| 4 | Source adapters: SMB, WebDAV, Jellyfin, Emby, Plex (official APIs), M3U | |
+| 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens | |
+| 6 | Subtitle styling/delay/providers, recommendations, Mood Cinema 2.0, skip intro where chapters exist | |
+| 7 | Testing, accessibility, performance, signed production build | |
+
+## Technical risks
+
+- **Debrid matching**: debrid services unrestrict links and torrents the user adds. They don't offer "find this movie" search. Matching a title to playable files needs a legitimate index (the user's own library or a user-configured indexer) and careful filename parsing. Cached-availability checks differ by provider; Real-Debrid has restricted its instant-availability endpoint before.
+- **Provider terms and rate limits**: every provider needs its own error, backoff and expired-link handling. Tokens must never be logged.
+- **Playback compatibility**: ExoPlayer has no built-in decoders for some audio (DTS, TrueHD, some AC3/EAC3 on certain devices) or for ASS styling. Options: FFmpeg extension (licensing and APK size), audio passthrough, or handing off to an external player. MKV with HEVC/Dolby Vision depends on the device's hardware decoders.
+- **Metadata**: Cinemeta is keyless but unofficial. TMDB requires each user's own API key and attribution under its terms; a key is never bundled in the app.
+- **Skip intro/credits** needs reliable chapter or marker data (e.g. from Jellyfin, or embedded chapters). It won't be faked.
+- **No emulator in the build sandbox**: UI is verified with Robolectric/Roborazzi screenshots, and device testing is done by hand.
+
+## Build
+
+```bash
+./gradlew assembleRelease              # app/build/outputs/apk/release/app-release.apk
+./gradlew recordRoborazziDebug         # screen renders in app/build/outputs/roborazzi/
+```
+Release signing: set `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`. Otherwise the debug key is used.

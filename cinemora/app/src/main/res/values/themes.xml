@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Cinemora" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash</item>
+    </style>
+    <color name="splash">#0B0B0F</color>
+</resources>

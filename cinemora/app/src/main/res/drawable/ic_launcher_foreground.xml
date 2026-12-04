@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A gold "C" lens with a play mark -->
+    <path android:strokeColor="#E8B65A" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M68,38 A22,22 0 1,0 68,70" />
+    <path android:fillColor="#F5F5F7" android:pathData="M49,44 L65,54 L49,64 Z" />
+</vector>

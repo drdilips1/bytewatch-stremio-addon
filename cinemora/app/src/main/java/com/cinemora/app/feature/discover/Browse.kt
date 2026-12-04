@@ -1,0 +1,170 @@
+package com.cinemora.app.feature.discover
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.cinemora.app.core.data.metadata.Feed
+import com.cinemora.app.core.data.metadata.MetadataProvider
+import com.cinemora.app.core.design.Cinemora
+import com.cinemora.app.core.design.components.EmptyState
+import com.cinemora.app.core.design.components.ErrorState
+import com.cinemora.app.core.design.components.PosterCard
+import com.cinemora.app.core.design.components.Shimmer
+import com.cinemora.app.core.model.Title
+import com.cinemora.app.core.model.TitleType
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** What a browse page shows. Encoded in the navigation route as kind/value. */
+data class BrowseSpec(val type: TitleType, val kind: String, val value: String) {
+    val title: String
+        get() = when (kind) {
+            "popular" -> "Popular ${type.label}"
+            "top" -> "Top Rated ${type.label}"
+            "new" -> "New ${type.label}"
+            "decade" -> "${type.label} of the ${value}s"
+            "mood" -> Mood.entries.firstOrNull { it.name == value }?.title ?: value
+            else -> "$value ${type.label}"
+        }
+
+    fun feeds(): List<Feed> = when (kind) {
+        "popular" -> listOf(Feed.Popular(type))
+        "top" -> listOf(Feed.TopRated(type))
+        "new" -> listOf(Feed.Year(type, LocalDate.now().year))
+        "decade" -> value.toIntOrNull()?.let { start -> (start..start + 9).filter { it <= LocalDate.now().year }.map { Feed.Year(type, it) } }.orEmpty()
+        "mood" -> Mood.entries.firstOrNull { it.name == value }?.genres?.map { Feed.Genre(type, it) }.orEmpty()
+        else -> listOf(Feed.Genre(type, value))
+    }
+}
+
+data class BrowseState(
+    val items: List<Title> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
+    val endReached: Boolean = false,
+)
+
+/** Pages through one or more feeds, interleaving them and dropping duplicates. */
+class BrowseViewModel(private val metadata: MetadataProvider, val spec: BrowseSpec) : ViewModel() {
+    private val _state = MutableStateFlow(BrowseState())
+    val state: StateFlow<BrowseState> = _state
+    private val feeds = spec.feeds()
+    private val skips = IntArray(feeds.size)
+    private val exhausted = BooleanArray(feeds.size)
+
+    init { loadMore() }
+
+    fun loadMore() {
+        val s = _state.value
+        if (s.loading || s.endReached) return
+        _state.value = s.copy(loading = true, error = null)
+        viewModelScope.launch {
+            try {
+                val pages = coroutineScope {
+                    feeds.indices.map { i ->
+                        async { if (exhausted[i]) emptyList() else metadata.feed(feeds[i], skips[i]) }
+                    }.awaitAll()
+                }
+                pages.forEachIndexed { i, p -> skips[i] += p.size; if (p.isEmpty()) exhausted[i] = true }
+                val merged = interleave(pages)
+                val seen = _state.value.items.mapTo(HashSet()) { it.id }
+                val fresh = merged.filter { seen.add(it.id) }
+                _state.value = BrowseState(
+                    items = _state.value.items + fresh,
+                    endReached = exhausted.all { it } || fresh.isEmpty(),
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loading = false, error = e.message ?: "Network error")
+            }
+        }
+    }
+
+    private fun interleave(lists: List<List<Title>>): List<Title> {
+        val out = ArrayList<Title>()
+        val max = lists.maxOfOrNull { it.size } ?: 0
+        for (i in 0 until max) lists.forEach { l -> l.getOrNull(i)?.let(out::add) }
+        return out
+    }
+}
+
+@Composable
+fun BrowseContent(
+    title: String,
+    state: BrowseState,
+    contentPadding: PaddingValues,
+    onBack: () -> Unit,
+    onOpen: (Title) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val s = Cinemora.spacing
+    val grid = rememberLazyGridState()
+    val nearEnd by remember {
+        derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 9 }
+    }
+    LaunchedEffect(nearEnd, state.items.size) { if (nearEnd && state.items.isNotEmpty()) onLoadMore() }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(s.poster - 14.dp),
+        state = grid,
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(start = s.screen, end = s.screen, bottom = contentPadding.calculateBottomPadding() + s.xl),
+        horizontalArrangement = Arrangement.spacedBy(s.md),
+        verticalArrangement = Arrangement.spacedBy(s.lg),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.statusBarsPadding().padding(top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onBackground) }
+                Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+            }
+        }
+        items(state.items, key = { it.id }) { PosterCard(it, onClick = { onOpen(it) }) }
+        if (state.loading && state.items.isEmpty()) {
+            items(12) { Shimmer(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) }
+        }
+        if (state.loading && state.items.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.padding(4.dp)) }
+            }
+        }
+        if (state.error != null) item(span = { GridItemSpan(maxLineSpan) }) { ErrorState(state.error, onRetry) }
+        if (!state.loading && state.error == null && state.items.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.Search, "Nothing here yet", "Try another genre or decade.") }
+        }
+    }
+}

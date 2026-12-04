@@ -1,0 +1,176 @@
+package com.cinemora.app.feature.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.cinemora.app.core.data.library.LibraryRepository
+import com.cinemora.app.core.data.settings.AppSettings
+import com.cinemora.app.core.data.settings.SettingsRepository
+import com.cinemora.app.core.data.settings.ThemeMode
+import com.cinemora.app.core.design.Accent
+import com.cinemora.app.core.design.Cinemora
+import com.cinemora.app.core.design.components.ScreenTitle
+import com.cinemora.app.core.design.components.Segmented
+import com.cinemora.app.core.design.components.SettingsCard
+import com.cinemora.app.core.design.isDark
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class SettingsViewModel(private val settings: SettingsRepository, private val library: LibraryRepository) : ViewModel() {
+    val state: StateFlow<AppSettings> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+    fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setThemeMode(m) } }
+    fun setAccent(a: Accent) { viewModelScope.launch { settings.setAccent(a) } }
+    fun clearLibrary() { viewModelScope.launch { library.clear() } }
+}
+
+/** Upcoming modules, shown as plain information (nothing here pretends to be a working setting). */
+private val Upcoming = listOf(
+    "Playback" to "Media3 player, resume, gestures, PiP",
+    "Sources" to "Local files, SMB, WebDAV, Plex, Jellyfin, Emby, direct links",
+    "Debrid accounts" to "Real-Debrid, AllDebrid, Premiumize",
+    "Subtitles" to "Styling, delay and language preferences",
+    "Metadata" to "TMDB with your own API key, Trakt",
+    "Backup & sync" to "Optional, local-first",
+)
+
+@Composable
+fun SettingsContent(
+    state: AppSettings,
+    metadataProvider: String,
+    version: String,
+    contentPadding: PaddingValues,
+    onTheme: (ThemeMode) -> Unit,
+    onAccent: (Accent) -> Unit,
+    onClearLibrary: () -> Unit,
+) {
+    val s = Cinemora.spacing
+    var confirmClear by remember { mutableStateOf(false) }
+    LazyColumn(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
+        verticalArrangement = Arrangement.spacedBy(s.xl),
+    ) {
+        item { ScreenTitle("Settings") }
+        item {
+            SettingsCard("Appearance") {
+                Label("Theme")
+                Segmented(ThemeMode.entries, state.themeMode, { it.label }, onTheme, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                Divider()
+                Label("Accent")
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Accent.entries.forEach { a -> Swatch(a, a == state.accent) { onAccent(a) } }
+                }
+            }
+        }
+        item {
+            SettingsCard("Metadata") {
+                Row(Modifier.padding(16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Artwork & details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Provided by $metadataProvider · no account or key needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
+            SettingsCard("Privacy") {
+                Text(
+                    "No account, no analytics, no background activity. Your watchlist and favourites are stored only on this device.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+                Divider()
+                Text(
+                    "Clear library", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().clickable { confirmClear = true }.padding(16.dp),
+                )
+            }
+        }
+        item {
+            SettingsCard("Coming next") {
+                Upcoming.forEachIndexed { i, (title, line) ->
+                    if (i > 0) Divider()
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
+            SettingsCard("About") {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Cinemora $version", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Your Personal Cinema.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear your library?") },
+            text = { Text("This removes every title from your watchlist and favourites on this device.") },
+            confirmButton = { TextButton(onClick = { confirmClear = false; onClearLibrary() }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+}
+
+@Composable
+private fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+
+@Composable
+private fun Swatch(accent: Accent, selected: Boolean, onClick: () -> Unit) {
+    val color = if (MaterialTheme.colorScheme.isDark) accent.dark else accent.light
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(color)
+                .border(BorderStroke(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface), CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(20.dp)) }
+        Spacer(Modifier.height(4.dp))
+        Text(accent.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

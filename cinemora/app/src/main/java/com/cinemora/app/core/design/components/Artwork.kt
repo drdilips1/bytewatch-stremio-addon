@@ -1,0 +1,101 @@
+package com.cinemora.app.core.design.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+
+/**
+ * Remote artwork with a tasteful fallback: a soft gradient with the title's name while loading
+ * or when the image is missing.
+ */
+@Composable
+fun Artwork(
+    url: String?,
+    fallbackText: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    showFallbackText: Boolean = true,
+) {
+    var failed by remember(url) { mutableStateOf(url == null) }
+    var loaded by remember(url) { mutableStateOf(false) }
+    Box(modifier) {
+        if (!loaded) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(placeholderBrush(fallbackText)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (failed && showFallbackText) {
+                    Text(
+                        fallbackText,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+        }
+        if (url != null && !failed) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = contentScale,
+                modifier = Modifier.fillMaxSize(),
+                onSuccess = { loaded = true },
+                onError = { failed = true },
+            )
+        }
+    }
+}
+
+/** Deterministic per-title gradient so placeholders feel intentional rather than empty. */
+private fun placeholderBrush(seed: String): Brush {
+    val hues = listOf(
+        Color(0xFF2B2440) to Color(0xFF15131F),
+        Color(0xFF1F3038) to Color(0xFF10181C),
+        Color(0xFF3A2A22) to Color(0xFF1A1310),
+        Color(0xFF2C2F3F) to Color(0xFF13141B),
+        Color(0xFF33242E) to Color(0xFF171015),
+    )
+    val (a, b) = hues[(seed.hashCode() and 0x7fffffff) % hues.size]
+    return Brush.linearGradient(listOf(a, b))
+}
+
+/** Animated loading block. */
+@Composable
+fun Shimmer(modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "shimmer")
+    val alpha by t.animateFloat(
+        initialValue = 0.35f, targetValue = 0.7f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "alpha",
+    )
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha), MaterialTheme.shapes.medium))
+}
