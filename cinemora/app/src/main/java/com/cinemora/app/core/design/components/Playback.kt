@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -36,8 +40,17 @@ fun PlaybackRow(entry: PlaybackEntry, onPlay: () -> Unit, onRemove: (() -> Unit)
         modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surface).pressable(onPlay).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.PlayArrow, "Play", tint = c.primary)
+        if (entry.artwork != null) {
+            Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                Artwork(entry.artwork, entry.displayName, Modifier.fillMaxSize(), showFallbackText = false)
+                Box(Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+            }
+        } else {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, "Play", tint = c.primary)
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -56,5 +69,48 @@ fun PlaybackRow(entry: PlaybackEntry, onPlay: () -> Unit, onRemove: (() -> Unit)
             }
         }
         if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, "Remove", tint = c.onSurfaceVariant) }
+    }
+}
+
+/** "1h 28m left" / "12m left". */
+fun remainingLabel(ms: Long): String {
+    val m = (ms / 60_000).coerceAtLeast(1)
+    return if (m >= 60) "${m / 60}h ${m % 60}m left" else "${m}m left"
+}
+
+/** Cover card for the Continue Watching row: artwork, progress along the bottom, what's left underneath. */
+@Composable
+fun ContinueCard(entry: PlaybackEntry, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Column(modifier.width(260.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).pressable(onPlay)) {
+            Artwork(entry.artwork, entry.displayName, Modifier.fillMaxSize(), showFallbackText = entry.artwork == null)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
+            Box(
+                Modifier.align(Alignment.Center).size(46.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.PlayArrow, "Resume", tint = Color.White) }
+            entry.episode?.let { (season, ep) ->
+                Text(
+                    "S$season E$ep", style = MaterialTheme.typography.labelMedium, color = Color.White,
+                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+            if (entry.durationMs > 0) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.25f))) {
+                    Box(Modifier.fillMaxWidth(entry.progress).fillMaxHeight().background(c.primary))
+                }
+            }
+        }
+        Text(
+            entry.displayName, style = MaterialTheme.typography.titleSmall, color = c.onBackground,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+        )
+        val sub = listOfNotNull(
+            entry.episodeLine?.substringAfter(" · ", "")?.ifEmpty { null },
+            if (entry.durationMs > 0) remainingLabel(entry.remainingMs) else entry.origin,
+        ).joinToString("  ·  ")
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

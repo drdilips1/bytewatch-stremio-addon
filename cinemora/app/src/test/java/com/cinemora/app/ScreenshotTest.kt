@@ -128,7 +128,10 @@ class ScreenshotTest {
     @Test fun watchEmpty() = shot("watch_empty") { WatchContent(WatchState(), pad, {}, {}, {}) }
 
     @Test fun homeContinue() = shot("home_continue") {
-        HomeContent(HomeUiState(HomeFeeds(loading = false, trendingMovies = movies), continueWatching = played.take(1)), pad, {}, {}, {})
+        HomeContent(HomeUiState(HomeFeeds(loading = false, trendingMovies = movies), continueWatching = listOf(
+            PlaybackEntry("tt1234567:1:2", "https://x", "Northern Lights · S1 E2 · The Signal", "Comet | RD", 1_083_000, 3_120_000, false, 3),
+            PlaybackEntry("tt7654321", "https://y", "The Hunchback, Soul of Paris", "Comet | TB", 1_083_000, 6_374_000, false, 2),
+        ) + played.take(1)), pad, {}, {}, {})
     }
 
     /** End-to-end image check: Coil + OkHttp fetch a poster through a redirect from a local server and draw it. */

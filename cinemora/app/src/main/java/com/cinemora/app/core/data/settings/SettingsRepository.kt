@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode(val label: String) { System("System"), Dark("Dark"), Light("Light") }
 
-enum class SubtitleSize(val label: String, val scale: Float) { Small("S", 0.8f), Medium("M", 1f), Large("L", 1.3f), Huge("XL", 1.6f) }
+enum class SubtitleSize(val label: String, val longLabel: String, val scale: Float) {
+    Small("S", "Small", 0.8f), Medium("M", "Medium", 1f), Large("L", "Large", 1.3f), Huge("XL", "Extra large", 1.6f)
+}
 enum class SubtitleColor(val label: String, val argb: Int) { White("White", 0xFFFFFFFF.toInt()), Yellow("Yellow", 0xFFFFE14D.toInt()) }
 enum class SubtitleEdge(val label: String) { Shadow("Shadow"), Outline("Outline"), Box("Box") }
 

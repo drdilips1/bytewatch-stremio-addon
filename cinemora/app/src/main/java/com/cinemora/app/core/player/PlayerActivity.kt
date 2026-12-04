@@ -24,6 +24,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -52,10 +53,14 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.cinemora.app.R
 import com.cinemora.app.container
+import com.cinemora.app.core.data.settings.SubtitleColor
 import com.cinemora.app.core.data.settings.SubtitleEdge
+import com.cinemora.app.core.data.settings.SubtitleSize
 import com.cinemora.app.core.data.settings.SubtitleStyle
 import com.cinemora.app.core.network.Http
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -87,6 +92,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private var ended = false
     private var controlsShowing = false
     private var isLocked = false
+    private var subtitleStyle = SubtitleStyle()
     private var brightness = -1f
     private var volume = -1f
     private var seekTotal = 0L
@@ -125,6 +131,10 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         onBackPressedDispatcher.addCallback(this, lockedBack)
         setContentView(buildViews())
 
+        // Follow the saved subtitle style live, so changes apply to the video that is playing.
+        lifecycleScope.launch {
+            container.settings.settings.map { it.subtitles }.distinctUntilChanged().collect { subtitleStyle = it; applySubtitleStyle(it) }
+        }
         lifecycleScope.launch {
             applySubtitleStyle(container.settings.settings.first().subtitles)
             val saved = container.playback.get(playable.key)
@@ -135,13 +145,13 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).roundToInt()
 
-    private fun iconButton(icon: Int, description: String, onClick: () -> Unit) = ImageButton(this).apply {
+    private fun iconButton(icon: Int, description: String, onClick: (View) -> Unit) = ImageButton(this).apply {
         setImageResource(icon)
         contentDescription = description
         setBackgroundColor(Color.TRANSPARENT)
         setColorFilter(Color.WHITE)
         setPadding(dp(12), dp(12), dp(12), dp(12))
-        setOnClickListener { onClick() }
+        setOnClickListener { onClick(it) }
     }
 
     private fun buildViews(): View {
@@ -166,7 +176,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setBackgroundColor(0x66000000)
             setPadding(dp(16), dp(4), dp(4), dp(4))
             addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(iconButton(R.drawable.ic_subtitles, "Load subtitle file") { pickSubtitle.launch(arrayOf("*/*")) })
+            addView(iconButton(R.drawable.ic_subtitles, "Subtitles") { showSubtitleMenu(it) })
             addView(iconButton(R.drawable.ic_lock, "Lock screen") { lock() })
         }
         // Keep the top bar clear of the camera cutout and status bar area.
@@ -205,6 +215,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private fun applySubtitleStyle(st: SubtitleStyle) {
         playerView.subtitleView?.apply {
+            // The user's choice wins over colours and sizes written into the subtitle file.
+            setApplyEmbeddedStyles(false)
             setApplyEmbeddedFontSizes(false)
             setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * st.size.scale)
             setStyle(
@@ -298,6 +310,37 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         exo.prepare()
         exo.playWhenReady = wasPlaying
         toast("Subtitles: $name")
+    }
+
+    /** Load a file, or change the subtitle style without leaving the video (saved for next time too). */
+    private fun showSubtitleMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 0, "Load subtitle file…")
+        val size = menu.menu.addSubMenu(0, 2, 1, "Size")
+        SubtitleSize.entries.forEachIndexed { i, v -> size.add(1, 100 + i, i, v.longLabel).isChecked = v == subtitleStyle.size }
+        size.setGroupCheckable(1, true, true)
+        val color = menu.menu.addSubMenu(0, 3, 2, "Colour")
+        SubtitleColor.entries.forEachIndexed { i, v -> color.add(2, 200 + i, i, v.label).isChecked = v == subtitleStyle.color }
+        color.setGroupCheckable(2, true, true)
+        val edge = menu.menu.addSubMenu(0, 4, 3, "Background")
+        SubtitleEdge.entries.forEachIndexed { i, v -> edge.add(3, 300 + i, i, v.label).isChecked = v == subtitleStyle.edge }
+        edge.setGroupCheckable(3, true, true)
+        menu.setOnMenuItemClickListener { item ->
+            val next = when (item.itemId) {
+                1 -> { pickSubtitle.launch(arrayOf("*/*")); null }
+                in 100..199 -> subtitleStyle.copy(size = SubtitleSize.entries[item.itemId - 100])
+                in 200..299 -> subtitleStyle.copy(color = SubtitleColor.entries[item.itemId - 200])
+                in 300..399 -> subtitleStyle.copy(edge = SubtitleEdge.entries[item.itemId - 300])
+                else -> null
+            }
+            if (next != null) {
+                subtitleStyle = next
+                applySubtitleStyle(next)
+                container.appScope.launch { container.settings.setSubtitleStyle(next) }
+            }
+            next != null || item.itemId == 1
+        }
+        menu.show()
     }
 
     // ---------- gestures ----------

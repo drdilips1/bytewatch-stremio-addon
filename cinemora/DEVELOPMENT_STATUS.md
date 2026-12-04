@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: v0.4.0 (Phase 2 complete: player gestures, lock, subtitles)._
+_Last updated: v0.4.1 (Continue Watching covers, in-player subtitle menu)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -17,6 +17,14 @@ _Last updated: v0.4.0 (Phase 2 complete: player gestures, lock, subtitles)._
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.4.1: from device feedback
+- Continue Watching on Home is a row of cover cards (backdrop, S/E badge, progress bar, time left). Artwork comes
+  from the IMDb id add-on streams are keyed by, so existing history gets covers too; local files and links show
+  a named placeholder. Watch tab rows show a thumbnail.
+- Subtitle style now overrides colours/sizes embedded in .srt/.ass files, follows Settings live, and can be changed
+  from the player's subtitle button (menu: load file, size, colour, background; saved for next time).
+- Test: launches the real player and checks the saved style reaches its subtitle view and live changes apply.
 
 ## v0.4.0: Phase 2 finished
 - Player touch (`core/player/GestureLayer`): with controls hidden, tap shows them, double-tap left/right seeks

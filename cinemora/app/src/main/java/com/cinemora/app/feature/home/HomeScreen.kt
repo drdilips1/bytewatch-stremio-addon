@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.width
 import com.cinemora.app.core.data.playback.PlaybackEntry
-import com.cinemora.app.core.design.components.PlaybackRow
+import com.cinemora.app.core.design.components.ContinueCard
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -98,7 +98,7 @@ fun HomeContent(
                 Column(Modifier.padding(top = s.section)) {
                     SectionHeader("Continue Watching")
                     LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                        items(state.continueWatching, key = { it.key }) { e -> PlaybackRow(e, { onPlay(e) }, null, Modifier.width(280.dp)) }
+                        items(state.continueWatching, key = { it.key }) { e -> ContinueCard(e, { onPlay(e) }) }
                     }
                 }
             }
