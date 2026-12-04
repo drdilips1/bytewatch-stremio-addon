@@ -22,6 +22,7 @@ class StreamInfoTest {
         val badges = i.badges(deviceSupportsDolbyVision = false)
         assertTrue(badges.any { it.text == "DV P7" && it.kind == BadgeKind.DolbyVision })
         assertTrue(badges.any { it.text == "Plays as HDR10" })
+        assertFalse(badges.any { it.kind == BadgeKind.Size }) // size is in the text already
     }
 
     @Test fun webDlWithHdrIsNotProfile7() {

@@ -43,6 +43,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -74,6 +75,8 @@ data class Playable(
     val headers: Map<String, String> = emptyMap(),
     /** External subtitle files offered with the stream: (url, language). */
     val subtitles: List<Pair<String, String?>> = emptyList(),
+    /** e.g. "S1 E4" when there's a next episode to offer near the end. */
+    val nextLabel: String? = null,
 )
 
 /**
@@ -98,11 +101,25 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private var volume = -1f
     private var seekTotal = 0L
     private val extraSubtitles = mutableListOf<MediaItem.SubtitleConfiguration>()
+    private val subtitleDelay = SubtitleDelay()
+    private lateinit var nextButton: TextView
     private val audio by lazy { getSystemService(AudioManager::class.java) }
 
     private val handler = Handler(Looper.getMainLooper())
     private val saveTick = object : Runnable {
         override fun run() { save(); handler.postDelayed(this, 5000) }
+    }
+    /** Shows "Next episode" once the credits are likely rolling (90% in, or the last 90 seconds). */
+    private val nextTick = object : Runnable {
+        override fun run() {
+            val p = player
+            if (p != null && playable.nextLabel != null) {
+                val d = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+                val show = d > 0 && (p.currentPosition >= d * 0.9 || d - p.currentPosition <= 90_000) && !isLocked && !isInPictureInPictureMode
+                nextButton.visibility = if (show) View.VISIBLE else View.GONE
+            }
+            handler.postDelayed(this, 1000)
+        }
     }
     private val hideIndicator = Runnable { indicator.visibility = View.GONE; seekTotal = 0 }
     private val hideUnlock = Runnable { unlockButton.visibility = View.GONE }
@@ -122,6 +139,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             origin = intent.getStringExtra(EXTRA_ORIGIN) ?: "Link",
             headers = intent.getStringArrayListExtra(EXTRA_HEADERS).orEmpty().chunked(2).filter { it.size == 2 }.associate { it[0] to it[1] },
             subtitles = intent.getStringArrayListExtra(EXTRA_SUBS).orEmpty().chunked(2).filter { it.size == 2 }.map { it[0] to it[1].ifEmpty { null } },
+            nextLabel = intent.getStringExtra(EXTRA_NEXT),
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -177,6 +195,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setBackgroundColor(0x66000000)
             setPadding(dp(16), dp(4), dp(4), dp(4))
             addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(iconButton(R.drawable.ic_audio, "Audio track") { showAudioMenu(it) })
             addView(iconButton(R.drawable.ic_subtitles, "Subtitles") { showSubtitleMenu(it) })
             addView(iconButton(R.drawable.ic_lock, "Lock screen") { lock() })
         }
@@ -206,9 +225,22 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
             visibility = View.GONE
         }
+        nextButton = TextView(this).apply {
+            text = "Next episode · ${playable.nextLabel.orEmpty()}  ›"
+            setTextColor(Color.BLACK)
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Color.WHITE) }
+            visibility = View.GONE
+            setOnClickListener { playNext() }
+        }
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(gestures, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(nextButton, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+                marginEnd = dp(32); bottomMargin = dp(96)
+            })
             addView(indicator, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             addView(unlockButton, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(32) })
         }
@@ -266,7 +298,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(20_000)
             .setDefaultRequestProperties(playable.headers)
-        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this))
+        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay))
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
@@ -298,6 +330,67 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         playerView.requestFocus()
         if (startMs > 0) toast("Resuming at ${formatTime(startMs)}")
         handler.postDelayed(saveTick, 5000)
+        handler.post(nextTick)
+    }
+
+    /** Ends this episode (counted as watched) and asks the app to open the next one's streams: the user still picks. */
+    private fun playNext() {
+        ended = true
+        save()
+        setResult(RESULT_NEXT)
+        finish()
+    }
+
+    /** Lists the file's audio tracks (language, format, channels) and switches between them. */
+    private fun showAudioMenu(anchor: View) {
+        val exo = player ?: return
+        val groups = exo.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        val options = groups.flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        if (options.isEmpty()) { toast("No audio tracks to choose from"); return }
+        val menu = PopupMenu(this, anchor)
+        options.forEachIndexed { i, (g, t) ->
+            menu.menu.add(0, i, i, PlayerMath.audioLabel(g.getTrackFormat(t), i)).isChecked = g.isTrackSelected(t)
+        }
+        menu.menu.setGroupCheckable(0, true, true)
+        menu.setOnMenuItemClickListener { item ->
+            val (g, t) = options[item.itemId]
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, t))
+                .build()
+            true
+        }
+        menu.show()
+    }
+
+    private fun showDelayDialog() {
+        val label = TextView(this).apply { textSize = 22f; gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) }
+        val hint = TextView(this).apply { textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.GRAY) }
+        fun refresh() {
+            val ms = subtitleDelay.us / 1000
+            label.text = if (ms == 0L) "0.0 s" else "%+.1f s".format(ms / 1000.0)
+            hint.text = when { ms > 0 -> "Subtitles appear later"; ms < 0 -> "Subtitles appear earlier"; else -> "In sync with the file" }
+        }
+        fun change(stepMs: Long?) {
+            subtitleDelay.us = if (stepMs == null) 0 else (subtitleDelay.us + stepMs * 1000).coerceIn(-30_000_000, 30_000_000)
+            refresh()
+            player?.let { it.seekTo(it.currentPosition) } // re-pick cues with the new offset
+        }
+        val buttons = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            listOf("−1 s" to -1000L, "−0.1" to -100L, "+0.1" to 100L, "+1 s" to 1000L).forEach { (t, step) ->
+                addView(android.widget.Button(this@PlayerActivity).apply { text = t; isAllCaps = false; setOnClickListener { change(step) } })
+            }
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+            addView(label); addView(hint); addView(buttons)
+        }
+        refresh()
+        AlertDialog.Builder(this).setTitle("Subtitle delay").setView(body)
+            .setPositiveButton("Done", null)
+            .setNeutralButton("Reset") { _, _ -> change(null) }
+            .show()
     }
 
     /** Adds a subtitle file picked from the device and switches to it, keeping the current position. */
@@ -328,6 +421,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private fun showSubtitleMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
         menu.menu.add(0, 1, 0, "Load subtitle file…")
+        val delayMs = subtitleDelay.us / 1000
+        menu.menu.add(0, 5, 4, "Delay…" + if (delayMs != 0L) "  (%+.1f s)".format(delayMs / 1000.0) else "")
         val size = menu.menu.addSubMenu(0, 2, 1, "Size")
         SubtitleSize.entries.forEachIndexed { i, v -> size.add(1, 100 + i, i, v.longLabel).isChecked = v == subtitleStyle.size }
         size.setGroupCheckable(1, true, true)
@@ -340,6 +435,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         menu.setOnMenuItemClickListener { item ->
             val next = when (item.itemId) {
                 1 -> { pickSubtitle.launch(arrayOf("*/*")); null }
+                5 -> { showDelayDialog(); null }
                 in 100..199 -> subtitleStyle.copy(size = SubtitleSize.entries[item.itemId - 100])
                 in 200..299 -> subtitleStyle.copy(color = SubtitleColor.entries[item.itemId - 200])
                 in 300..399 -> subtitleStyle.copy(edge = SubtitleEdge.entries[item.itemId - 300])
@@ -350,7 +446,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 applySubtitleStyle(next)
                 container.appScope.launch { container.settings.setSubtitleStyle(next) }
             }
-            next != null || item.itemId == 1
+            next != null || item.itemId == 1 || item.itemId == 5
         }
         menu.show()
     }
@@ -500,7 +596,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         playerView.useController = !isInPip && !isLocked
-        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE }
+        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextButton.visibility = View.GONE }
     }
 
     override fun onPause() { super.onPause(); save() }
@@ -525,16 +621,19 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         private const val EXTRA_ORIGIN = "origin"
         private const val EXTRA_HEADERS = "headers"
         private const val EXTRA_SUBS = "subtitles"
+        private const val EXTRA_NEXT = "next"
+        /** Result when the user chose "Next episode". */
+        const val RESULT_NEXT = 2
 
-        fun start(context: Context, p: Playable) {
-            context.startActivity(
+        fun start(context: Context, p: Playable) { context.startActivity(intent(context, p)) }
+
+        fun intent(context: Context, p: Playable): Intent =
                 Intent(context, PlayerActivity::class.java)
                     .putExtra(EXTRA_URI, p.uri).putExtra(EXTRA_TITLE, p.title)
                     .putExtra(EXTRA_KEY, p.key).putExtra(EXTRA_ORIGIN, p.origin)
                     .putStringArrayListExtra(EXTRA_HEADERS, ArrayList(p.headers.flatMap { listOf(it.key, it.value) }))
                     .putStringArrayListExtra(EXTRA_SUBS, ArrayList(p.subtitles.flatMap { listOf(it.first, it.second.orEmpty()) }))
-            )
-        }
+                    .putExtra(EXTRA_NEXT, p.nextLabel)
 
         fun formatTime(ms: Long): String {
             val s = ms / 1000

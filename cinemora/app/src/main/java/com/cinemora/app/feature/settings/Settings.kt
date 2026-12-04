@@ -96,8 +96,8 @@ class SettingsViewModel(
 private val Upcoming = listOf(
     "Sources" to "SMB, WebDAV, Plex, Jellyfin, Emby, M3U playlists",
     "More debrid services" to "AllDebrid, Premiumize",
-    "Subtitles" to "Delay, language preferences and subtitle providers",
-    "Metadata" to "TMDB with your own API key, Trakt",
+    "Subtitles" to "Language preferences and subtitle providers",
+    "Watch history sync" to "Trakt",
     "Backup & sync" to "Optional, local-first",
 )
 
@@ -124,6 +124,8 @@ fun SettingsContent(
     onDebrid: () -> Unit = {},
     onAddons: () -> Unit = {},
     onSubtitles: (SubtitleStyle) -> Unit = {},
+    tmdbConnected: Boolean = false,
+    onTmdb: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -176,10 +178,12 @@ fun SettingsContent(
         }
         item {
             SettingsCard("Metadata") {
+                NavRow("TMDB", if (tmdbConnected) "Connected · cast, recommendations, languages" else "Add your own key for cast, recommendations and more", onTmdb)
+                Divider()
                 Row(Modifier.padding(16.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("Artwork & details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Provided by $metadataProvider · no account or key needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (tmdbConnected) "From $metadataProvider, with extra details from TMDB" else "Provided by $metadataProvider · no account or key needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

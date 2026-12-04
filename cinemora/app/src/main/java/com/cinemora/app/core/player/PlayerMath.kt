@@ -22,6 +22,22 @@ object PlayerMath {
         }
     }
 
+    /** "Hindi · AC3 5.1" style label for an audio track; falls back to "Track 2". */
+    fun audioLabel(f: androidx.media3.common.Format, index: Int): String {
+        val lang = f.language?.takeIf { it != "und" }?.let { code ->
+            java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.ENGLISH).takeIf { it.isNotEmpty() && it != code } ?: code
+        }
+        val codec = when (f.sampleMimeType) {
+            MimeTypes.AUDIO_AC3 -> "Dolby Digital"; MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC -> "DD+"
+            MimeTypes.AUDIO_TRUEHD -> "TrueHD"; MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS -> "DTS"
+            MimeTypes.AUDIO_AAC -> "AAC"; MimeTypes.AUDIO_OPUS -> "Opus"; MimeTypes.AUDIO_FLAC -> "FLAC"; MimeTypes.AUDIO_MPEG -> "MP3"
+            else -> null
+        }
+        val ch = when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; in 3..16 -> "${f.channelCount} ch"; else -> null }
+        val parts = listOfNotNull(f.label?.takeIf { it.isNotBlank() && it != lang }, lang, listOfNotNull(codec, ch).joinToString(" ").ifEmpty { null })
+        return parts.joinToString(" · ").ifEmpty { "Track ${index + 1}" }
+    }
+
     /** Label for an accumulated double-tap seek, e.g. "+30 s" or "−10 s". */
     fun seekLabel(totalMs: Long): String = (if (totalMs < 0) "−" else "+") + "${kotlin.math.abs(totalMs) / 1000} s"
 }

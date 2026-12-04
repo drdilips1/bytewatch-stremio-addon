@@ -24,6 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.cinemora.app.feature.person.PersonContent
+import com.cinemora.app.feature.person.PersonViewModel
+import com.cinemora.app.feature.settings.TmdbContent
+import com.cinemora.app.feature.settings.TmdbViewModel
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -84,7 +90,7 @@ private fun detailsRoute(t: Title) = "details/${t.type.key}/${Uri.encode(t.id)}"
 private fun browseRoute(b: BrowseSpec) = "browse/${b.type.key}/${b.kind}/${Uri.encode(b.value.ifEmpty { "-" })}"
 
 /** Screens with full-bleed artwork at the top, which need light status-bar icons whatever the theme. */
-fun isArtworkScreen(route: String?) = route == Tab.Home.route || route?.startsWith("details/") == true
+fun isArtworkScreen(route: String?) = route == Tab.Home.route || route?.startsWith("details/") == true || route == "streams"
 
 @Composable
 fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
@@ -112,15 +118,20 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
             popEnterTransition = { fadeIn(tween(220)) }, popExitTransition = { fadeOut(tween(160)) },
         ) {
             composable(Tab.Home.route) {
-                val vm = viewModel { HomeViewModel(container.metadata, container.library, container.playback, container.addons) }
+                val vm = viewModel { HomeViewModel(container.metadata, container.library, container.playback, container.addons, container.tmdb) }
                 val state by vm.state.collectAsStateWithLifecycle()
-                HomeContent(state, padding, open, vm::toggleWatchlist, vm::refresh) { play(it.toPlayable()) }
+                // Owned by this entry so the stream page (pushed on top) shares it, as from a title page.
+                val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings) }
+                HomeContent(
+                    state, padding, open, vm::toggleWatchlist, vm::refresh, onPlay = { play(it.toPlayable()) },
+                    onUpNext = { streamsVm.open(it.target); nav.navigate("streams") },
+                )
             }
             composable(Tab.Discover.route) {
-                val vm = viewModel { DiscoverViewModel(container.metadata) }
+                val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val catalogs by container.addons.catalogs.collectAsStateWithLifecycle(emptyList())
-                DiscoverContent(state, vm.genres, padding, vm::setQuery, vm::setType, browse, open, catalogs)
+                DiscoverContent(state, vm.genres, padding, vm::setQuery, vm::setType, browse, open, catalogs, onPerson = { nav.navigate("person/$it") })
             }
             composable(Tab.Watch.route) {
                 val vm = viewModel { WatchViewModel(container.playback) }
@@ -138,6 +149,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val diagnostic by vm.diagnostic.collectAsStateWithLifecycle()
                 val account by container.realDebrid.account.collectAsStateWithLifecycle()
                 val tbAccount by container.torBox.account.collectAsStateWithLifecycle()
+                val tmdbConnected by container.tmdb.connected.collectAsStateWithLifecycle()
                 val addons by container.addons.addons.collectAsStateWithLifecycle(emptyList())
                 SettingsContent(
                     state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary,
@@ -157,12 +169,14 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onDebrid = { nav.navigate("debrid") },
                     onAddons = { nav.navigate("addons") },
                     onSubtitles = vm::setSubtitles,
+                    tmdbConnected = tmdbConnected,
+                    onTmdb = { nav.navigate("tmdb") },
                 )
             }
             composable("details/{type}/{id}") { e ->
                 val type = TitleType.from(e.arguments?.getString("type").orEmpty())
                 val id = e.arguments?.getString("id").orEmpty()
-                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons) }
+                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons, container.tmdb, container.playback) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Owned by the details entry so the stream page (pushed on top) can share it.
                 val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings) }
@@ -172,17 +186,35 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onGenre = { t, g -> browse(BrowseSpec(t, "genre", g)) },
                     onTrailer = { yt -> uri.openUri("https://www.youtube.com/watch?v=$yt") },
                     onPlay = { target -> streamsVm.open(target); nav.navigate("streams") },
+                    onPerson = { nav.navigate("person/$it") },
+                    onOpen = open,
+                    onToggleWatched = vm::toggleWatched,
                 )
+            }
+            composable("person/{id}") { e ->
+                val pid = e.arguments?.getString("id")?.toIntOrNull() ?: 0
+                val vm = viewModel { PersonViewModel(container.tmdb, pid) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                PersonContent(state, padding, { nav.popBackStack() }, vm::load, open)
+            }
+            composable("tmdb") {
+                val vm = viewModel { TmdbViewModel(container.tmdb) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                TmdbContent(state, padding, { nav.popBackStack() }, vm::connect, vm::test, vm::remove)
             }
             composable("streams") { e ->
                 val owner = remember(e) { nav.previousBackStackEntry }
                 if (owner == null) { LaunchedEffect(Unit) { nav.popBackStack() }; return@composable }
                 val streamsVm = viewModel(owner) { StreamsViewModel(container.addons, container.debrid, container.settings) }
                 val streams by streamsVm.state.collectAsStateWithLifecycle()
+                // "Next episode" in the player comes back here and opens that episode's streams (the user still picks one).
+                val playerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+                    if (r.resultCode == PlayerActivity.RESULT_NEXT) streamsVm.state.value.target?.next()?.let { streamsVm.open(it) }
+                }
                 LaunchedEffect(streamsVm) {
                     streamsVm.events.collect { ev ->
                         when (ev) {
-                            is StreamEvent.Play -> play(ev.playable)
+                            is StreamEvent.Play -> playerLauncher.launch(PlayerActivity.intent(context, ev.playable))
                             is StreamEvent.Open -> runCatching { uri.openUri(ev.url) }
                         }
                     }
@@ -224,7 +256,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     e.arguments?.getString("kind").orEmpty(),
                     e.arguments?.getString("value").orEmpty().let { if (it == "-") "" else it },
                 )
-                val vm = viewModel { BrowseViewModel(container.metadata, spec, container.addons) }
+                val vm = viewModel { BrowseViewModel(container.metadata, spec, container.addons, container.tmdb) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 BrowseContent(spec.title, state, padding, { nav.popBackStack() }, open, vm::loadMore, vm::loadMore)
             }

@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v0.6.1 (title logo contrast fix)._
+_Last updated: v0.7.0 (Phase 3: TMDB, next episode, watched marks, audio tracks, subtitle delay)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 62, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 84, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -17,6 +17,26 @@ _Last updated: v0.6.1 (title logo contrast fix)._
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.7.0: Phase 3 (TMDB) and viewing flow
+- **TMDB with the user's own key** (Settings → Metadata → TMDB). Accepts a v3 API key (sent as a query parameter) or a v4 read access token (sent as a Bearer header). The key is checked with TMDB before saving, stored Keystore-encrypted, and never logged or put in error messages. There's a "Test key" button and a "Remove key" button. Without a key, everything stays on Cinemeta.
+- **Title page (with a key):**
+  - Cast row with photos and characters, and key crew (creator, director, screenplay, music, cinematography).
+  - Collection row, Recommendations, More like this.
+  - Season poster, overview and year, plus a count of episodes watched.
+  - Missing episode pictures, descriptions and air dates are filled in from TMDB.
+- **Person pages:** photo, department, birth details, a biography that expands on tap, and their films and series. Titles with very few votes, such as award shows, are left out.
+- **TMDB-only titles** use ids like `tmdb:movie:603`. When opened they're turned into IMDb ids, so stream add-ons, the library and playback history all use one key. If TMDB has no IMDb id, the page shows TMDB details only.
+- **Discover (with a key):** people in search results, and a Languages section (Hindi, Tamil, Telugu, Malayalam, Korean, Japanese and more) that opens TMDB discover pages.
+- **Watched episodes:** an episode counts as watched at 90% (was 95%). Long-press an episode to mark it watched or unwatched by hand; manual marks are saved as playback entries with no link and are hidden from Watch history. Watched episodes show a tick.
+- **Smart Play button:** "Resume S1 E3" or "Play S1 E4", worked out by `NextUp`. Specials are skipped, and so are episodes that haven't aired yet.
+- **Continue Series row** on Home: the next unwatched episode of each show with history. Part-watched episodes stay in Continue Watching. Tapping a card opens that episode's stream page.
+- **"Because you watched …" rows** on Home (with a key): TMDB recommendations for the two latest titles played and the newest watchlist entry.
+- **Player:**
+  - "Next episode · S1 E4" button in the last 10% or the last 90 s of an episode. It counts the episode as watched and opens the next episode's stream page; the user still picks a stream, and nothing plays by itself.
+  - Audio track picker in the top bar (language, format, channels).
+  - Subtitle delay in the subtitle menu: ±0.1 s and ±1 s steps, Reset, range ±30 s. It works by shifting the clock the subtitle renderer sees (`SubtitleDelayRenderer`), so it applies to embedded and loaded subtitles alike. It lasts for the current video only.
+- **Stream badges:** one compact line that scrolls sideways. The size badge was removed because the size is already in the text.
 
 ## v0.6.1: from device feedback
 - Title logos that are hard to see against the page (e.g. a cream logo in the light theme) are drawn in the theme's text colour instead. The check measures the logo's brightness against the page; logos with enough contrast keep their own colours.
@@ -124,6 +144,8 @@ _Last updated: v0.6.1 (title logo contrast fix)._
 - Room tables for playback progress and history; resume rules (never marked watched just for opening it)
 
 ## Known issues
+- Not yet tested on a device: TMDB features, Continue Series, Next episode, audio picker, subtitle delay
+- Recommendation and person titles use TMDB ids until opened, so their watchlist hearts on Home rows don't match the IMDb-keyed library
 - DV profile 5 files ("DV only") show wrong colours on phones without Dolby Vision (e.g. Galaxy S24 Ultra); they're flagged with a badge, not fixed
 - DV P7 fallback shows the HDR10 base layer only (no DV enhancement), and is unverified on hardware
 - Titles from the catalogue can't be played yet: that needs sources (Phase 4) or debrid (Phase 5)

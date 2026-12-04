@@ -2,6 +2,11 @@ package com.cinemora.app.feature.streams
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.cinemora.app.core.data.playback.NextUp
+import com.cinemora.app.core.model.Episode
+import com.cinemora.app.core.model.Title
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,7 +86,35 @@ data class StreamTarget(
     val showName: String? = null,
     val episodeName: String? = null,
     val backdrop: String? = null,
-)
+    /** The show and its episodes, so the player can offer the next one. */
+    val series: SeriesContext? = null,
+) {
+    /** The following episode in viewing order, or null for films and season finales of the last season. */
+    fun next(): StreamTarget? {
+        val ctx = series ?: return null
+        val (s, e) = episode ?: return null
+        val order = NextUp.order(ctx.episodes)
+        val i = order.indexOfFirst { it.season == s && it.number == e }
+        return if (i < 0) null else order.getOrNull(i + 1)?.let { forEpisode(ctx.title, it, ctx.episodes) }
+    }
+
+    companion object {
+        fun forMovie(t: Title) = StreamTarget(t.type, t.id, t.name, showName = t.name, backdrop = t.background ?: t.poster)
+
+        /** Cinemeta episode ids are "tt…:season:episode", which is what stream add-ons expect. */
+        fun forEpisode(t: Title, e: Episode, episodes: List<Episode>) = StreamTarget(
+            TitleType.Series, e.id.ifEmpty { "${t.id}:${e.season}:${e.number}" },
+            "${t.name} · S${e.season} E${e.number}" + (e.name.takeIf { it.isNotBlank() && !it.startsWith("Episode ") }?.let { " · $it" } ?: ""),
+            e.season to e.number,
+            showName = t.name,
+            episodeName = e.name.takeIf { it.isNotBlank() },
+            backdrop = e.thumbnail ?: t.background ?: t.poster,
+            series = SeriesContext(t, episodes),
+        )
+    }
+}
+
+data class SeriesContext(val title: Title, val episodes: List<Episode>)
 
 sealed interface ResolveState {
     data class Working(val message: String, val percent: Int? = null) : ResolveState
@@ -226,6 +259,7 @@ class StreamsViewModel(
                     Playable(
                         uri = url, title = target.title, key = target.videoId, origin = stream.addonName,
                         headers = stream.headers, subtitles = stream.subtitles.map { it.url to it.lang },
+                        nextLabel = target.next()?.episode?.let { (s, e) -> "S$s E$e" },
                     )
                 )
             )
@@ -390,7 +424,8 @@ private fun StreamCard(s: AddonStream, state: StreamsState, deviceSupportsDolbyV
         }
         val badges = info.badges(deviceSupportsDolbyVision)
         if (badges.isNotEmpty()) {
-            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // One line; it scrolls sideways when a stream has more badges than fit.
+            Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 badges.forEach { BadgeChip(it) }
             }
         }
@@ -414,7 +449,7 @@ private fun BadgeChip(b: Badge) {
     }
     Text(
         if (b.kind == BadgeKind.Resolution) b.text else b.text.uppercase(), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1,
-        modifier = Modifier.border(1.5.dp, color.copy(alpha = 0.85f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.border(1.2.dp, color.copy(alpha = 0.85f), RoundedCornerShape(7.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
     )
 }
 

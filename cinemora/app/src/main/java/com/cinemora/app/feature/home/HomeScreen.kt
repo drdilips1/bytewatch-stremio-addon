@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import com.cinemora.app.core.design.components.pressable
 import com.cinemora.app.core.data.playback.PlaybackEntry
 import com.cinemora.app.core.design.components.ContinueCard
 import androidx.compose.foundation.pager.HorizontalPager
@@ -78,6 +80,7 @@ fun HomeContent(
     onToggleWatchlist: (Title) -> Unit,
     onRetry: () -> Unit,
     onPlay: (PlaybackEntry) -> Unit = {},
+    onUpNext: (UpNext) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val f = state.feeds
@@ -107,6 +110,16 @@ fun HomeContent(
                 }
             }
         }
+        if (state.upNext.isNotEmpty()) {
+            item("upnext") {
+                Column(Modifier.padding(top = s.section)) {
+                    SectionHeader("Continue Series", subtitle = "Next episodes")
+                    LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                        items(state.upNext, key = { it.target.videoId }) { u -> UpNextCard(u) { onUpNext(u) } }
+                    }
+                }
+            }
+        }
         f.tonightsPick?.let { pick ->
             item("pick") {
                 Column(Modifier.padding(top = s.section)) {
@@ -115,6 +128,7 @@ fun HomeContent(
             }
         }
         if (state.watchlist.isNotEmpty()) row("watchlist", "Your Watchlist", state.watchlist, onOpen, s.section)
+        state.because.forEach { b -> row("because-" + b.seed, "Because you watched ${b.seed}", b.items, onOpen, s.section) }
         if (f.loading) {
             repeat(3) { i -> item("ph$i") { Column(Modifier.padding(top = s.section)) { Shimmer(Modifier.padding(horizontal = s.screen).size(160.dp, 20.dp)); Spacer(Modifier.height(s.md)); PosterRowPlaceholder() } } }
         }
@@ -296,6 +310,25 @@ object LogoContrast {
     fun needsTint(logo: Float, background: Float): Boolean {
         val hi = maxOf(logo, background) + 0.05f; val lo = minOf(logo, background) + 0.05f
         return hi / lo < 2.5f
+    }
+}
+
+@Composable
+private fun UpNextCard(u: UpNext, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.width(260.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).pressable(onClick)) {
+            val art = u.episode.thumbnail ?: u.show.background
+            Artwork(art, u.show.name, Modifier.fillMaxSize(), showFallbackText = art == null)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
+            Text(
+                "Next · S${u.episode.season} E${u.episode.number}", style = MaterialTheme.typography.labelMedium, color = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+        Text(u.show.name, style = MaterialTheme.typography.titleSmall, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(u.episode.name, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

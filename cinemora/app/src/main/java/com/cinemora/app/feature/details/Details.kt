@@ -1,6 +1,23 @@
 package com.cinemora.app.feature.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.cinemora.app.core.data.metadata.SeasonInfo
+import com.cinemora.app.core.data.metadata.Tmdb
+import com.cinemora.app.core.data.metadata.TmdbExtras
+import com.cinemora.app.core.data.playback.NextUp
+import com.cinemora.app.core.data.playback.PlaybackRepository
+import com.cinemora.app.core.design.components.PeopleRow
+import com.cinemora.app.core.design.components.PersonItem
+import com.cinemora.app.core.design.components.PosterRow
+import com.cinemora.app.core.design.components.SectionHeader
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,42 +97,98 @@ data class DetailsState(
     val error: String? = null,
     val details: TitleDetails? = null,
     val entry: LibraryEntry? = null,
+    /** Cast photos, recommendations, collection and season info: only with a TMDB key. */
+    val extras: TmdbExtras? = null,
+    /** Episodes (season to number) watched to the end or marked watched. */
+    val watched: Set<Pair<Int, Int>> = emptySet(),
+    /** What the main button plays: resume, next or first episode. */
+    val nextUp: NextUp.Pick? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DetailsViewModel(
     private val metadata: MetadataProvider,
     private val library: LibraryRepository,
     private val type: TitleType,
     private val id: String,
     private val addons: AddonRepository? = null,
+    private val tmdb: Tmdb? = null,
+    private val playback: PlaybackRepository? = null,
 ) : ViewModel() {
     private val loaded = MutableStateFlow(DetailsState())
-    val state: StateFlow<DetailsState> = combine(loaded, library.state(id)) { s, e -> s.copy(entry = e) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailsState())
+    /** Ids from TMDB ("tmdb:movie:603") become IMDb ids once resolved, so library and playback use one key. */
+    private val resolvedId = MutableStateFlow(id)
+    private val history = resolvedId.flatMapLatest { rid ->
+        if (playback != null && type == TitleType.Series && rid.startsWith("tt")) playback.forShow(rid) else flowOf(emptyList())
+    }
+    val state: StateFlow<DetailsState> = combine(loaded, resolvedId.flatMapLatest { library.state(it) }, history) { s, e, h ->
+        val episodes = s.details?.episodes.orEmpty()
+        s.copy(entry = e, watched = NextUp.watched(h), nextUp = if (episodes.isEmpty()) null else NextUp.pick(episodes, h))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailsState())
 
     init { load() }
 
     fun load() {
         loaded.value = DetailsState(loading = true)
         viewModelScope.launch {
-            loaded.value = try {
-                DetailsState(loading = false, details = fetch())
+            val details = try {
+                fetch()
             } catch (e: Exception) {
-                DetailsState(loading = false, error = e.message ?: "Network error")
+                loaded.value = DetailsState(loading = false, error = e.message ?: "Network error"); return@launch
             }
+            loaded.value = DetailsState(loading = false, details = details)
+            loadExtras(details)
         }
     }
 
     /** Cinemeta knows IMDb ids; titles from add-on catalogs (e.g. kitsu:…) get details from the add-on itself. */
     private suspend fun fetch(): TitleDetails {
+        Tmdb.parseTitleId(id)?.let { (t, tmdbId) ->
+            val api = tmdb ?: throw IllegalStateException("Add your TMDB key in Settings → Metadata to open this title")
+            val imdb = runCatching { api.imdbId(t, tmdbId) }.getOrNull()
+            if (imdb == null) return api.details(t, tmdbId)
+            resolvedId.value = imdb
+            return try { metadata.details(type, imdb) } catch (e: Exception) { api.details(t, tmdbId) }
+        }
         if (id.startsWith("tt")) {
             return try { metadata.details(type, id) } catch (e: Exception) { addons?.details(type, id) ?: throw e }
         }
         return addons?.details(type, id) ?: throw IllegalStateException("None of your add-ons provides details for this title")
     }
 
+    /** With a TMDB key: cast, recommendations, collection, and episode pictures/descriptions Cinemeta lacks. */
+    private suspend fun loadExtras(details: TitleDetails) {
+        val api = tmdb?.takeIf { it.isConnected } ?: return
+        val rid = resolvedId.value
+        val tmdbId = Tmdb.parseTitleId(id)?.second ?: (if (rid.startsWith("tt")) runCatching { api.findByImdb(type, rid) }.getOrNull() else null) ?: return
+        val extras = runCatching { api.extras(type, tmdbId) }.getOrNull() ?: return
+        loaded.value = loaded.value.copy(extras = extras)
+        if (type != TitleType.Series || details.episodes.isEmpty()) return
+        val seasons = details.episodes.map { it.season }.distinct().filter { it > 0 }.take(40)
+        val fromTmdb = coroutineScope { seasons.map { n -> async { runCatching { api.season(tmdbId, n) }.getOrDefault(emptyList()) } }.awaitAll() }
+            .flatten().associateBy { it.season to it.number }
+        if (fromTmdb.isEmpty()) return
+        val merged = details.episodes.map { e ->
+            val t = fromTmdb[e.season to e.number] ?: return@map e
+            e.copy(
+                name = if (e.name.isBlank() || e.name.startsWith("Episode ")) t.name else e.name,
+                overview = e.overview?.takeIf { it.isNotBlank() } ?: t.overview,
+                thumbnail = e.thumbnail ?: t.thumbnail,
+                released = e.released ?: t.released,
+            )
+        }
+        loaded.value = loaded.value.copy(details = loaded.value.details?.copy(episodes = merged))
+    }
+
     fun toggleWatchlist() { state.value.details?.title?.let { viewModelScope.launch { library.toggleWatchlist(it) } } }
     fun toggleFavourite() { state.value.details?.title?.let { viewModelScope.launch { library.toggleFavourite(it) } } }
+
+    fun toggleWatched(e: Episode) {
+        val t = state.value.details?.title ?: return
+        val watched = (e.season to e.number) in state.value.watched
+        val target = StreamTarget.forEpisode(t, e, emptyList())
+        viewModelScope.launch { playback?.setWatched(target.videoId, target.title, !watched) }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -130,6 +203,9 @@ fun DetailsContent(
     onGenre: (TitleType, String) -> Unit,
     onTrailer: (String) -> Unit,
     onPlay: (StreamTarget) -> Unit = {},
+    onPerson: (Int) -> Unit = {},
+    onOpen: (Title) -> Unit = {},
+    onToggleWatched: (Episode) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
@@ -154,16 +230,22 @@ fun DetailsContent(
                             Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                             Spacer(Modifier.height(18.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                val firstEpisode = d.episodes.firstOrNull { it.season > 0 } ?: d.episodes.firstOrNull()
+                                val up = state.nextUp
                                 val playTarget = when {
-                                    t.type == TitleType.Movie -> StreamTarget(t.type, t.id, t.name, showName = t.name, backdrop = t.background ?: t.poster)
-                                    firstEpisode != null -> firstEpisode.target(t)
+                                    t.type == TitleType.Movie -> StreamTarget.forMovie(t)
+                                    up != null -> StreamTarget.forEpisode(t, up.episode, d.episodes)
                                     else -> null
                                 }
                                 if (playTarget != null) {
                                     Button(onClick = { onPlay(playTarget) }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
                                         Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                                        Text(if (t.type == TitleType.Movie || firstEpisode == null) "Play" else "Play S${firstEpisode.season} E${firstEpisode.number}")
+                                        Text(
+                                            when {
+                                                t.type == TitleType.Movie || up == null -> "Play"
+                                                up.resume -> "Resume S${up.episode.season} E${up.episode.number}"
+                                                else -> "Play S${up.episode.season} E${up.episode.number}"
+                                            }
+                                        )
                                     }
                                 }
                                 val inList = state.entry?.watchlist == true
@@ -198,12 +280,28 @@ fun DetailsContent(
                                     t.genres.forEach { g -> Pill(g, onClick = { onGenre(t.type, g) }) }
                                 }
                             }
-                            Credits("Director", d.directors)
-                            Credits("Writers", d.writers)
-                            Credits("Starring", d.cast)
+                            val ex = state.extras
+                            if (ex == null || ex.crew.isEmpty()) {
+                                Credits("Director", d.directors)
+                                Credits("Writers", d.writers)
+                            } else {
+                                ex.crew.groupBy { it.role ?: "" }.forEach { (role, people) -> Credits(role, people.map { it.name }) }
+                            }
+                            if (ex == null || ex.cast.isEmpty()) Credits("Starring", d.cast)
                         }
                     }
-                    if (d.episodes.isNotEmpty()) item("episodes") { Episodes(d) { onPlay(it.target(t)) } }
+                    val ex = state.extras
+                    if (ex != null && ex.cast.isNotEmpty()) item("cast") {
+                        PeopleRow("Cast", ex.cast.map { PersonItem(it.id, it.name, it.role, it.photo) }, onPerson, Modifier.padding(top = s.section))
+                    }
+                    if (d.episodes.isNotEmpty()) item("episodes") {
+                        Episodes(d, state.watched, ex?.seasons.orEmpty(), { onPlay(StreamTarget.forEpisode(t, it, d.episodes)) }, onToggleWatched)
+                    }
+                    ex?.collection?.takeIf { it.parts.size > 1 }?.let { col ->
+                        item("collection") { TitleRow(col.name, col.parts, onOpen, "${col.parts.size} films") }
+                    }
+                    if (ex != null && ex.recommendations.isNotEmpty()) item("recs") { TitleRow("Recommendations", ex.recommendations, onOpen) }
+                    if (ex != null && ex.similar.isNotEmpty()) item("similar") { TitleRow("More like this", ex.similar, onOpen) }
                 }
             }
         }
@@ -238,45 +336,80 @@ private fun Credits(label: String, names: List<String>) {
 }
 
 @Composable
-private fun Episodes(d: TitleDetails, onEpisode: (Episode) -> Unit) {
-    val s = Cinemora.spacing
-    val seasons = d.seasons
-    var season by rememberSaveable(d.title.id) { mutableStateOf(seasons.firstOrNull() ?: 1) }
-    Column(Modifier.padding(top = s.section)) {
-        Text("Episodes", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = s.screen))
-        Spacer(Modifier.height(s.md))
-        LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(seasons) { n -> Pill(if (n == 0) "Specials" else "Season $n", selected = n == season, onClick = { season = n }) }
-        }
-        Spacer(Modifier.height(s.lg))
-        d.episodes.filter { it.season == season }.forEach { e -> EpisodeRow(e) { onEpisode(e) } }
+private fun TitleRow(title: String, titles: List<Title>, onOpen: (Title) -> Unit, subtitle: String? = null) {
+    Column(Modifier.padding(top = Cinemora.spacing.section)) {
+        SectionHeader(title, subtitle = subtitle)
+        PosterRow(titles, onOpen)
     }
 }
 
 @Composable
-private fun EpisodeRow(e: Episode, onClick: () -> Unit) {
+private fun Episodes(d: TitleDetails, watched: Set<Pair<Int, Int>>, seasonInfo: List<SeasonInfo>, onEpisode: (Episode) -> Unit, onToggleWatched: (Episode) -> Unit) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = s.screen, vertical = 8.dp)) {
-        Artwork(e.thumbnail, "E${e.number}", Modifier.width(132.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small))
+    val seasons = d.seasons
+    var season by rememberSaveable(d.title.id) { mutableStateOf(seasons.firstOrNull() ?: 1) }
+    Column(Modifier.padding(top = s.section)) {
+        Text("Episodes", style = MaterialTheme.typography.titleLarge, color = c.onBackground, modifier = Modifier.padding(horizontal = s.screen))
+        Spacer(Modifier.height(s.md))
+        LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(seasons) { n -> Pill(if (n == 0) "Specials" else "Season $n", selected = n == season, onClick = { season = n }) }
+        }
+        val episodes = d.episodes.filter { it.season == season }
+        val info = seasonInfo.firstOrNull { it.number == season }
+        if (info != null && (info.poster != null || !info.overview.isNullOrBlank())) {
+            Row(Modifier.padding(start = s.screen, end = s.screen, top = s.lg)) {
+                if (info.poster != null) {
+                    Artwork(info.poster, info.name, Modifier.width(72.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small))
+                    Spacer(Modifier.width(14.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(info.name, style = MaterialTheme.typography.titleSmall, color = c.onBackground)
+                    val seen = episodes.count { (it.season to it.number) in watched }
+                    Text(
+                        listOfNotNull(info.airDate?.take(4), "${episodes.size} episodes", if (seen > 0) "$seen watched" else null).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant,
+                    )
+                    if (!info.overview.isNullOrBlank()) {
+                        Text(info.overview, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(s.lg))
+        Text(
+            "Long-press an episode to mark it watched or unwatched.", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = s.screen, vertical = 2.dp),
+        )
+        episodes.forEach { e -> EpisodeRow(e, (e.season to e.number) in watched, { onEpisode(e) }, { onToggleWatched(e) }) }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EpisodeRow(e: Episode, watched: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val s = Cinemora.spacing
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = s.screen, vertical = 8.dp)) {
+        Box(Modifier.width(132.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
+            Artwork(e.thumbnail, "E${e.number}", Modifier.fillMaxSize())
+            if (watched) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                Icon(
+                    Icons.Filled.Check, "Watched", tint = Color.Black,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(CircleShape).background(c.primary).padding(2.dp),
+                )
+            }
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("${e.number}. ${e.name}", style = MaterialTheme.typography.titleSmall, color = c.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (e.released != null) Text(e.released, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Text("${e.number}. ${e.name}", style = MaterialTheme.typography.titleSmall, color = if (watched) c.onSurfaceVariant else c.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val line = listOfNotNull(e.released, if (watched) "Watched" else null).joinToString(" · ")
+            if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = if (watched) c.primary else c.onSurfaceVariant)
             if (!e.overview.isNullOrBlank()) Text(e.overview, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
-
-/** Cinemeta episode ids are "tt…:season:episode", which is what stream add-ons expect. */
-private fun Episode.target(t: Title) = StreamTarget(
-    TitleType.Series, id.ifEmpty { "${t.id}:$season:$number" },
-    "${t.name} · S$season E$number" + (name.takeIf { it.isNotBlank() && !it.startsWith("Episode ") }?.let { " · $it" } ?: ""),
-    season to number,
-    showName = t.name,
-    episodeName = name.takeIf { it.isNotBlank() },
-    backdrop = thumbnail ?: t.background ?: t.poster,
-)
 
 @Composable
 private fun DetailsPlaceholder() {

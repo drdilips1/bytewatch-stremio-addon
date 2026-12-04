@@ -1,5 +1,7 @@
 package com.cinemora.app.feature.discover
 
+import com.cinemora.app.core.data.metadata.Tmdb
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +64,7 @@ data class BrowseSpec(val type: TitleType, val kind: String, val value: String) 
             "decade" -> "${type.label} of the ${value}s"
             "mood" -> Mood.entries.firstOrNull { it.name == value }?.title ?: value
             "addon" -> AddonCatalog.keyParts(value)?.first() ?: "Add-on"
+            "language" -> "${Tmdb.LANGUAGES.firstOrNull { it.first == value }?.second ?: value} ${type.label}"
             else -> "$value ${type.label}"
         }
 
@@ -83,14 +86,20 @@ data class BrowseState(
 )
 
 /** Pages through one or more feeds, interleaving them and dropping duplicates. */
-class BrowseViewModel(private val metadata: MetadataProvider, val spec: BrowseSpec, private val addons: AddonRepository? = null) : ViewModel() {
+class BrowseViewModel(
+    private val metadata: MetadataProvider,
+    val spec: BrowseSpec,
+    private val addons: AddonRepository? = null,
+    private val tmdb: Tmdb? = null,
+) : ViewModel() {
     private val _state = MutableStateFlow(BrowseState())
     val state: StateFlow<BrowseState> = _state
     /** For an add-on catalog page: the catalog, rebuilt from the route. */
     private val addonCatalog: AddonCatalog? = if (spec.kind == "addon") AddonCatalog.keyParts(spec.value)?.let { (name, id, type, url) ->
         AddonCatalog(url, "", TitleType.from(type), id, name, supportsSkip = true)
     } else null
-    private val feeds = if (addonCatalog != null) listOf(Feed.Popular(spec.type)) else spec.feeds()
+    private val feeds = if (addonCatalog != null || spec.kind == "language") listOf(Feed.Popular(spec.type)) else spec.feeds()
+    private var tmdbPage = 0
     private val skips = IntArray(feeds.size)
     private val exhausted = BooleanArray(feeds.size)
 
@@ -108,6 +117,8 @@ class BrowseViewModel(private val metadata: MetadataProvider, val spec: BrowseSp
                             when {
                                 exhausted[i] -> emptyList()
                                 addonCatalog != null && addons != null -> addons.catalogPage(addonCatalog, skips[i])
+                                spec.kind == "language" -> (tmdb ?: throw IllegalStateException("Add your TMDB key in Settings → Metadata"))
+                                    .byLanguage(spec.type, spec.value, tmdbPage + 1).also { tmdbPage++ }
                                 else -> metadata.feed(feeds[i], skips[i])
                             }
                         }

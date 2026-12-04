@@ -19,6 +19,7 @@ import com.cinemora.app.core.data.library.CinemoraDatabase
 import com.cinemora.app.core.data.library.LibraryRepository
 import com.cinemora.app.core.data.metadata.CinemetaProvider
 import com.cinemora.app.core.data.metadata.MetadataProvider
+import com.cinemora.app.core.data.metadata.Tmdb
 import com.cinemora.app.core.data.settings.SettingsRepository
 import com.cinemora.app.core.network.Http
 import com.cinemora.app.core.data.playback.PlaybackRepository
@@ -39,6 +40,8 @@ class AppContainer(context: Context) {
     val realDebrid = RealDebrid(http, secrets)
     val torBox = TorBox(http, secrets)
     val debrid = DebridRegistry(listOf(realDebrid, torBox))
+    /** Optional: only used once the user adds their own TMDB key. */
+    val tmdb = Tmdb(http, secrets)
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)

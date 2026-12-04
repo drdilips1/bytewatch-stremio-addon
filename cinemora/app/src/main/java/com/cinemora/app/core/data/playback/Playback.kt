@@ -39,8 +39,17 @@ interface PlaybackDao {
     @Query("SELECT * FROM playback WHERE finished = 0 AND positionMs > 30000 ORDER BY updatedAt DESC LIMIT 20")
     fun continueWatching(): Flow<List<PlaybackEntry>>
 
-    @Query("SELECT * FROM playback ORDER BY updatedAt DESC LIMIT 50")
+    /** Entries marked watched by hand have no uri and can't be replayed, so they're left out. */
+    @Query("SELECT * FROM playback WHERE uri != '' ORDER BY updatedAt DESC LIMIT 50")
     fun recent(): Flow<List<PlaybackEntry>>
+
+    /** Every episode entry of one show ("tt123:1:2" keys). */
+    @Query("SELECT * FROM playback WHERE `key` LIKE :prefix || ':%'")
+    fun forShow(prefix: String): Flow<List<PlaybackEntry>>
+
+    /** Episode entries of all shows, newest first, for Continue Series. */
+    @Query("SELECT * FROM playback WHERE `key` LIKE 'tt%:%:%' ORDER BY updatedAt DESC LIMIT 400")
+    fun episodes(): Flow<List<PlaybackEntry>>
 
     @Query("SELECT * FROM playback WHERE `key` = :key")
     suspend fun get(key: String): PlaybackEntry?
@@ -55,17 +64,35 @@ interface PlaybackDao {
     suspend fun clear()
 }
 
+const val WATCHED_FRACTION = 0.9
+
 class PlaybackRepository(private val dao: PlaybackDao) {
     val continueWatching = dao.continueWatching()
     val recent = dao.recent()
     suspend fun get(key: String) = dao.get(key)
     suspend fun remove(key: String) = dao.delete(key)
     suspend fun clear() = dao.clear()
+    fun forShow(imdbId: String) = dao.forShow(imdbId)
+    val episodes = dao.episodes()
 
-    /** Records progress. Only reaching (almost) the end marks an item finished: opening it never does. */
+    /** Marks an item watched (or not) by hand, keeping any real playback entry's link. */
+    suspend fun setWatched(key: String, title: String, watched: Boolean) {
+        val old = dao.get(key)
+        if (!watched) {
+            if (old == null) return
+            if (old.uri.isEmpty()) dao.delete(key) else dao.upsert(old.copy(finished = false, positionMs = 0, updatedAt = System.currentTimeMillis()))
+            return
+        }
+        dao.upsert(
+            (old ?: PlaybackEntry(key, "", title, "Marked watched", 0, 0, true, 0))
+                .copy(finished = true, positionMs = 0, updatedAt = System.currentTimeMillis())
+        )
+    }
+
+    /** Records progress. Only reaching 90% (where credits usually start) marks an item finished: opening it never does. */
     suspend fun save(key: String, uri: String, title: String, origin: String, positionMs: Long, durationMs: Long, ended: Boolean) {
         if (durationMs <= 0 && positionMs <= 0) return
-        val finished = ended || (durationMs > 0 && positionMs >= durationMs * 0.95)
+        val finished = ended || (durationMs > 0 && positionMs >= durationMs * WATCHED_FRACTION)
         dao.upsert(PlaybackEntry(key, uri, title, origin, if (finished) 0 else positionMs, durationMs, finished, System.currentTimeMillis()))
     }
 }

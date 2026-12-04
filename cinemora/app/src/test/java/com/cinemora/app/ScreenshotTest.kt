@@ -296,4 +296,78 @@ class ScreenshotTest {
                 com.cinemora.app.core.data.addons.AddonCatalog("https://a/manifest.json", "Anime Hub", TitleType.Series, "new", "New Episodes", true)),
         )
     }
+
+    // ---------- v0.7.0: TMDB, watched episodes, Continue Series ----------
+
+    @Test @Config(qualifiers = "w411dp-h2300dp-xxhdpi") fun detailsTmdb() = shot("details_tmdb") {
+        val t = series[0].copy(name = "Northern Lights")
+        val eps = (1..6).map { Episode("tt11:1:$it", 1, it, "Chapter $it", "The crew follows a signal north.", null, "2024-03-0$it") }
+        DetailsContent(
+            DetailsState(
+                loading = false,
+                details = TitleDetails(t, "52 min", emptyList(), emptyList(), emptyList(), eps, null),
+                extras = com.cinemora.app.core.data.metadata.TmdbExtras(
+                    1,
+                    cast = listOf("Ava Stone" to "Mara", "Noah Brandt" to "Eli", "Lena Ito" to "Captain Ro", "Sam Okafor" to "Dr. Hale").mapIndexed { i, (n, r) ->
+                        com.cinemora.app.core.data.metadata.Person(i, n, r, null)
+                    },
+                    crew = listOf(com.cinemora.app.core.data.metadata.Person(9, "Mara Quinn", "Creator", null)),
+                    recommendations = movies.take(6), similar = series.take(6),
+                    seasons = listOf(com.cinemora.app.core.data.metadata.SeasonInfo(1, "Season 1", null, "Six strangers answer a distress call from the far north.", 6, "2024-03-01")),
+                ),
+                watched = setOf(1 to 1, 1 to 2),
+                nextUp = com.cinemora.app.core.data.playback.NextUp.Pick(eps[2], resume = false),
+            ),
+            pad, {}, {}, {}, {}, { _, _ -> }, {},
+        )
+    }
+
+    @Test fun person() = shot("person") {
+        com.cinemora.app.feature.person.PersonContent(
+            com.cinemora.app.feature.person.PersonState(
+                loading = false,
+                person = com.cinemora.app.core.data.metadata.PersonDetails(
+                    1, "Ava Stone", null, "Acting", "Ava Stone is an actor known for quiet, intense roles in independent cinema and prestige television. She trained in theatre before her screen debut.",
+                    "1988-04-12", "Dublin, Ireland", movies.take(7) + series.take(4),
+                ),
+            ),
+            pad, {}, {}, {},
+        )
+    }
+
+    @Test fun tmdbSettings() = shot("tmdb") { com.cinemora.app.feature.settings.TmdbContent(com.cinemora.app.feature.settings.TmdbState(), pad, {}, {}, {}, {}) }
+
+    @Test fun tmdbConnected() = shot("tmdb_connected") {
+        com.cinemora.app.feature.settings.TmdbContent(com.cinemora.app.feature.settings.TmdbState(connected = true, message = "The key works"), pad, {}, {}, {}, {})
+    }
+
+    @Test fun homeUpNext() = shot("home_upnext") {
+        val show = series[1].copy(name = "Paper Moons")
+        val ep = Episode("tt12:2:4", 2, 4, "The Long Way Round", null, null, null)
+        HomeContent(
+            HomeUiState(
+                HomeFeeds(loading = false, trendingMovies = movies),
+                continueWatching = listOf(PlaybackEntry("tt1234567:1:2", "https://x", "Northern Lights · S1 E2 · The Signal", "Comet | RD", 1_083_000, 3_120_000, false, 3)),
+                upNext = listOf(com.cinemora.app.feature.home.UpNext(show, ep, com.cinemora.app.feature.streams.StreamTarget.forEpisode(show, ep, listOf(ep)))),
+                because = listOf(com.cinemora.app.feature.home.BecauseRow("Northern Lights", series.take(6))),
+            ),
+            pad, {}, {}, {},
+        )
+    }
+
+    @Test fun discoverPeople() = shot("discover_people") {
+        DiscoverContent(
+            DiscoverState(query = "ava", movieResults = movies.take(3), languagesAvailable = true, people = listOf(
+                com.cinemora.app.core.data.metadata.PersonResult(1, "Ava Stone", null, "Acting", "Northern Lights"),
+                com.cinemora.app.core.data.metadata.PersonResult(2, "Ava Marsh", null, "Directing", null),
+            )),
+            emptyList(), pad, {}, {}, {}, {},
+        )
+    }
+
+    @Test fun discoverLanguages() = shot("discover_languages") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-420).dp)) {
+            DiscoverContent(DiscoverState(languagesAvailable = true), listOf("Action", "Drama"), pad, {}, {}, {}, {})
+        }
+    }
 }

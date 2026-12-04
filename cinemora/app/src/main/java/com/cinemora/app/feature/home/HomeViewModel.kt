@@ -23,6 +23,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
+import com.cinemora.app.core.data.metadata.Tmdb
+import com.cinemora.app.core.data.playback.NextUp
+import com.cinemora.app.core.model.Episode
+import com.cinemora.app.core.model.TitleDetails
+import com.cinemora.app.feature.streams.StreamTarget
+import kotlinx.coroutines.flow.map
 
 data class HomeFeeds(
     val loading: Boolean = true,
@@ -35,6 +41,12 @@ data class HomeFeeds(
     val topRated: List<Title> = emptyList(),
 )
 
+/** The next episode of a show the user is watching. */
+data class UpNext(val show: Title, val episode: Episode, val target: StreamTarget)
+
+/** "Because you watched …" row from TMDB recommendations. */
+data class BecauseRow(val seed: String, val items: List<Title>)
+
 /** A row from an installed add-on's catalog. */
 data class AddonRow(val catalog: AddonCatalog, val items: List<Title>)
 
@@ -43,6 +55,8 @@ data class HomeUiState(
     val watchlist: List<Title> = emptyList(),
     val continueWatching: List<PlaybackEntry> = emptyList(),
     val addonRows: List<AddonRow> = emptyList(),
+    val upNext: List<UpNext> = emptyList(),
+    val because: List<BecauseRow> = emptyList(),
 ) {
     val watchlistIds: Set<String> = watchlist.mapTo(HashSet()) { it.id }
 }
@@ -50,14 +64,69 @@ data class HomeUiState(
 class HomeViewModel(
     private val metadata: MetadataProvider,
     private val library: LibraryRepository,
-    playback: PlaybackRepository,
+    private val playback: PlaybackRepository,
     private val addons: AddonRepository? = null,
+    private val tmdb: Tmdb? = null,
 ) : ViewModel() {
     private val feeds = MutableStateFlow(HomeFeeds())
     private val addonRows = MutableStateFlow<List<AddonRow>>(emptyList())
+    private val upNext = MutableStateFlow<List<UpNext>>(emptyList())
+    private val because = MutableStateFlow<List<BecauseRow>>(emptyList())
+    private val showCache = HashMap<String, TitleDetails>()
 
-    val state: StateFlow<HomeUiState> = combine(feeds, library.watchlist, playback.continueWatching, addonRows) { f, w, c, a -> HomeUiState(f, w, c, a) }
+    val state: StateFlow<HomeUiState> = combine(
+        combine(feeds, library.watchlist, playback.continueWatching, addonRows) { f, w, c, a -> HomeUiState(f, w, c, a) },
+        upNext, because,
+    ) { s, u, b -> s.copy(upNext = u, because = b) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    init {
+        // Continue Series: for each show with history, the next unwatched episode (part-watched ones are in Continue Watching).
+        viewModelScope.launch {
+            playback.episodes.distinctUntilChanged().collectLatest { entries ->
+                val byShow = entries.groupBy { it.imdbId }.filterKeys { it != null }.entries.take(MAX_SHOWS)
+                val picks = coroutineScope {
+                    byShow.map { (imdb, list) ->
+                        async {
+                            val d = runCatching { showDetails(imdb!!) }.getOrNull() ?: return@async null
+                            val pick = NextUp.pick(d.episodes, list, requireStarted = true) ?: return@async null
+                            if (pick.resume) null else UpNext(d.title, pick.episode, StreamTarget.forEpisode(d.title, pick.episode, d.episodes))
+                        }
+                    }.awaitAll()
+                }
+                upNext.value = picks.filterNotNull()
+            }
+        }
+        // Because you watched: TMDB recommendations for the latest titles watched or saved (only with a key).
+        tmdb?.let { api ->
+            viewModelScope.launch {
+                combine(api.connected, playback.recent, library.watchlist) { c, r, w -> Triple(c, r, w) }
+                    .map { (c, r, w) -> if (!c) emptyList() else seeds(r, w) }
+                    .distinctUntilChanged()
+                    .collectLatest { seeds ->
+                        val rows = coroutineScope {
+                            seeds.map { (type, id, name) -> async { runCatching { BecauseRow(name, api.recommendationsFor(type, id)) }.getOrNull() } }.awaitAll()
+                        }
+                        val seen = HashSet<String>()
+                        because.value = rows.filterNotNull().map { r -> r.copy(items = r.items.filter { seen.add(it.id) }) }.filter { it.items.size >= 4 }
+                    }
+            }
+        }
+    }
+
+    private suspend fun showDetails(imdb: String): TitleDetails =
+        synchronized(showCache) { showCache[imdb] } ?: metadata.details(TitleType.Series, imdb).also { synchronized(showCache) { showCache[imdb] = it } }
+
+    /** Up to three distinct titles: the two most recently played, then the newest watchlist entry. */
+    private fun seeds(recent: List<PlaybackEntry>, watchlist: List<Title>): List<Triple<TitleType, String, String>> {
+        val out = LinkedHashMap<String, Triple<TitleType, String, String>>()
+        recent.forEach { e ->
+            val id = e.imdbId ?: return@forEach
+            if (out.size < 2 && id !in out) out[id] = Triple(if (e.episode != null) TitleType.Series else TitleType.Movie, id, e.displayName)
+        }
+        watchlist.firstOrNull { it.id.startsWith("tt") && it.id !in out }?.let { out[it.id] = Triple(it.type, it.id, it.name) }
+        return out.values.toList()
+    }
 
     init {
         // Add-on rows follow the installed/enabled add-ons; each row loads on its own and empty ones are hidden.
@@ -117,7 +186,7 @@ class HomeViewModel(
 
     fun toggleWatchlist(title: Title) { viewModelScope.launch { library.toggleWatchlist(title) } }
 
-    private companion object { const val MAX_ADDON_ROWS = 12 }
+    private companion object { const val MAX_ADDON_ROWS = 12; const val MAX_SHOWS = 10 }
 
     private suspend fun load(feed: Feed): List<Title>? = runCatching { metadata.feed(feed) }.getOrNull()
 }

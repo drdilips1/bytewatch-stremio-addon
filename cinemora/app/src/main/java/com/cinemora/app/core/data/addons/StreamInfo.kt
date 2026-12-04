@@ -36,7 +36,6 @@ data class StreamInfo(
         codec?.let { add(Badge(it, BadgeKind.Codec)) }
         audio.forEach { add(Badge(it, BadgeKind.Audio)) }
         channels?.let { add(Badge(it, BadgeKind.Audio)) }
-        this@StreamInfo.size?.let { add(Badge(it, BadgeKind.Size)) }
         when {
             dvProfile7 -> add(Badge("Plays as HDR10", BadgeKind.Info))
             dvOnly && !deviceSupportsDolbyVision -> add(Badge("DV only · colours may be off", BadgeKind.Warning))

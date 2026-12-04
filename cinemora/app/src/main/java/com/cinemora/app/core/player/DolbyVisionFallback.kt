@@ -3,6 +3,9 @@ package com.cinemora.app.core.player
 import android.content.Context
 import android.media.MediaCodecList
 import android.os.Handler
+import android.os.Looper
+import androidx.media3.exoplayer.ForwardingRenderer
+import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -65,8 +68,14 @@ class DolbyVisionFallbackRenderer(
 
 /** Default renderers, with the video renderer swapped for [DolbyVisionFallbackRenderer]. */
 @UnstableApi
-class CinemoraRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+class CinemoraRenderersFactory(context: Context, private val subtitleDelay: SubtitleDelay = SubtitleDelay()) : DefaultRenderersFactory(context) {
     init { setEnableDecoderFallback(true) }
+
+    override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper, extensionRendererMode: Int, out: ArrayList<Renderer>) {
+        val built = ArrayList<Renderer>()
+        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, built)
+        built.forEach { out.add(SubtitleDelayRenderer(it, subtitleDelay)) }
+    }
 
     override fun buildVideoRenderers(
         context: Context,
@@ -80,4 +89,16 @@ class CinemoraRenderersFactory(context: Context) : DefaultRenderersFactory(conte
     ) {
         out.add(DolbyVisionFallbackRenderer(context, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback, eventHandler, eventListener))
     }
+}
+
+/** Subtitle offset set from the player menu; read on the playback thread. Positive shows subtitles later. */
+class SubtitleDelay { @Volatile var us: Long = 0 }
+
+/**
+ * Shifts the clock a subtitle renderer sees, so cues appear earlier or later than the file says.
+ * After changing the delay the player seeks to the current position so cues are picked again.
+ */
+class SubtitleDelayRenderer(renderer: Renderer, private val delay: SubtitleDelay) : ForwardingRenderer(renderer) {
+    override fun render(positionUs: Long, elapsedRealtimeUs: Long) = super.render(positionUs - delay.us, elapsedRealtimeUs)
+    override fun resetPosition(positionUs: Long) = super.resetPosition(positionUs - delay.us)
 }

@@ -1,5 +1,10 @@
 package com.cinemora.app.feature.discover
 
+import com.cinemora.app.core.data.metadata.PersonResult
+import com.cinemora.app.core.data.metadata.Tmdb
+import com.cinemora.app.core.design.components.PeopleRow
+import com.cinemora.app.core.design.components.PersonItem
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,30 +88,39 @@ data class DiscoverState(
     val movieResults: List<Title> = emptyList(),
     val seriesResults: List<Title> = emptyList(),
     val searchError: String? = null,
+    /** Actors and directors matching the search (TMDB key only). */
+    val people: List<PersonResult> = emptyList(),
+    /** Language browsing needs TMDB; hidden without a key. */
+    val languagesAvailable: Boolean = false,
 )
 
 @OptIn(FlowPreview::class)
-class DiscoverViewModel(private val metadata: MetadataProvider) : ViewModel() {
-    private val _state = MutableStateFlow(DiscoverState())
+class DiscoverViewModel(private val metadata: MetadataProvider, private val tmdb: Tmdb? = null) : ViewModel() {
+    private val _state = MutableStateFlow(DiscoverState(languagesAvailable = tmdb?.isConnected == true))
     val state: StateFlow<DiscoverState> = _state
     val genres: List<String> get() = metadata.genres
 
     init {
+        tmdb?.let { t -> viewModelScope.launch { t.connected.collect { c -> _state.value = _state.value.copy(languagesAvailable = c) } } }
         viewModelScope.launch {
             _state.map { it.query.trim() }.distinctUntilChanged().debounce(350).collectLatest { q ->
                 if (q.length < 2) {
-                    _state.value = _state.value.copy(searching = false, movieResults = emptyList(), seriesResults = emptyList(), searchError = null)
+                    _state.value = _state.value.copy(searching = false, movieResults = emptyList(), seriesResults = emptyList(), people = emptyList(), searchError = null)
                     return@collectLatest
                 }
                 _state.value = _state.value.copy(searching = true, searchError = null)
                 try {
-                    val (m, s) = coroutineScope {
+                    val (m, s, p) = coroutineScope {
                         val m = async { runCatching { metadata.search(TitleType.Movie, q) } }
                         val s = async { runCatching { metadata.search(TitleType.Series, q) } }
-                        m.await() to s.await()
+                        val p = async { if (tmdb?.isConnected == true) runCatching { tmdb.searchPeople(q) }.getOrDefault(emptyList()) else emptyList() }
+                        Triple(m.await(), s.await(), p.await())
                     }
-                    val error = if (m.isFailure && s.isFailure) "Search is unavailable right now." else null
-                    _state.value = _state.value.copy(searching = false, movieResults = m.getOrDefault(emptyList()), seriesResults = s.getOrDefault(emptyList()), searchError = error)
+                    val error = if (m.isFailure && s.isFailure && p.isEmpty()) "Search is unavailable right now." else null
+                    _state.value = _state.value.copy(
+                        searching = false, movieResults = m.getOrDefault(emptyList()), seriesResults = s.getOrDefault(emptyList()),
+                        people = p.filter { it.photo != null || it.knownFor != null }.take(20), searchError = error,
+                    )
                 } catch (e: Exception) {
                     _state.value = _state.value.copy(searching = false, searchError = e.message)
                 }
@@ -131,6 +145,7 @@ fun DiscoverContent(
     onBrowse: (BrowseSpec) -> Unit,
     onOpen: (Title) -> Unit,
     addonCatalogs: List<AddonCatalog> = emptyList(),
+    onPerson: (Int) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     LazyColumn(
@@ -145,9 +160,12 @@ fun DiscoverContent(
             when {
                 state.searching -> item { ResultGridPlaceholder() }
                 state.searchError != null -> item { EmptyState(Icons.Filled.Search, "Search unavailable", state.searchError) }
-                state.movieResults.isEmpty() && state.seriesResults.isEmpty() ->
+                state.movieResults.isEmpty() && state.seriesResults.isEmpty() && state.people.isEmpty() ->
                     item { EmptyState(Icons.Filled.Search, "No matches", "Try a different title or spelling.") }
                 else -> {
+                    if (state.people.isNotEmpty()) item {
+                        PeopleRow("People", state.people.map { PersonItem(it.id, it.name, it.knownFor ?: it.department, it.photo) }, onPerson, Modifier.padding(bottom = s.xl))
+                    }
                     if (state.movieResults.isNotEmpty()) item { ResultGrid("Movies", state.movieResults, onOpen) }
                     if (state.seriesResults.isNotEmpty()) item { ResultGrid("Series", state.seriesResults, onOpen) }
                 }
@@ -191,6 +209,13 @@ fun DiscoverContent(
                 genres.forEach { g -> Pill(g, onClick = { onBrowse(BrowseSpec(state.type, "genre", g)) }) }
             }
         }
+        if (state.languagesAvailable) item {
+            Spacer(Modifier.height(s.section))
+            SectionHeader("Languages", subtitle = "Originally made in")
+            FlowRow(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tmdb.LANGUAGES.forEach { (code, name) -> Pill(name, onClick = { onBrowse(BrowseSpec(state.type, "language", code)) }) }
+            }
+        }
         item {
             Spacer(Modifier.height(s.section))
             SectionHeader("Decades")
@@ -212,7 +237,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
         Icon(Icons.Filled.Search, null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Movies, series…", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+            if (query.isEmpty()) Text("Movies, series, people…", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
             BasicTextField(
                 value = query, onValueChange = onQuery, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
