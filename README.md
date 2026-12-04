@@ -22,9 +22,26 @@ bytewatch-stremio-addon/
 ├── index.js                # Entry point: defines manifest and stream handler
 ├── unified-extractor.js   # Centralized scraper logic for multiple providers
 ├── logger.js              # Logger setup using Winston
+├── app/                   # ByteWatch Player web app (served at /app/)
 ├── package.json           # Metadata and dependencies
 └── README.md              # Documentation
 ```
+
+---
+
+## ByteWatch Player (web app)
+
+A video player app that runs in the browser, in the spirit of [Debrify](https://github.com/varunsalian/debrify). The addon serves it at **`/app/`**, e.g. `http://localhost:7000/app/`. It's a PWA, so you can install it to your home screen (Android, iOS) or desktop.
+
+- **Browse & search:** catalogs and search come from Stremio catalog addons (Cinemeta by default)
+- **Sources:** asks every installed stream addon (ByteWatch by default) and shows results as they arrive
+- **Player:** HLS (hls.js) and MP4/WebM, quality and audio-track switching, subtitles from subtitle addons (SRT is converted to WebVTT), speed, sleep timer, picture-in-picture, keyboard shortcuts (`space` `←` `→` `f` `m` `p` `n` `0` `Esc`)
+- **Resume & library:** continue watching, watched marks, My List and next episode, all stored in the browser
+- **IPTV / direct links:** load an M3U playlist from a URL or a file, or paste any video link
+- **External player:** sends the stream to VLC/MX Player on Android or VLC on iOS, and saves an `.m3u` file on desktop for streams the browser can't decode (MKV/HEVC/AC3)
+- **Any Stremio addon:** add or remove addons by manifest URL on the *Addons* page. Torrent-only addons need a debrid service set up in the addon so it returns direct links.
+
+The app is plain HTML/CSS/JS in `app/`, with no build step.
 
 ---
 

@@ -199,5 +199,7 @@ builder.defineStreamHandler(async ({type, id}) => {
     }
 });
 
-serveHTTP(builder.getInterface(), {port: PORT, hostname: "0.0.0.0"})
+// `static: '/app'` also serves the ByteWatch Player web app from ./app at /app
+serveHTTP(builder.getInterface(), {port: PORT, hostname: "0.0.0.0", static: '/app'})
 logger.info(`Addon running on port ${PORT}`);
+logger.info(`Player app: http://localhost:${PORT}/app/`);

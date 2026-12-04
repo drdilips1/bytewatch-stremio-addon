@@ -1,0 +1,13 @@
+{
+  "name": "ByteWatch Player",
+  "short_name": "ByteWatch",
+  "description": "Browse Stremio addon catalogs and IPTV playlists and play them in one player.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f0f23",
+  "theme_color": "#0f0f23",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

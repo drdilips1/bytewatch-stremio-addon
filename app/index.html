@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0f23">
+  <title>ByteWatch Player</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand"><img src="icon.svg" alt=""><span>ByteWatch</span></a>
+    <form class="search" id="searchForm" role="search">
+      <input id="searchInput" type="search" placeholder="Search movies & series…" autocomplete="off">
+    </form>
+    <nav class="nav">
+      <a href="#/" data-nav="home">Home</a>
+      <a href="#/library" data-nav="library">Library</a>
+      <a href="#/iptv" data-nav="iptv">IPTV / URL</a>
+      <a href="#/settings" data-nav="settings">Addons</a>
+    </nav>
+  </header>
+  <main id="view" tabindex="-1"></main>
+
+  <div id="player" class="player hidden" aria-hidden="true">
+    <div class="player-top">
+      <button class="btn ghost" id="pBack" title="Close (Esc)">✕</button>
+      <div class="player-title" id="pTitle"></div>
+      <button class="btn ghost" id="pNext" title="Next episode (N)" hidden>Next ▶</button>
+    </div>
+    <video id="video" controls playsinline crossorigin="anonymous"></video>
+    <div class="player-msg hidden" id="pMsg"></div>
+    <div class="player-bar">
+      <label>Speed
+        <select id="pSpeed">
+          <option>0.5</option><option>0.75</option><option selected>1</option>
+          <option>1.25</option><option>1.5</option><option>2</option>
+        </select>
+      </label>
+      <label>Quality <select id="pQuality"><option value="-1">Auto</option></select></label>
+      <label>Audio <select id="pAudio"></select></label>
+      <label>Subtitles <select id="pSubs"><option value="">Off</option></select></label>
+      <label>Sleep
+        <select id="pSleep">
+          <option value="0">Off</option><option value="15">15 min</option>
+          <option value="30">30 min</option><option value="60">60 min</option><option value="90">90 min</option>
+        </select>
+      </label>
+      <button class="btn" id="pPip" title="Picture in picture (P)">PiP</button>
+      <button class="btn" id="pExternal" title="Open in an external player">External player</button>
+      <button class="btn" id="pCopy" title="Copy stream link">Copy link</button>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+</body>
+</html>

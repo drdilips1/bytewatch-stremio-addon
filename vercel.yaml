@@ -9,9 +9,17 @@
         "maxDuration": 30,
         "memory": 1024
       }
+    },
+    {
+      "src": "app/**",
+      "use": "@vercel/static"
     }
   ],
   "rewrites": [
+    {
+      "source": "/app",
+      "destination": "/app/index.html"
+    },
     {
       "source": "/",
       "destination": "/api/index.js"
