@@ -290,6 +290,16 @@
     plain as "C" (search, play, resume); extras only via long-press / More.
 - Not Audibrisk (noted for Audiohub+): user asks for Mobilism as an in-app username/password login
   that re-logs in by itself when the site logs out, opening the website only if that fails.
+- v1.0.24 + iPhone 1.0.14 / build 14 RELEASED (4 Dec, runs #24 / #14 OK; public APK, IPA and SideStore source checked).
+- OPEN BUG (4 Dec, user): v1.0.24 Android, a TorBox book stops a few minutes after the screen goes off, with
+  no message; battery setting "Optimized". New since v1.0.23 (first build with the shared Audiohub+
+  screen-off code: MainActivity away() → InkwellPlayerPlugin ticks every 3 s instead of 0.5 s, html[data-away]).
+  Ruled out: Brisk B1–B3 (failure swap / next part use player.subscribe, not usePlayer). Suspects:
+  the page's JS throttled / frozen after ~5 min hidden, so queueAhead (TorBox links for the next 3
+  parts, player.js ~753) or advanced() doesn't run; or Android freezing the app (Optimized).
+  Asked the user to test with battery "Unrestricted". If that fixes it: Audibrisk asks for
+  "ignore battery optimisation" once (shared native?) and/or keep 0.5 s ticks for Brisk. Fix needs
+  shared android/ code → warn the user first (Audiohub+ uses it).
 - DONE 4 Dec (committed, NOT pushed / built; user "build whatever you recommended"): B1 brisk.css
   html[data-away] pauses animations + hides .b-book-bg blur + mini-player backdrop blur; B2 books.js
   job check ~60 s while !seenNow() (20 s when seen); B3 player.jsx usePlayer skips redraws while
