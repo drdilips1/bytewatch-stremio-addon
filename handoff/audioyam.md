@@ -739,7 +739,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - User: "don't touch my existing setup" (own qBit + Tailscale on the Mac) → chose option 1, fully separate: mydebrid/docker-compose.yml qBittorrent now on 8081 / 6882 (own folders), README .env-placeholder fix done. Never change the user's own qBit.
 - 4 Dec: My debrid on the user's Mac runs WITHOUT Docker (Docker Desktop there is old, can't update, its API keeps returning 500; user blamed our containers — all removed from Docker Desktop: compose down, image, build cache). Now: qBittorrent Mac app Web UI on 8082 (bypass localhost auth), `zsh start-mac.sh` (work: PORT / QBIT_URL from .env, SEVENZIP), server on 8687, link http://100.93.52.89:8687/<token>. Phone reached it. Never touch the user's Docker qBittorrent / abs-home.sh / abs-leave.sh.
 - 4 Dec, work: result chips named every service (My debrid showed a blank "not cached"; LABEL/SHORT via providerName). Not built.
-- Next: "Build?" for store APK #70 to test Rename; user runs My debrid on the Mac.
+- Built 4 Dec: full test APK #70 (v1.0.70, test = work 2bf3bac, dispatch full) and store APK+AAB #71 (v1.0.71, work 2bf3bac, dispatch store) — both OK. Today's fixes: Rename, Your copies compact + duplicate gone, store phone fallback, My debrid chips named + ready/Play · My debrid, 409 fix, Mac start-mac.sh (Seagate, no auto-delete, in abs-home/abs-leave scripts).
+- Next: user tests #70 (My debrid Play) and #71.
+; user runs My debrid on the Mac.
 
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
