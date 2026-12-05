@@ -315,6 +315,24 @@
   next window = playback audit (report only) + this fix. If that fixes it: Audibrisk asks for
   "ignore battery optimisation" once (shared native?) and/or keep 0.5 s ticks for Brisk. Fix needs
   shared android/ code → warn the user first (Audiohub+ uses it).
+- AUDIT 5 Dec (report only, no code changed). Likely cause of the screen-off stop: Android 12+ won't
+  let an app restart its foreground (playing) service from the background unless battery is
+  "Unrestricted". Media3 drops the service out of the foreground whenever the player is ENDED or IDLE
+  (after an error). That happens when (a) the queue runs out: only the next 3 parts are queued
+  (player.js AHEAD = 3), and queueAhead / ended() / recover() need the page's JS to fetch fresh
+  TorBox links; or (b) a network error makes the player go IDLE. JS then calls load() from the
+  background, Media3's startForeground is refused (Optimized), the app counts as cached, and
+  Android freezes it: silence, no message. Unrestricted is an official exemption, which fits the test.
+  Why 1.0.23 seemed fine (not proven, no logs): 1.0.24 brought in about 420 lines of shared player code,
+  not just the 3 s away ticks. New: 12 s stall watchdog that re-fetches the link and reloads the part
+  (player.js waiting()); away ticks 0.5 s → 3 s (fewer bridge calls into the page, so the page's timers
+  idle more); html[data-away]; speech-pause decode on resume. The ticks don't stop audio themselves.
+  More likely, the page answers more slowly when hidden, so short TorBox parts use up the 3 queued
+  ones before JS refills the queue.
+  Fix options: (1) battery exemption ask (planned, shared android/); (2) shared native: queue TorBox
+  parts as torbox:// addresses resolved natively (CarTorbox.resolve already does it for the car), so
+  part changes never need JS; (3) keep the service in the foreground through a part change / short
+  error (Media3 option or a short grace period); (4) queue more than 3 parts. Ask user before 2–4.
 - DONE 4 Dec (committed, NOT pushed / built; user "build whatever you recommended"): B1 brisk.css
   html[data-away] pauses animations + hides .b-book-bg blur + mini-player backdrop blur; B2 books.js
   job check ~60 s while !seenNow() (20 s when seen); B3 player.jsx usePlayer skips redraws while
