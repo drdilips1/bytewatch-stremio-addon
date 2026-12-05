@@ -267,7 +267,7 @@ fun SettingsContent(
         }
         item {
             val st = state.subtitles
-            Section("Subtitles", "Size, font, colour and edge") {
+            Section("Subtitles", "Size, font, colour, edge and spacing") {
                 Label("Size")
                 Segmented(SubtitleSize.entries, st.size, { it.label }, { onSubtitles(st.copy(size = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
                 Label("Colour")
@@ -277,8 +277,14 @@ fun SettingsContent(
                 Label("Edge")
                 Segmented(SubtitleEdge.entries, st.edge, { it.label }, { onSubtitles(st.copy(edge = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
                 if (st.edge == SubtitleEdge.Box) {
+                    Label("Box colour")
+                    Segmented(com.cinemora.app.core.data.settings.SubtitleBox.entries, st.box, { it.label }, { onSubtitles(st.copy(box = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
                     SliderRow("Box darkness", st.boxOpacity.toFloat(), 10f..100f, 17, "${st.boxOpacity}%") { onSubtitles(st.copy(boxOpacity = it.roundToInt())) }
                 }
+                Label("Weight")
+                Segmented(listOf(true, false), st.bold, { if (it) "Bold" else "Regular" }, { onSubtitles(st.copy(bold = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                Label("Line spacing")
+                Segmented(com.cinemora.app.core.data.settings.SubtitleSpacing.entries, st.spacing, { it.label }, { onSubtitles(st.copy(spacing = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
                 SliderRow("Height", st.position.toFloat(), 0f..SubtitleStyle.MAX_POSITION.toFloat(), SubtitleStyle.MAX_POSITION - 1, if (st.position == 0) "Bottom" else "${st.position}%") {
                     onSubtitles(st.copy(position = it.roundToInt()))
                 }
@@ -519,7 +525,8 @@ private fun SubtitlePreview(st: SubtitleStyle) {
         val style = base.copy(
             fontSize = base.fontSize * st.size.scale,
             fontFamily = family,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            fontWeight = if (st.bold) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+            lineHeight = base.fontSize * st.size.scale * (1.25f + st.spacing.extra),
             shadow = when (st.edge) {
                 SubtitleEdge.Box, SubtitleEdge.None -> null
                 SubtitleEdge.Outline -> androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.geometry.Offset(0f, 0f), 4f)
@@ -530,9 +537,9 @@ private fun SubtitlePreview(st: SubtitleStyle) {
         // The preview box stands for a phone screen: the height setting moves the line up as on the video.
         val lift = (110 * st.position / 100f).dp
         Text(
-            "The signal came from the north.", color = color, style = style,
+            "The signal came from the north.\nWe followed it.", color = color, style = style, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(bottom = 6.dp + lift).then(
-                if (st.edge == SubtitleEdge.Box) Modifier.background(androidx.compose.ui.graphics.Color.Black.copy(alpha = st.boxOpacity / 100f)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
+                if (st.edge == SubtitleEdge.Box) Modifier.background(androidx.compose.ui.graphics.Color(0xFF000000.toInt() or st.box.rgb).copy(alpha = st.boxOpacity / 100f)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
             ),
         )
     }

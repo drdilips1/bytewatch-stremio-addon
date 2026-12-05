@@ -78,6 +78,7 @@ class CinemoraRenderersFactory(
     private val subtitleDelay: SubtitleDelay = SubtitleDelay(),
     preferSoftware: Boolean = false,
     private val sound: SoundSettings? = null,
+    private val look: SubtitleLook? = null,
 ) : DefaultRenderersFactory(context) {
     init {
         setEnableDecoderFallback(true)
@@ -103,7 +104,7 @@ class CinemoraRenderersFactory(
 
     override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper, extensionRendererMode: Int, out: ArrayList<Renderer>) {
         val built = ArrayList<Renderer>()
-        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, built)
+        super.buildTextRenderers(context, look?.let { LookTextOutput(output, it) } ?: output, outputLooper, extensionRendererMode, built)
         built.forEach { out.add(SubtitleDelayRenderer(it, subtitleDelay)) }
     }
 

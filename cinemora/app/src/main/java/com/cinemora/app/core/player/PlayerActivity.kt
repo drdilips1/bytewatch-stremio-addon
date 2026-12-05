@@ -19,6 +19,7 @@ import android.util.Rational
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -118,6 +119,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private var seekTotal = 0L
     private val extraSubtitles = mutableListOf<MediaItem.SubtitleConfiguration>()
     private val subtitleDelay = SubtitleDelay()
+    /** The user's subtitle look, applied to each line as the player hands it over (see [SubtitleLook]). */
+    private val subtitleLook = SubtitleLook()
     private lateinit var nextButton: TextView
     private lateinit var skipButton: TextView
     /** Under the title: what is playing ("1080p · WEB-DL · 4.2 GB · TorBox"), then what the decoder really gets. */
@@ -696,13 +699,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             panel = CinemaPanel(this, root).apply {
                 onClosed = {
                     panelBack.isEnabled = false
-                    if (samplePreview) { samplePreview = false; if (player?.currentCues?.cues.isNullOrEmpty()) playerView.subtitleView?.setCues(emptyList()) }
+                    if (samplePreview) { samplePreview = false; playerView.subtitleView?.setCues(player?.currentCues?.cues ?: emptyList()) }
                 }
             }
         }
     }
 
     private fun applySubtitleStyle(st: SubtitleStyle) {
+        subtitleLook.extraSpacing = st.spacing.extra
         if (!::playerView.isInitialized) return
         playerView.subtitleView?.let { styleSubtitles(it, st) }
         presentation?.subtitles?.let { styleSubtitles(it, st) }
@@ -711,17 +715,19 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private fun styleSubtitles(view: SubtitleView, st: SubtitleStyle) {
         view.apply {
-            // The user's choice wins over colours and sizes written into the subtitle file.
-            setApplyEmbeddedStyles(false)
+            // The user's choice wins over colours and sizes written into the subtitle file: [SubtitleLook] has already
+            // removed the file's styling from each line, and keeps the line spacing it added.
+            setApplyEmbeddedStyles(true)
             setApplyEmbeddedFontSizes(false)
             setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * st.size.scale)
+            val w = if (st.bold) Typeface.BOLD else Typeface.NORMAL
             val face = when (st.font) {
-                com.cinemora.app.core.data.settings.SubtitleFont.Sans -> Typeface.DEFAULT_BOLD
-                com.cinemora.app.core.data.settings.SubtitleFont.Rounded -> uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
-                com.cinemora.app.core.data.settings.SubtitleFont.Serif -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
-                com.cinemora.app.core.data.settings.SubtitleFont.Condensed -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                com.cinemora.app.core.data.settings.SubtitleFont.Sans -> Typeface.create(Typeface.DEFAULT, w)
+                com.cinemora.app.core.data.settings.SubtitleFont.Rounded -> Typeface.create(uiFont ?: Typeface.DEFAULT, w)
+                com.cinemora.app.core.data.settings.SubtitleFont.Serif -> Typeface.create(Typeface.SERIF, w)
+                com.cinemora.app.core.data.settings.SubtitleFont.Condensed -> Typeface.create("sans-serif-condensed", w)
             }
-            val box = (st.boxOpacity.coerceIn(0, 100) * 255 / 100) shl 24
+            val box = ((st.boxOpacity.coerceIn(0, 100) * 255 / 100) shl 24) or st.box.rgb
             setStyle(
                 CaptionStyleCompat(
                     st.color.argb,
@@ -791,7 +797,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         val data: androidx.media3.datasource.DataSource.Factory =
             if (playable.uri.startsWith("smb://")) com.cinemora.app.core.data.sources.SmbDataSource.Factory(container.smb)
             else DefaultDataSource.Factory(this, http)
-        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay, softwareDecoder, sound))
+        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay, softwareDecoder, sound, subtitleLook))
             .setMediaSourceFactory(DefaultMediaSourceFactory(data))
             // A deeper buffer than the default rides out slow patches on debrid and server streams. Memory stays
             // capped by the default byte limit, so big REMUX files simply buffer fewer seconds. Playback starts after
@@ -1595,10 +1601,31 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         big(if (ms == 0L) "0.0 s" else "%+.1f s".format(ms / 1000.0))
         note(when { ms > 0 -> "Subtitles appear later"; ms < 0 -> "Subtitles appear earlier"; else -> "In sync with the file" })
         chips(listOf("−1 s", "−0.1", "+0.1", "+1 s"), -1) { i -> changeDelay(listOf(-1000L, -100L, 100L, 1000L)[i]) }
+        section("Sync by ear")
+        note("Let it play. Tap each one the moment it happens, for the same line, in either order.")
+        row("Dialogue starts", syncByEar.speechMs?.let { "Marked at ${formatTime(it)}" } ?: "Tap when you hear the line", R.drawable.ic_audio, chevron = false) {
+            player?.let { syncByEar.speech(it.currentPosition) }; finishSyncByEar()
+        }
+        row("Subtitle appears", syncByEar.subtitleMs?.let { "Marked at ${formatTime(it)}" } ?: "Tap when its text shows", R.drawable.ic_subtitles, chevron = false) {
+            player?.let { syncByEar.subtitle(it.currentPosition) }; finishSyncByEar()
+        }
         section("Applies to")
         choice("The whole series", "Every episode of ${delayKey.ifEmpty { "this title" }}", !delayForFile) { setDelayScope(file = false) }
         choice("This video only", "For one file that's out of step", delayForFile) { setDelayScope(file = true) }
         row("Reset to the file's timing", null, R.drawable.ic_replay, chevron = false) { changeDelay(null) }
+    }
+
+    private val syncByEar = SyncByEar()
+
+    /** Once both taps are in: move the subtitles by the difference, for this video, and say so. */
+    private fun finishSyncByEar() {
+        if (!syncByEar.bothTapped) { panel.refresh(); return }
+        val fix = syncByEar.correctionMs()
+        syncByEar.clear()
+        if (fix == null) { flashNote("Those taps were over 30 s apart · try one line again"); panel.refresh(); return }
+        delayForFile = true  // a file that's out of step, usually; the choice below can widen it to the series
+        changeDelay(fix)
+        flashNote(if (fix == 0L) "Already in sync" else "Subtitles moved %+.1f s · kept for this video".format(fix / 1000.0))
     }
 
     private fun changeDelay(stepMs: Long?) {
@@ -1644,11 +1671,19 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         section("Edge")
         chips(SubtitleEdge.entries.map { it.label }, SubtitleEdge.entries.indexOf(st.edge)) { set(st.copy(edge = SubtitleEdge.entries[it])) }
         if (st.edge == SubtitleEdge.Box) {
+            section("Box colour")
+            val boxes = com.cinemora.app.core.data.settings.SubtitleBox.entries
+            chips(boxes.map { it.label }, boxes.indexOf(st.box)) { set(st.copy(box = boxes[it])) }
             slider("Box darkness", st.boxOpacity.toFloat(), 10f, 100f, 5f, { "${it.roundToInt()}%" }) { v ->
                 subtitleStyle = subtitleStyle.copy(boxOpacity = v.roundToInt()); applySubtitleStyle(subtitleStyle)
                 val s2 = subtitleStyle; container.appScope.launch { container.settings.setSubtitleStyle(s2) }
             }
         }
+        section("Weight")
+        chips(listOf("Bold", "Regular"), if (st.bold) 0 else 1) { set(st.copy(bold = it == 0)) }
+        section("Line spacing")
+        val gaps = com.cinemora.app.core.data.settings.SubtitleSpacing.entries
+        chips(gaps.map { it.label }, gaps.indexOf(st.spacing)) { set(st.copy(spacing = gaps[it])); showSampleLine(force = true) }
         slider("Height", st.position.toFloat(), 0f, SubtitleStyle.MAX_POSITION.toFloat(), 1f, { if (it == 0f) "Bottom" else "${it.roundToInt()}%" }) { v ->
             subtitleStyle = subtitleStyle.copy(position = v.roundToInt()); applySubtitleStyle(subtitleStyle)
             val s2 = subtitleStyle; container.appScope.launch { container.settings.setSubtitleStyle(s2) }
@@ -1657,11 +1692,12 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     }
 
     /** A sample line on the video while styling, when no real line is on screen. */
-    private fun showSampleLine() {
+    private fun showSampleLine(force: Boolean = false) {
         val p = player
-        if (p == null || p.currentCues.cues.isEmpty()) {
+        if (force || p == null || p.currentCues.cues.isEmpty()) {
             samplePreview = true
-            playerView.subtitleView?.setCues(listOf(androidx.media3.common.text.Cue.Builder().setText("The signal came from the north.").build()))
+            // Two lines, so line spacing shows; through the same look as real lines.
+            playerView.subtitleView?.setCues(subtitleLook.apply(listOf(androidx.media3.common.text.Cue.Builder().setText("The signal came from the north.\nWe followed it.").build())))
         }
     }
 
@@ -1908,6 +1944,57 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         playerView.findViewById<View>(R.id.cin_ffwd)?.contentDescription = "Forward ${prefs.seekStepSec} seconds"
     }
 
+    // ---------- 1.8.2: hold the back/forward button to keep seeking ----------
+    private var holdDir = 0
+    private var holdFrom = -1L
+    private var holdTarget = -1L
+    private var holdSince = 0L
+    private val holdStart = Runnable {
+        val exo = player ?: return@Runnable
+        holdFrom = exo.currentPosition; holdTarget = holdFrom; holdSince = android.os.SystemClock.uptimeMillis()
+        holdTick.run()
+    }
+    private val holdTick: Runnable = object : Runnable {
+        override fun run() {
+            val exo = player ?: return
+            if (holdDir == 0) return
+            val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+            holdTarget = SwipeSeek.target(holdTarget, holdDir * HoldSeek.tick(android.os.SystemClock.uptimeMillis() - holdSince, seekStepMs), duration)
+            handler.removeCallbacks(hideIndicator)
+            indicator.text = SwipeSeek.label(holdTarget - holdFrom) + "   " + formatTime(holdTarget) + if (duration > 0) " / " + formatTime(duration) else ""
+            indicator.visibility = View.VISIBLE
+            playerView.showController()  // keeps the controls from hiding mid-hold
+            handler.postDelayed(this, HoldSeek.TICK_MS)
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun holdToSeek(button: View?, forward: Boolean) {
+        button ?: return
+        button.setOnTouchListener { b, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    holdDir = if (forward) 1 else -1; holdFrom = -1
+                    handler.postDelayed(holdStart, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                    false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(holdStart); handler.removeCallbacks(holdTick)
+                    holdDir = 0
+                    if (holdFrom < 0) false  // a quick press: the normal click seeks one step
+                    else {
+                        player?.let { exo -> if (holdTarget != holdFrom) { seekHistory.record(holdFrom, holdTarget); exo.seekTo(holdTarget) } }
+                        holdFrom = -1
+                        b.isPressed = false
+                        handler.postDelayed(hideIndicator, 600)
+                        true  // the hold replaced the click
+                    }
+                }
+                else -> false
+            }
+        }
+    }
+
     private fun bindControls() {
         val v = playerView
         fun action(id: Int, onClick: (View) -> Unit) = v.findViewById<View>(id).setOnClickListener(onClick)
@@ -1916,6 +2003,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         remaining = v.findViewById(R.id.cin_remaining)
         action(R.id.cin_rew) { seekBy(-seekStepMs) }
         action(R.id.cin_ffwd) { seekBy(seekStepMs) }
+        holdToSeek(v.findViewById(R.id.cin_rew), forward = false)
+        holdToSeek(v.findViewById(R.id.cin_ffwd), forward = true)
         action(R.id.cin_speed) { openPanel(speedPage()) }
         action(R.id.cin_subs) { openPanel(subtitlesPage()) }
         v.findViewById<View>(R.id.cin_subs).setOnLongClickListener { repeatLine(); true }

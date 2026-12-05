@@ -34,6 +34,12 @@ enum class SubtitleColor(val label: String, val argb: Int) {
 }
 enum class SubtitleEdge(val label: String) { Shadow("Shadow"), Outline("Outline"), Box("Box"), Raised("Raised"), None("None") }
 enum class SubtitleFont(val label: String) { Sans("Sans"), Rounded("Rounded"), Serif("Serif"), Condensed("Narrow") }
+/** Colour of the box behind the text (Box edge); its darkness is [SubtitleStyle.boxOpacity]. */
+enum class SubtitleBox(val label: String, val rgb: Int) {
+    Black("Black", 0x000000), Charcoal("Charcoal", 0x2A2C33), Navy("Navy", 0x0E1A33), Plum("Plum", 0x2E1630),
+}
+/** Space between the lines of one subtitle. */
+enum class SubtitleSpacing(val label: String, val extra: Float) { Normal("Normal", 0f), Relaxed("Relaxed", 0.18f), Wide("Wide", 0.36f) }
 
 data class SubtitleStyle(
     val size: SubtitleSize = SubtitleSize.Medium,
@@ -44,6 +50,10 @@ data class SubtitleStyle(
     val boxOpacity: Int = 60,
     /** Height above the bottom edge, 0–30 % of the picture. */
     val position: Int = 8,
+    /** Bold text (the default) or regular weight. */
+    val bold: Boolean = true,
+    val box: SubtitleBox = SubtitleBox.Black,
+    val spacing: SubtitleSpacing = SubtitleSpacing.Normal,
 ) {
     companion object { const val MAX_POSITION = 30 }
 }
@@ -144,6 +154,9 @@ class SettingsRepository(private val context: Context) {
     private val subFontKey = stringPreferencesKey("sub_font")
     private val subBoxKey = androidx.datastore.preferences.core.intPreferencesKey("sub_box_opacity")
     private val subPosKey = androidx.datastore.preferences.core.intPreferencesKey("sub_position")
+    private val subBoldKey = androidx.datastore.preferences.core.booleanPreferencesKey("sub_bold")
+    private val subBoxColorKey = stringPreferencesKey("sub_box_color")
+    private val subSpacingKey = stringPreferencesKey("sub_spacing")
     private val eqKey = stringPreferencesKey("audio_eq")
     private val bassKey = androidx.datastore.preferences.core.intPreferencesKey("audio_bass")
     private val boostKey = androidx.datastore.preferences.core.intPreferencesKey("audio_boost")
@@ -192,6 +205,9 @@ class SettingsRepository(private val context: Context) {
                 font = SubtitleFont.entries.firstOrNull { it.name == p[subFontKey] } ?: SubtitleFont.Sans,
                 boxOpacity = (p[subBoxKey] ?: 60).coerceIn(0, 100),
                 position = (p[subPosKey] ?: 8).coerceIn(0, SubtitleStyle.MAX_POSITION),
+                bold = p[subBoldKey] ?: true,
+                box = SubtitleBox.entries.firstOrNull { it.name == p[subBoxColorKey] } ?: SubtitleBox.Black,
+                spacing = SubtitleSpacing.entries.firstOrNull { it.name == p[subSpacingKey] } ?: SubtitleSpacing.Normal,
             ),
             audio = AudioPrefs(
                 eq = EqPreset.entries.firstOrNull { it.name == p[eqKey] } ?: EqPreset.Flat,
@@ -280,6 +296,7 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit {
             it[subSizeKey] = s.size.name; it[subColorKey] = s.color.name; it[subEdgeKey] = s.edge.name
             it[subFontKey] = s.font.name; it[subBoxKey] = s.boxOpacity; it[subPosKey] = s.position
+            it[subBoldKey] = s.bold; it[subBoxColorKey] = s.box.name; it[subSpacingKey] = s.spacing.name
         }
     }
 

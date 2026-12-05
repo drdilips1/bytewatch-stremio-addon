@@ -130,3 +130,42 @@ object PlayerErrors {
     /** Wait before automatic retry [n] (0-based): 2, 4, 8, 16, 30 s; null when it's time to stop and ask. */
     fun retryDelayMs(n: Int): Long? = if (n >= 5) null else minOf(2_000L shl n, 30_000L)
 }
+
+/**
+ * Holding the back or forward button: the target runs faster the longer it's held (2, then 6, then 18 seek steps a
+ * second), and the player seeks once, on release, so a network stream isn't asked for dozens of positions.
+ */
+object HoldSeek {
+    const val TICK_MS = 250L
+
+    /** How far one tick moves after holding for [heldMs], with the user's seek step [stepMs]. */
+    fun tick(heldMs: Long, stepMs: Long): Long = when {
+        heldMs < 2_000 -> stepMs / 2
+        heldMs < 5_000 -> stepMs * 3 / 2
+        else -> stepMs * 9 / 2
+    }
+}
+
+/**
+ * Sync subtitles by ear: tap when a line is spoken and when its subtitle appears, in either order. The difference is
+ * how far the subtitles move ([SubtitleDelay]: positive shows them later). Taps over 30 s apart aren't the same line.
+ */
+class SyncByEar {
+    var speechMs: Long? = null; private set
+    var subtitleMs: Long? = null; private set
+
+    fun speech(positionMs: Long) { speechMs = positionMs }
+    fun subtitle(positionMs: Long) { subtitleMs = positionMs }
+    fun clear() { speechMs = null; subtitleMs = null }
+
+    /** The change to the delay once both taps are in, or null (not both yet, or too far apart). */
+    fun correctionMs(): Long? {
+        val s = speechMs ?: return null
+        val t = subtitleMs ?: return null
+        return (s - t).takeIf { kotlin.math.abs(it) <= MAX_MS }
+    }
+
+    val bothTapped get() = speechMs != null && subtitleMs != null
+
+    companion object { const val MAX_MS = 30_000L }
+}

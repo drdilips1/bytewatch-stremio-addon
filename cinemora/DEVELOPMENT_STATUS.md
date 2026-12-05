@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.8.1 (player taps, age rating, episode files, carousel, colours)._
+_Last updated: v1.8.2 (hold-to-seek, sync by ear, subtitle weight, box colour and line spacing)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 223, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 228, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,13 @@ _Last updated: v1.8.1 (player taps, age rating, episode files, carousel, colours
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.8.2: player items 1–3 from the player spec review
+- **Hold to seek**: hold the back or forward button and the target runs, faster the longer it's held (2, then 6, then 18 seek steps a second; `HoldSeek`). The indicator shows the jump and where you'll land, the controls stay up, and the player seeks **once, on release** (one network request), and the jump goes into the Time Machine. A quick press still seeks one step. Holding the screen is still 2× speed.
+- **Sync by ear** (Subtitles → Timing): tap "Dialogue starts" when a line is spoken and "Subtitle appears" when its text shows, in either order; the subtitles move by the difference (`SyncByEar`) and it's kept for this video (the choice below can widen it to the series). Taps over 30 s apart are rejected as not the same line.
+- **Subtitle style**: Weight (Bold, the old look, or Regular), Box colour (Black, Charcoal, Navy, Plum; with the Box edge) and Line spacing (Normal, Relaxed, Wide), in the player's Style page and Settings → Subtitles, with a two-line preview.
+  - Media3's subtitle view has no line-spacing setting, so `SubtitleLook` restyles each line as the player hands it over (`LookTextOutput` around the text output): it removes the file's own colours, fonts and window colour (as before, the user's choice wins; ruby and other language features stay) and adds the spacing. The second screen gets the same lines.
+- Not tested on a device: hold timing on a real touch screen, and line spacing over real subtitle files (tested in Robolectric: tick speeds, sync maths, span removal and spacing).
 
 ## v1.8.1: fixes from use on a phone
 - **Double-tap to seek**: works whether or not the controls are showing (taps on buttons and the timeline still go to them; anywhere else a tap hides the controls). After a double-tap, every further tap on either side within 0.8 s seeks again at once (10 → 20 → 30 s), so taps no longer have to come in pairs and no stray tap pops the controls up. The double-tap window is 350 ms. Logic in `TapTracker` (pure, tested); hit-testing in `GestureLayer.onControl`.

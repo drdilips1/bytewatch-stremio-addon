@@ -46,7 +46,8 @@ class PlayerSubtitleStyleTest {
                 assertEquals(androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE, style.edgeType)
                 assertTrue(style.backgroundColor != android.graphics.Color.TRANSPARENT)
                 assertEquals(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.6f, field(sv, "defaultTextSize") as Float, 0.0001f)
-                assertEquals(false, field(sv, "applyEmbeddedStyles"))
+                // 1.8.2: the file's styling is removed earlier, by SubtitleLook, so the view keeps the line spacing it adds.
+                assertEquals(true, field(sv, "applyEmbeddedStyles"))
             }
             // A change made while the video is open is applied straight away.
             runBlocking { app.container.settings.setSubtitleStyle(SubtitleStyle(SubtitleSize.Small, SubtitleColor.White, SubtitleEdge.Outline)) }
