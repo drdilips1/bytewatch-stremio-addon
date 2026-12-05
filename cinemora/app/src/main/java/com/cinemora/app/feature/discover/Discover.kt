@@ -133,10 +133,13 @@ data class DiscoverState(
     /** Streaming services for [region] (TMDB key only). */
     val providers: List<WatchProvider> = emptyList(),
     val region: String = "US",
+    /** "Best of" a year ("2025") or a decade ("2010s"); overrides [catalog] while set. */
+    val year: String? = null,
 ) {
-    /** Popular, Top Rated and streaming services can be narrowed by genre; other catalogs can't. */
-    val genreEnabled: Boolean get() = catalog.kind == "popular" || catalog.kind == "top" || catalog.kind == "provider"
-    val spec: BrowseSpec get() = when (catalog.kind) {
+    /** Popular, Top Rated, streaming services and Best of can be narrowed by genre; other catalogs can't. */
+    val genreEnabled: Boolean get() = year != null || catalog.kind == "popular" || catalog.kind == "top" || catalog.kind == "provider"
+    val yearLabel: String get() = year?.let { BestOf.parse(it)?.label } ?: "Any year"
+    val spec: BrowseSpec get() = if (year != null) BrowseSpec(type, "best", BestOf(year, 0, 0, genre).encoded) else when (catalog.kind) {
         "provider" -> BrowseSpec(type, "provider", "${catalog.value}|$region|${genre.orEmpty()}|${catalog.label}")
         else -> BrowseSpec(type, catalog.kind, if (genreEnabled) genre.orEmpty() else catalog.value)
     }
@@ -185,7 +188,9 @@ class DiscoverViewModel(
         if (_state.value.spec != before) pager.value = newPager(_state.value.spec)
     }
 
-    fun setCatalog(c: CatalogChoice) = update { it.copy(catalog = c) }
+    fun setCatalog(c: CatalogChoice) = update { it.copy(catalog = c, year = null) }
+    /** Picking a year shows the best of it; "Any year" goes back to the catalog. */
+    fun setYear(y: String?) = update { it.copy(year = y) }
     fun setRegion(code: String) {
         update { it.copy(region = code) }
         viewModelScope.launch { settings?.setWatchRegion(code) }
@@ -256,6 +261,7 @@ fun DiscoverContent(
     addonCatalogs: List<AddonCatalog> = emptyList(),
     onPerson: (Int) -> Unit = {},
     onRegion: (String) -> Unit = {},
+    onYear: (String?) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
@@ -303,13 +309,25 @@ fun DiscoverContent(
         }
         item(span = full) {
             Column {
-                Row(Modifier.padding(top = s.lg).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterMenu(state.type.label, TitleType.entries.map { MenuEntry(it.label, it == state.type) { onType(it) } })
-                    FilterMenu(state.catalog.label, catalogEntries(state, addonCatalogs, onCatalog, onRegion))
+                // Four dropdowns sharing the row evenly: type, catalog, genre, year.
+                Row(Modifier.fillMaxWidth().padding(top = s.lg), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // The catalog names are the longest, so its pill gets the most room.
+                    FilterMenu(state.type.label, TitleType.entries.map { MenuEntry(it.label, it == state.type) { onType(it) } }, modifier = Modifier.weight(0.9f))
                     FilterMenu(
-                        state.genre?.takeIf { state.genreEnabled } ?: "All genres",
+                        if (state.year != null) "Catalog" else state.catalog.label, catalogEntries(state, addonCatalogs, onCatalog, onRegion),
+                        modifier = Modifier.weight(1.35f), active = state.year == null,
+                    )
+                    FilterMenu(
+                        state.genre?.takeIf { state.genreEnabled } ?: "Genre",
                         listOf(MenuEntry("All genres", state.genre == null) { onGenre(null) }) + genres.map { g -> MenuEntry(g, g == state.genre) { onGenre(g) } },
-                        enabled = state.genreEnabled,
+                        enabled = state.genreEnabled, modifier = Modifier.weight(1f),
+                    )
+                    FilterMenu(
+                        state.year ?: "Year",
+                        listOf(MenuEntry("Any year", state.year == null) { onYear(null) }, MenuEntry("Best of the year", false, header = true)) +
+                            BestOf.choices().map { y -> MenuEntry(BestOf.parse(y)!!.label, y == state.year) { onYear(y) } }
+                                .let { all -> val split = all.indexOfFirst { it.label.startsWith("Best of the ") }; if (split < 0) all else all.take(split) + MenuEntry("Best of the decade", false, header = true) + all.drop(split) },
+                        modifier = Modifier.weight(0.85f), active = state.year != null,
                     )
                 }
                 Text(
@@ -341,7 +359,7 @@ private fun Modifier.bleed(side: Dp) = layout { m, cons ->
 private class MenuEntry(val label: String, val selected: Boolean, val header: Boolean = false, val onClick: () -> Unit = {})
 
 private fun catalogEntries(state: DiscoverState, addonCatalogs: List<AddonCatalog>, onCatalog: (CatalogChoice) -> Unit, onRegion: (String) -> Unit): List<MenuEntry> {
-    fun e(choice: CatalogChoice) = MenuEntry(choice.label, choice == state.catalog) { onCatalog(choice) }
+    fun e(choice: CatalogChoice) = MenuEntry(choice.label, state.year == null && choice == state.catalog) { onCatalog(choice) }
     val out = ArrayList<MenuEntry>()
     out += listOf(CatalogChoice.Popular, CatalogChoice.TopRated, CatalogChoice.New).map(::e)
     if (state.providers.isNotEmpty()) {
@@ -369,16 +387,20 @@ private fun catalogEntries(state: DiscoverState, addonCatalogs: List<AddonCatalo
 
 /** A pill that opens a menu of choices, like a compact dropdown. */
 @Composable
-private fun FilterMenu(label: String, entries: List<MenuEntry>, enabled: Boolean = true) {
+private fun FilterMenu(label: String, entries: List<MenuEntry>, enabled: Boolean = true, modifier: Modifier = Modifier, active: Boolean = true) {
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Row(
-            Modifier.clip(CircleShape).background(c.surfaceVariant).alpha(if (enabled) 1f else 0.45f)
-                .clickable(enabled = enabled) { open = true }.padding(start = 16.dp, end = 10.dp).height(40.dp),
+            Modifier.fillMaxWidth().clip(CircleShape).background(c.surfaceVariant).alpha(if (enabled) 1f else 0.45f)
+                .clickable(enabled = enabled) { open = true }.padding(start = 10.dp, end = 0.dp).height(40.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
+            Text(
+                label, style = MaterialTheme.typography.labelLarge, color = if (active) c.onSurface else c.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
             Icon(Icons.Filled.ArrowDropDown, null, tint = c.onSurfaceVariant)
         }
         DropdownMenu(

@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.7.0 (Phase 15: Android foundation for Cinemora Connect)._
+_Last updated: v1.7.1 (layout and people fixes, age ratings)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 184, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 194, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,39 @@ _Last updated: v1.7.0 (Phase 15: Android foundation for Cinemora Connect)._
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.7.1: layout, people and age ratings
+From the user's screenshot feedback.
+- **Home hero, centred:** logo, meta, buttons and dots sit in the middle (max 560 dp wide on tablets).
+- **Title pages, centred:** on phones, the logo, meta, age rating, score badges and buttons are centred. Tablets keep the side-by-side split from 1.7.0.
+  - Score badges stay on one row, as asked in 0.11.1. When they don't fit, the row scrolls with faded edges instead of clipping.
+  - The Watch button's padding is a little smaller, so "Watch now" fits next to four round buttons.
+- **Settings, collapsible:** each section is a card with a title, a one-line summary and a chevron. All start closed, and Cinemora remembers which ones you opened. About is now a footer.
+- **TorBox / WebDAV, hiding audiobook and ebook folders:** after a folder list loads, each sub-folder is checked in the background, 4 at a time:
+  - a folder is hidden only when it holds no video, looking one level in, plus one more level in up to 3 sub-folders (so a series with season folders stays);
+  - folders with more than 3 sub-folders, and any folder that can't be checked, are kept rather than guessed;
+  - answers are cached while the app runs.
+- **Watch tab, covers:** Continue Watching and Recently Played are now normal poster covers, 3 or more per row depending on width, with the progress bar on the cover. Videos with no artwork get a title card. Long-press a cover for Play or "Remove from Watch".
+- **Discover, Year dropdown:** a fourth pill, "Year", offers Best of 2026, 2025 … 2000, then decades from the 2010s back to the 1950s. The four pills share the row.
+  - With a TMDB key, it's TMDB's discover sorted by rating, counting only titles with at least 200 votes (100 for series) and released in that year or decade. It can be narrowed by genre.
+  - Without a key, it uses Cinemeta's year lists kept to titles rated 7.0 or higher. That's popularity order, not strictly "best".
+  - Picking a catalog clears the year.
+- **Actor and director pages, redesigned and symmetrical:**
+  - centred round photo, name, job, then age (or born, died and age at death) and birthplace;
+  - a facts strip: films, series, years active and the department they're known for;
+  - biography: 4 lines, "Read more" expands it;
+  - "Known for": their 12 most popular titles;
+  - full filmography, newest first (unreleased titles first, marked "Soon"), with year, small cover, role and a Series tag, in tabs by department (Acting, Directing, Writing …);
+  - "1 titles" is now "1 title".
+- **Fixed: a person page showed only some of the films** (Amjad Khan showed 7). The old code dropped every credit with fewer than 20 TMDB votes, which removes most older Indian films. Now everything is kept except talk shows, news, reality TV, award ceremonies and "Himself/Herself/Host/Guest" appearances (voice roles are kept). Duplicate credits for one title are merged, with roles joined.
+- **Age ratings on title pages (needs a TMDB key):** the official certificate as an outlined badge, India first, then the US, then the UK, with the board's reasons where TMDB has them (for example "UA 16+ · Violence · Strong language").
+  - **Limit, stated honestly:** IMDb's Parents Guide style ratings (sex, violence, profanity, drugs, each with a severity) aren't available. IMDb has no API for them and scraping is not allowed (product rule). TMDB carries only the certificate and, for some countries, short reasons, so most titles show the certificate alone.
+- **Age rating as a video starts:** the certificate and reasons appear in the top-left corner for 6 s, fading in and out, like the streaming services.
+  - It shows for plays from a title page, including episodes, and again when resuming that title later: the rating is remembered per title.
+  - Not shown for local files, links, server videos, or titles with no certificate. Plays started from the Home hero have a rating only if the title was played from its page before.
+  - If the controls are showing, it waits until they hide. It also shows in Immersive mode, and is hidden in picture-in-picture.
+
+**Not yet tested on a device:** all of 1.7.1. Screen renders and unit tests cover the layouts, the rating parsing, the person filter, the Year lists and the WebDAV folder check (against a test server, not TorBox itself).
 
 ## v1.7.0: Phase 15, Android foundation
 First phase of the device plan (see DEVICE_COMPATIBILITY.md).

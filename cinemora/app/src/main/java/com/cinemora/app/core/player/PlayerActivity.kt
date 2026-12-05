@@ -89,6 +89,8 @@ data class Playable(
     val startMs: Long? = null,
     /** The file's release name, so online subtitles made for the same release come first. */
     val release: String? = null,
+    /** The official age rating, "UA 16+|Violence|Language" (see [AgeRating]); shown briefly when the video starts. */
+    val ageRating: String? = null,
 )
 
 /**
@@ -126,6 +128,29 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     /** Shows and episodes share a delay: "Show · S1 E2" → "Show". */
     private val delayKey by lazy { playable.title.substringBefore(" · ").trim() }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
+
+    // ---------- 1.7.1: age rating at the start ----------
+    private var ageRating: AgeRating? = null
+    private var ageShown = false
+    private var agePending = false
+    private lateinit var agePlate: LinearLayout
+    private val hideAge = Runnable { if (::agePlate.isInitialized) agePlate.animate().alpha(0f).setDuration(500).withEndAction { agePlate.visibility = View.GONE }.start() }
+
+    /** The rating in the top-left corner for a few seconds, once the picture is up, like the streaming services. */
+    private fun showAgeRating() {
+        val r = ageRating ?: return
+        if (ageShown || isInPictureInPictureMode || !::agePlate.isInitialized) return
+        // The title bar sits in the same corner: wait until the controls hide.
+        if (controlsShowing) { agePending = true; return }
+        agePending = false
+        ageShown = true
+        AgePlate.bind(agePlate, r)
+        agePlate.alpha = 0f
+        agePlate.visibility = View.VISIBLE
+        agePlate.animate().alpha(1f).setDuration(400).start()
+        handler.removeCallbacks(hideAge)
+        handler.postDelayed(hideAge, AgeRating.SHOW_MS)
+    }
 
     // ---------- Phase 15: devices ----------
     /** What the notification, lock screen, Bluetooth buttons and watches control (see [SessionPlayer]). */
@@ -366,6 +391,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             canSwitch = intent.getBooleanExtra(EXTRA_SWITCH, false),
             startMs = intent.getLongExtra(EXTRA_START, -1).takeIf { it >= 0 },
             release = intent.getStringExtra(EXTRA_RELEASE),
+            ageRating = intent.getStringExtra(EXTRA_AGE),
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -415,6 +441,12 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             subtitleDelay.us = (fileDelay ?: container.settings.subtitleDelay(delayKey)) * 1000
             color = ColorAdjust.decode(prefs.player.color)
             bookmarks = container.settings.bookmarks(playable.key)
+            ageRating = AgeRating.decode(playable.ageRating)
+            AgeRating.titleOf(playable.key)?.let { id ->
+                // Remember it, so resuming from Watch shows it too; or find the one remembered from an earlier play.
+                if (playable.ageRating != null) container.settings.setAgeRating(id, playable.ageRating!!)
+                else ageRating = AgeRating.decode(container.settings.ageRating(id))
+            }
             val saved = savedAsync.await()
             val choice = com.cinemora.app.core.data.sources.ResumeChoice.pick(playable.startMs, saved?.positionMs, saved?.finished == true, saved?.updatedAt, serverAsync.await())
             val start = choice.positionMs
@@ -497,6 +529,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             controlsShowing = v == View.VISIBLE
+            if (controlsShowing && ::agePlate.isInitialized && agePlate.visibility == View.VISIBLE) { handler.removeCallbacks(hideAge); agePlate.visibility = View.GONE }
+            if (!controlsShowing && agePending) handler.postDelayed({ showAgeRating() }, 300)
             topBar.visibility = if (isLocked || prefs.immersive) View.GONE else v
             handler.removeCallbacks(progressTick)
             if (controlsShowing) handler.post(progressTick)
@@ -615,6 +649,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             visibility = View.GONE
             setOnClickListener { visibility = View.GONE; showOnScreen(true) }
         }
+        agePlate = AgePlate.build(this, uiFont)
         screenCover = TextView(this).apply {
             setTextColor(0xCCF1EEE7.toInt())
             textSize = 15f
@@ -630,6 +665,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             addView(statsView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = dp(14); marginStart = dp(14) })
             addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
             addView(abPill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(18) })
+            addView(agePlate, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = dp(28); marginStart = dp(36) })
             addView(screenPill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(76); marginEnd = dp(24) })
             addView(nextRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
                 marginEnd = dp(32); bottomMargin = dp(96)
@@ -798,6 +834,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             override fun onPlaybackStateChanged(state: Int) {
                 updateScreenOn()
                 if (state == Player.STATE_READY && retries > 0) { retries = 0; flashNote("Back on") }
+                if (state == Player.STATE_READY) showAgeRating()
                 if (state == Player.STATE_READY && !reportedStart) { reportedStart = true; report(com.cinemora.app.core.data.sources.PlaybackEvent.Start) }
                 if (state == Player.STATE_ENDED) {
                     // The opt-in countdown carries on to the next episode; the Dream Timer's "end of video" stops here.
@@ -2203,7 +2240,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         playerView.useController = !isInPip && !isLocked
         if (isInPip && ::panel.isInitialized) panel.close()
-        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; screenPill.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview(); statsView.visibility = View.GONE }
+        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; screenPill.visibility = View.GONE; agePlate.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview(); statsView.visibility = View.GONE }
         else if (::abPill.isInitialized) { updateAb(); handler.post(statsTick) }
     }
 
@@ -2244,6 +2281,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         private const val EXTRA_SWITCH = "switch"
         private const val EXTRA_START = "start"
         private const val EXTRA_RELEASE = "release"
+        private const val EXTRA_AGE = "age"
         /** Result when the link stopped working: the app fetches a fresh one and resumes at [EXTRA_POSITION]. */
         const val RESULT_RELINK = 4
         const val EXTRA_POSITION = "position"
@@ -2266,6 +2304,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                     .putExtra(EXTRA_NOTE, p.note).putExtra(EXTRA_SWITCH, p.canSwitch)
                     .apply { p.startMs?.let { putExtra(EXTRA_START, it) } }
                     .putExtra(EXTRA_RELEASE, p.release)
+                    .putExtra(EXTRA_AGE, p.ageRating)
 
         fun formatTime(ms: Long): String {
             val s = ms / 1000

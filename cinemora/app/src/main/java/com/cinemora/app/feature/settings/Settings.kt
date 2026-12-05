@@ -180,8 +180,19 @@ fun SettingsContent(
     onAudio: (com.cinemora.app.core.data.settings.AudioPrefs) -> Unit = {},
     /** What this device can play, as Android reports it; null while it is being read. */
     device: com.cinemora.app.core.connect.DeviceProfile? = null,
+    /** Sections to show open (screenshots and tests); null uses what the user opened last time. */
+    openSections: Set<String>? = null,
 ) {
     val s = Cinemora.spacing
+    // Sections start closed; the ones you open stay open next time (kept on this device).
+    val uiPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("cinemora_ui", android.content.Context.MODE_PRIVATE)
+    val open = remember { androidx.compose.runtime.mutableStateListOf<String>().apply { addAll(openSections ?: uiPrefs.getStringSet("settings_open", emptySet()).orEmpty()) } }
+    val toggle: (String) -> Unit = { name ->
+        if (name in open) open.remove(name) else open.add(name)
+        if (openSections == null) uiPrefs.edit().putStringSet("settings_open", open.toSet()).apply()
+    }
+    @Composable fun Section(name: String, summary: String, content: @Composable () -> Unit) =
+        com.cinemora.app.core.design.components.CollapsibleCard(name, summary, name in open, { toggle(name) }, content = content)
     var confirmClear by remember { mutableStateOf(false) }
     var confirmHistory by remember { mutableStateOf(false) }
     var askBackup by remember { mutableStateOf(false) }
@@ -195,11 +206,11 @@ fun SettingsContent(
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
-        verticalArrangement = Arrangement.spacedBy(s.xl),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ScreenTitle("Settings") }
         item {
-            SettingsCard("Appearance") {
+            Section("Appearance", "Theme and accent colour") {
                 Label("Theme")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { m -> ThemeTile(m, m == state.themeMode, Modifier.weight(1f)) { onTheme(m) } }
@@ -212,7 +223,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsCard("Streaming") {
+            Section("Streaming", "Debrid services and add-ons") {
                 NavRow("Real-Debrid", debridStatus, onDebrid)
                 Divider()
                 NavRow("TorBox", torBoxStatus, onTorBox)
@@ -239,7 +250,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsCard("Language") {
+            Section("Language", "Audio and subtitle languages") {
                 val langs = state.audioLanguages
                 LanguageRow("Preferred audio", "Streams in this language come first, and the player starts with it", langs.getOrNull(0) ?: "en") { code ->
                     onAudioLanguages(listOf(code) + langs.drop(1).filter { it != code })
@@ -253,7 +264,7 @@ fun SettingsContent(
         }
         item {
             val st = state.subtitles
-            SettingsCard("Subtitles") {
+            Section("Subtitles", "Size, font, colour and edge") {
                 Label("Size")
                 Segmented(SubtitleSize.entries, st.size, { it.label }, { onSubtitles(st.copy(size = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
                 Label("Colour")
@@ -286,7 +297,7 @@ fun SettingsContent(
         }
         item {
             val a = state.audio
-            SettingsCard("Sound") {
+            Section("Sound", "Dialogue, night mode and surround") {
                 ToggleRow("Dialogue Focus", "Voices lifted over music and effects", a.dialogue) { onAudio(a.copy(dialogue = it)) }
                 ToggleRow("Night mode", "Loud scenes softer, whispers clearer", a.night) { onAudio(a.copy(night = it)) }
                 Divider()
@@ -302,7 +313,7 @@ fun SettingsContent(
         }
         item {
             val pp = state.player
-            SettingsCard("Player") {
+            Section("Player", "Seek step, buttons, gestures, headphones, screens") {
                 Label("Seek step")
                 Segmented(
                     com.cinemora.app.core.data.settings.PlayerPrefs.SEEK_STEPS, pp.seekStepSec, { "$it s" }, { onPlayer(pp.copy(seekStepSec = it)) },
@@ -342,7 +353,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsCard("Metadata") {
+            Section("Metadata", "TMDB, MDBList and artwork") {
                 NavRow("TMDB", if (tmdbConnected) "Connected · cast, recommendations, languages" else "Add your own key for cast, recommendations and more", onTmdb)
                 Divider()
                 NavRow("MDBList ratings", if (mdbListConnected) "Connected · Rotten Tomatoes, Metacritic, Letterboxd and more" else "Add your own key for more rating sites", onMdbList)
@@ -356,7 +367,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsCard("Sync & backup") {
+            Section("Sync & backup", "Trakt, back up and restore") {
                 NavRow("Trakt", traktUser?.let { "Signed in as $it · history and watchlist sync" } ?: "Optional: sync watched history and watchlist", onTrakt)
                 Divider()
                 Row(Modifier.fillMaxWidth().clickable { askBackup = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -375,7 +386,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsCard("Privacy") {
+            Section("Privacy", "What Cinemora stores and clears") {
                 Text(
                     "No account, no analytics. Your library stays on this device. Cinemora only contacts the add-ons, debrid services and servers you've connected, including a library sync and progress updates to your own servers.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -394,7 +405,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsCard("Diagnostics") {
+            Section("Diagnostics", "Check the artwork servers") {
                 Row(Modifier.fillMaxWidth().clickable(onClick = onTestImages).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Test image loading", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
@@ -405,7 +416,7 @@ fun SettingsContent(
             }
         }
         if (device != null) item {
-            SettingsCard("This device") {
+            Section("This device", "What this device can play") {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("What this ${device.kind.label.lowercase()} can play, as Android reports it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     DeviceLine("Name", "${device.name} · ${device.kind.label}")
@@ -416,11 +427,10 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsCard("About") {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Cinemora $version", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                    Text("Your Personal Cinema.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            // A quiet footer instead of a card.
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Cinemora $version", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text("Your Personal Cinema.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

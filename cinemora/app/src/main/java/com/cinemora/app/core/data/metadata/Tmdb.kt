@@ -45,7 +45,17 @@ data class TmdbExtras(
     val collection: TitleCollection? = null,
     val seasons: List<SeasonInfo> = emptyList(),
     val rating: Double? = null,
+    /** The official age rating (India first, then the US, then the UK), with the board's reasons where given. */
+    val certification: ContentRating? = null,
 )
+
+/** An official age rating: "UA 16+" (IN), "R" (US), "TV-MA", "15" (GB)… with reasons such as "Violence". */
+data class ContentRating(val code: String, val country: String, val reasons: List<String> = emptyList()) {
+    val reasonLine get() = reasons.joinToString(" · ").ifEmpty { null }
+}
+
+/** One credit on a person's page: the title, what they did on it, and when. */
+data class PersonCredit(val title: Title, val role: String?, val department: String, val year: String?, val popularity: Double)
 
 data class PersonDetails(
     val id: Int,
@@ -56,6 +66,11 @@ data class PersonDetails(
     val birthday: String?,
     val placeOfBirth: String?,
     val credits: List<Title>,
+    val deathday: String? = null,
+    /** Every credit, newest first, for the filmography tabs. */
+    val filmography: List<PersonCredit> = emptyList(),
+    /** Their most popular titles. */
+    val knownFor: List<Title> = emptyList(),
 )
 
 data class PersonResult(val id: Int, val name: String, val photo: String?, val department: String?, val knownFor: String?)
@@ -132,7 +147,8 @@ class Tmdb(
         get("${path(type)}/$tmdbId/external_ids").str("imdb_id")?.takeIf { it.startsWith("tt") }
 
     suspend fun extras(type: TitleType, tmdbId: Int): TmdbExtras {
-        val root = get("${path(type)}/$tmdbId", "append_to_response" to "credits,recommendations,similar")
+        val ratings = if (type == TitleType.Movie) "release_dates" else "content_ratings"
+        val root = get("${path(type)}/$tmdbId", "append_to_response" to "credits,recommendations,similar,$ratings")
         val credits = root.obj("credits")
         val cast = credits?.arr("cast").orEmpty().mapNotNull { (it as? JsonObject)?.toPerson("character") }.take(20)
         val creators = root.arr("created_by").mapNotNull { (it as? JsonObject)?.toPerson(null)?.copy(role = "Creator") }
@@ -149,6 +165,7 @@ class Tmdb(
             similar = root.obj("similar")?.arr("results").orEmpty().mapNotNull { (it as? JsonObject)?.toTitle(type) },
             collection = collection,
             rating = root.ratingOrNull(),
+            certification = contentRating(root),
             seasons = root.arr("seasons").mapNotNull { it as? JsonObject }.map { s ->
                 SeasonInfo(
                     number = s.int("season_number") ?: 0, name = s.str("name") ?: "Season", poster = img(s.str("poster_path"), "w342"),
@@ -188,17 +205,23 @@ class Tmdb(
     suspend fun person(id: Int): PersonDetails {
         val root = get("person/$id", "append_to_response" to "combined_credits")
         val credits = root.obj("combined_credits")
-        val all = (credits?.arr("cast").orEmpty() + credits?.arr("crew").orEmpty()).mapNotNull { it as? JsonObject }
-            .filter { it.str("media_type") == "movie" || it.str("media_type") == "tv" }
-            // Talk shows and award ceremonies crowd out the real work: keep titles with enough votes.
-            .filter { (it.int("vote_count") ?: 0) >= 20 }
-            .sortedByDescending { it.dbl("popularity") ?: 0.0 }
-            .mapNotNull { it.toTitle(if (it.str("media_type") == "tv") TitleType.Series else TitleType.Movie) }
-            .distinctBy { it.id }
+        val cast = credits?.arr("cast").orEmpty().mapNotNull { it as? JsonObject }.map { it to "Acting" }
+        val crew = credits?.arr("crew").orEmpty().mapNotNull { it as? JsonObject }.map { it to (it.str("department") ?: "Crew") }
+        // Every real credit. Older films (Hindi classics especially) often have few TMDB votes, so votes don't decide;
+        // talk shows, news, reality, award shows and appearances as themselves are what's left out.
+        val real = (cast + crew).filter { (o, _) -> PersonFilter.keep(o.str("media_type"), o.ints("genre_ids"), o.str("character")) }
+        val credited = real.mapNotNull { (o, dept) ->
+            val t = o.toTitle(if (o.str("media_type") == "tv") TitleType.Series else TitleType.Movie) ?: return@mapNotNull null
+            PersonCredit(t, o.str("character") ?: o.str("job"), dept, t.year, o.dbl("popularity") ?: 0.0)
+        }
+        val filmography = PersonFilter.merge(credited)
+        val all = filmography.map { it.title }.distinctBy { it.id }
         return PersonDetails(
             id = id, name = root.str("name") ?: "Unknown", photo = img(root.str("profile_path"), "h632"),
             department = root.str("known_for_department"), biography = root.str("biography"),
             birthday = root.str("birthday"), placeOfBirth = root.str("place_of_birth"), credits = all,
+            deathday = root.str("deathday"), filmography = filmography,
+            knownFor = credited.sortedByDescending { it.popularity }.map { it.title }.distinctBy { it.id }.take(12),
         )
     }
 
@@ -240,6 +263,22 @@ class Tmdb(
         return get(
             "discover/${path(type)}", "with_watch_providers" to providerId.toString(), "watch_region" to region,
             "with_watch_monetization_types" to "flatrate|free|ads", "sort_by" to "popularity.desc",
+            "include_adult" to "false", "page" to page.toString(),
+            *(if (genreId != null) arrayOf("with_genres" to genreId.toString()) else emptyArray()),
+        ).arr("results").mapNotNull { (it as? JsonObject)?.toTitle(type) }
+    }
+
+    /**
+     * "Best of" a year or a decade: the highest-rated titles released in [fromYear]..[toYear], counting only titles
+     * enough people rated (so one five-star vote doesn't top the list), optionally in one genre.
+     */
+    suspend fun bestOf(type: TitleType, fromYear: Int, toYear: Int, page: Int, genre: String? = null): List<Title> {
+        val genreId = genre?.let { GENRES[type]?.get(it) }
+        val date = if (type == TitleType.Movie) "primary_release_date" else "first_air_date"
+        return get(
+            "discover/${path(type)}", "sort_by" to "vote_average.desc",
+            "vote_count.gte" to if (type == TitleType.Movie) "${BEST_MIN_VOTES}" else "${BEST_MIN_VOTES / 2}",
+            "$date.gte" to "$fromYear-01-01", "$date.lte" to "$toYear-12-31",
             "include_adult" to "false", "page" to page.toString(),
             *(if (genreId != null) arrayOf("with_genres" to genreId.toString()) else emptyArray()),
         ).arr("results").mapNotNull { (it as? JsonObject)?.toTitle(type) }
@@ -322,9 +361,13 @@ class Tmdb(
     private fun JsonObject.dbl(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
     private fun JsonObject.obj(k: String) = this[k] as? JsonObject
     private fun JsonObject.arr(k: String): List<JsonElement> = (this[k] as? JsonArray).orEmpty()
+    private fun JsonObject.ints(k: String): List<Int> = arr(k).mapNotNull { (it as? JsonPrimitive)?.intOrNull }
 
     companion object {
         /** Cinemeta's genre names mapped to TMDB genre ids (series use TMDB's combined TV genres). */
+        /** Votes a film needs to count for "Best of" lists (series need half). */
+        const val BEST_MIN_VOTES = 200
+
         val GENRES: Map<TitleType, Map<String, Int>> = mapOf(
             TitleType.Movie to mapOf(
                 "Action" to 28, "Adventure" to 12, "Animation" to 16, "Comedy" to 35, "Crime" to 80, "Documentary" to 99,
@@ -339,6 +382,35 @@ class Tmdb(
         )
         private const val K_KEY = "tmdb_key"
         private val KEY_JOBS = listOf("Director", "Screenplay", "Writer", "Novel", "Original Music Composer", "Director of Photography")
+
+        /** Countries whose rating is shown, in order of preference. */
+        val RATING_COUNTRIES = listOf("IN", "US", "GB")
+
+        /**
+         * The age rating from a movie's `release_dates` or a series' `content_ratings` (appended to the details call).
+         * For films, theatrical and digital releases are preferred over premieres, which often have no rating.
+         */
+        fun contentRating(root: JsonObject): ContentRating? {
+            fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            fun JsonObject.reasons() = (this["descriptors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { d -> d.isNotEmpty() } }
+            val candidates = mutableListOf<ContentRating>()
+            (root["release_dates"] as? JsonObject)?.let { rd ->
+                (rd["results"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.forEach { c ->
+                    val country = c.s("iso_3166_1") ?: return@forEach
+                    val dates = (c["release_dates"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.filter { it.s("certification") != null }
+                    // 3 theatrical, 4 digital, 5 physical, 6 TV, 2 limited, 1 premiere.
+                    val best = dates.minByOrNull { listOf(3, 4, 5, 6, 2, 1).indexOf((it["type"] as? JsonPrimitive)?.intOrNull ?: 1).let { i -> if (i < 0) 9 else i } } ?: return@forEach
+                    candidates += ContentRating(best.s("certification")!!, country, best.reasons())
+                }
+            }
+            (root["content_ratings"] as? JsonObject)?.let { cr ->
+                (cr["results"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.forEach { c ->
+                    val code = c.s("rating") ?: return@forEach
+                    candidates += ContentRating(code, c.s("iso_3166_1") ?: return@forEach, c.reasons())
+                }
+            }
+            return RATING_COUNTRIES.firstNotNullOfOrNull { country -> candidates.firstOrNull { it.country == country } }
+        }
 
         fun img(path: String?, size: String): String? = path?.let { "https://image.tmdb.org/t/p/$size$it" }
 

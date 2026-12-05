@@ -92,10 +92,11 @@ fun ProgressPosterCard(
     detail: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    width: androidx.compose.ui.unit.Dp = com.cinemora.app.core.design.Cinemora.spacing.poster,
+    width: androidx.compose.ui.unit.Dp? = com.cinemora.app.core.design.Cinemora.spacing.poster,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
-    Column(modifier.width(width).pressable(onClick)) {
+    Column((if (width != null) modifier.width(width) else modifier.fillMaxWidth()).pressable(onClick, onLongClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)) {
             Artwork(poster, name, Modifier.fillMaxSize(), requestWidth = ImageUrls.POSTER)
             if (tag != null) {
@@ -115,6 +116,33 @@ fun ProgressPosterCard(
         }
         Text(name, style = MaterialTheme.typography.titleSmall, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A played item as a cover for the Watch grid: the poster (or a title card for files and links without one),
+ * progress on the cover, how far in underneath. Long-press offers Remove.
+ */
+@Composable
+fun PlaybackCover(entry: PlaybackEntry, onPlay: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    val menuState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val menu = menuState.value
+    Box(modifier) {
+        ProgressPosterCard(
+            poster = entry.poster, name = entry.displayName,
+            tag = entry.episode?.let { (s, e) -> "S$s E$e" },
+            progress = if (!entry.finished && entry.durationMs > 0) entry.progress else null,
+            detail = when {
+                entry.finished -> "Watched"
+                entry.durationMs > 0 -> remainingLabel(entry.remainingMs)
+                else -> entry.origin
+            },
+            onClick = onPlay, width = null, onLongClick = { menuState.value = true },
+        )
+        androidx.compose.material3.DropdownMenu(menu, { menuState.value = false }) {
+            androidx.compose.material3.DropdownMenuItem({ Text("Play") }, onClick = { menuState.value = false; onPlay() })
+            androidx.compose.material3.DropdownMenuItem({ Text("Remove from Watch") }, onClick = { menuState.value = false; onRemove() })
+        }
     }
 }
 

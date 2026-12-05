@@ -109,6 +109,7 @@ fun WatchContent(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onPlay(playableFromDocument(context, uri))
     }
+    val columns = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 130).coerceIn(3, 8)
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
@@ -137,17 +138,24 @@ fun WatchContent(
                 }
             }
         }
+        // Covers, three to a row on phones (more on wide screens); long-press a cover to remove it.
+        fun grid(prefix: String, list: List<PlaybackEntry>) {
+            list.chunked(columns).forEachIndexed { i, row ->
+                item(key = prefix + i + row.first().key) {
+                    Row(Modifier.padding(horizontal = s.screen).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                        row.forEach { e -> com.cinemora.app.core.design.components.PlaybackCover(e, { onPlay(e.toPlayable()) }, { onRemove(e.key) }, Modifier.weight(1f)) }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
         if (state.continueWatching.isNotEmpty()) {
             item { Spacer(Modifier.height(s.lg)); SectionHeader("Continue Watching") }
-            items(state.continueWatching, key = { "c" + it.key }) { e ->
-                PlaybackRow(e, { onPlay(e.toPlayable()) }, { onRemove(e.key) }, Modifier.padding(horizontal = s.screen))
-            }
+            grid("c", state.continueWatching)
         }
         if (state.recent.isNotEmpty()) {
             item { Spacer(Modifier.height(s.lg)); SectionHeader("Recently Played") }
-            items(state.recent, key = { "r" + it.key }) { e ->
-                PlaybackRow(e, { onPlay(e.toPlayable()) }, { onRemove(e.key) }, Modifier.padding(horizontal = s.screen))
-            }
+            grid("r", state.recent)
         }
         if (state.continueWatching.isEmpty() && state.recent.isEmpty()) {
             item {

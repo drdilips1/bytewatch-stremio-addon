@@ -90,6 +90,8 @@ data class StreamTarget(
     val backdrop: String? = null,
     /** The show and its episodes, so the player can offer the next one. */
     val series: SeriesContext? = null,
+    /** The official age rating, shown at the start of the video. */
+    val rating: com.cinemora.app.core.data.metadata.ContentRating? = null,
 ) {
     /** The following episode in viewing order, or null for films and season finales of the last season. */
     fun next(): StreamTarget? {
@@ -97,7 +99,7 @@ data class StreamTarget(
         val (s, e) = episode ?: return null
         val order = NextUp.order(ctx.episodes)
         val i = order.indexOfFirst { it.season == s && it.number == e }
-        return if (i < 0) null else order.getOrNull(i + 1)?.let { forEpisode(ctx.title, it, ctx.episodes) }
+        return if (i < 0) null else order.getOrNull(i + 1)?.let { forEpisode(ctx.title, it, ctx.episodes).copy(rating = rating) }
     }
 
     companion object {
@@ -395,6 +397,7 @@ class StreamsViewModel(
                         canSwitch = true,
                         startMs = start,
                         release = stream.filename ?: stream.description?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim(),
+                        ageRating = target.rating?.let { com.cinemora.app.core.player.AgeRating.encode(it.code, it.reasons) },
                     )
                 )
             )

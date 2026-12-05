@@ -64,6 +64,7 @@ data class BrowseSpec(val type: TitleType, val kind: String, val value: String) 
             "top" -> if (value.isBlank()) "Top Rated ${type.label}" else "Top Rated $value ${type.label}"
             "new" -> "New ${type.label}"
             "decade" -> "${type.label} of the ${value}s"
+            "best" -> BestOf.parse(value)?.let { b -> listOfNotNull("Best", b.genre, type.label, "of", b.label.removePrefix("Best of ")).joinToString(" ") } ?: "Best ${type.label}"
             "mood" -> Mood.entries.firstOrNull { it.name == value }?.title ?: value
             "addon" -> AddonCatalog.keyParts(value)?.first() ?: "Add-on"
             "provider" -> value.split('|').let { p -> listOfNotNull(p.getOrNull(3), p.getOrNull(2)?.ifBlank { null }, type.label).joinToString(" ") }
@@ -77,7 +78,35 @@ data class BrowseSpec(val type: TitleType, val kind: String, val value: String) 
         "new" -> listOf(Feed.Year(type, LocalDate.now().year))
         "decade" -> value.toIntOrNull()?.let { start -> (start..start + 9).filter { it <= LocalDate.now().year }.map { Feed.Year(type, it) } }.orEmpty()
         "mood" -> Mood.entries.firstOrNull { it.name == value }?.genres?.map { Feed.Genre(type, it) }.orEmpty()
+        "best" -> BestOf.parse(value)?.let { b -> (b.from..b.to).reversed().map { Feed.Year(type, it) } }.orEmpty()
         else -> listOf(Feed.Genre(type, value))
+    }
+}
+
+/**
+ * A "Best of" choice: one year ("2025") or a decade ("2010s"), with an optional genre, encoded as "2025|Action".
+ */
+data class BestOf(val key: String, val from: Int, val to: Int, val genre: String?) {
+    val label get() = if (from == to) "Best of $from" else "Best of the ${from}s"
+    val encoded get() = "$key|${genre.orEmpty()}"
+
+    companion object {
+        /** Without TMDB, a Cinemeta year list is kept to titles rated this high or better. */
+        const val FALLBACK_MIN_RATING = 7.0
+
+        fun parse(value: String): BestOf? {
+            val key = value.substringBefore('|')
+            val genre = value.substringAfter('|', "").ifBlank { null }
+            val now = LocalDate.now().year
+            return when {
+                key.endsWith("s") -> key.dropLast(1).toIntOrNull()?.takeIf { it % 10 == 0 }?.let { BestOf(key, it, minOf(it + 9, now), genre) }
+                else -> key.toIntOrNull()?.let { BestOf(key, it, it, genre) }
+            }
+        }
+
+        /** The Year menu: this year back to 2000 one by one, then decades back to the 1950s. */
+        fun choices(now: Int = LocalDate.now().year): List<String> =
+            (now downTo 2000).map { it.toString() } + (((now / 10) * 10 - 10) downTo 1950 step 10).map { "${it}s" }
     }
 }
 
@@ -102,6 +131,9 @@ class BrowsePager(
     private val mood = if (spec.kind == "mood") Mood.entries.firstOrNull { it.name == spec.value } else null
     /** Mood Cinema 2.0 with a TMDB key: one quality-filtered discover query across the mood's genres. */
     private val tmdbMood get() = mood != null && tmdb?.connected?.value == true
+    private val best = if (spec.kind == "best") BestOf.parse(spec.value) else null
+    /** Best of a year with a TMDB key: one discover query sorted by rating. */
+    private val tmdbBest get() = best != null && tmdb?.connected?.value == true
     val state: StateFlow<BrowseState> = _state
     /** For an add-on catalog page: the catalog, rebuilt from the route. */
     private val addonCatalog: AddonCatalog? = if (spec.kind == "addon") AddonCatalog.keyParts(spec.value)?.let { (name, id, type, url) ->
@@ -132,6 +164,7 @@ class BrowsePager(
                                 }
                                 spec.kind == "language" -> (tmdb ?: throw IllegalStateException("Add your TMDB key in Settings → Metadata"))
                                     .byLanguage(spec.type, spec.value, tmdbPage + 1).also { tmdbPage++ }
+                                tmdbBest -> if (i == 0) tmdb!!.bestOf(spec.type, best!!.from, best.to, tmdbPage + 1, best.genre).also { tmdbPage++ } else emptyList<Title>().also { exhausted[i] = true }
                                 tmdbMood -> if (i == 0) tmdb!!.byMood(spec.type, mood!!.genres, tmdbPage + 1).also { tmdbPage++ } else emptyList<Title>().also { exhausted[i] = true }
                                 else -> metadata.feed(feeds[i], skips[i])
                             }
@@ -145,6 +178,7 @@ class BrowsePager(
                 val skip = if (mood != null) runCatching { this@BrowsePager.seen?.invoke() }.getOrNull().orEmpty() else emptySet()
                 val unique = merged.filter { seen.add(it.id) }
                 val fresh = unique.filter { mood == null || ((it.rating ?: 10.0) >= 6.5 && it.id !in skip) }
+                    .filter { t -> best == null || tmdbBest || ((t.rating ?: 0.0) >= BestOf.FALLBACK_MIN_RATING && (best.genre == null || best.genre in t.genres)) }
                 _state.value = BrowseState(
                     items = _state.value.items + fresh,
                     endReached = exhausted.all { it } || unique.isEmpty(),

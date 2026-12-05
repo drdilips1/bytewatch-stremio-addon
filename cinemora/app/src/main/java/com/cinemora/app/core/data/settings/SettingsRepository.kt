@@ -249,6 +249,11 @@ class SettingsRepository(private val context: Context) {
             if (list.isEmpty()) it.remove(bookmarksKey(file)) else it[bookmarksKey(file)] = com.cinemora.app.core.player.Bookmarks.encode(list)
         }
     }
+    /** The age rating last seen for a title (by IMDb id), so resuming from Watch can show it too. "UA 16+|Violence|Language". */
+    suspend fun ageRating(imdbId: String): String? = context.dataStore.data.first()[androidx.datastore.preferences.core.stringPreferencesKey("age_$imdbId")]
+    suspend fun setAgeRating(imdbId: String, encoded: String) {
+        context.dataStore.edit { it[androidx.datastore.preferences.core.stringPreferencesKey("age_$imdbId")] = encoded }
+    }
     suspend fun setPictureMode(mode: String) { context.dataStore.edit { it[pictureKey] = mode } }
     suspend fun setSoftwareDecoder(on: Boolean) { context.dataStore.edit { it[softwareKey] = on } }
 

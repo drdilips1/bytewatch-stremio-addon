@@ -193,7 +193,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val catalogs by container.addons.catalogs.collectAsStateWithLifecycle(emptyList())
                 DiscoverContent(
                     state, results, vm.genres, padding, vm::setQuery, vm::setType, vm::setCatalog, vm::setGenre, vm::loadMore, open, catalogs,
-                    onPerson = { nav.navigate("person/$it") }, onRegion = vm::setRegion,
+                    onPerson = { nav.navigate("person/$it") }, onRegion = vm::setRegion, onYear = vm::setYear,
                 )
             }
             screen(Tab.Watch.route) {

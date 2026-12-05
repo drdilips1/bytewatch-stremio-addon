@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 
 data class SourceBrowserState(
     /** Signed-in line, or null while not connected (the sign-in form shows). */
@@ -229,12 +230,37 @@ class SourceBrowserViewModel(val source: BrowsableSource) : ViewModel() {
 
     fun retry() = load(_state.value.stack.lastOrNull())
 
+    /**
+     * Folders show at once; meanwhile, a few at a time, each is checked for videos and the ones without any
+     * (audiobooks, ebooks) quietly leave the list.
+     */
+    private fun hideEmptyFolders(node: SourceNode?, items: List<SourceNode>) {
+        val probe = source as? com.cinemora.app.core.data.sources.FolderProbe ?: return
+        val folders = items.filter { it.folder && it.kind != "location" }
+        if (folders.isEmpty()) return
+        viewModelScope.launch {
+            val gate = kotlinx.coroutines.sync.Semaphore(4)
+            folders.map { f ->
+                async {
+                    gate.acquire()
+                    try {
+                        val keep = runCatching { probe.hasVideos(f) }.getOrDefault(true)
+                        if (!keep && _state.value.stack.lastOrNull() == node) {
+                            _state.value = _state.value.copy(items = _state.value.items.filterNot { it.id == f.id })
+                        }
+                    } finally { gate.release() }
+                }
+            }.forEach { it.await() }
+        }
+    }
+
     private fun load(node: SourceNode?) {
         _state.value = _state.value.copy(busy = true, error = null)
         viewModelScope.launch {
             try {
                 val items = if (node == null) source.root() else source.children(node)
                 if (_state.value.stack.lastOrNull() == node) _state.value = _state.value.copy(busy = false, items = items)
+                hideEmptyFolders(node, items)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.value = _state.value.copy(busy = false, error = e.message ?: "Couldn't load this folder", status = source.status.value)

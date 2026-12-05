@@ -3,6 +3,7 @@ package com.cinemora.app.core.design.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -43,13 +44,21 @@ import com.cinemora.app.core.model.Title
 
 /** Subtle press feedback shared by all cards. */
 @Composable
-fun Modifier.pressable(onClick: () -> Unit): Modifier {
+fun Modifier.pressable(onClick: () -> Unit): Modifier = pressable(onClick, null)
+
+/** [pressable] that also answers a long press (for a menu). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(interactionSource = source, indication = null, onClick = onClick)
+        .then(
+            if (onLongClick == null) Modifier.clickable(interactionSource = source, indication = null, onClick = onClick)
+            else Modifier.combinedClickable(interactionSource = source, indication = null, onLongClick = onLongClick, onClick = onClick)
+        )
 }
 
 @Composable

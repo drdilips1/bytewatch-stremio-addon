@@ -240,7 +240,7 @@ private fun Hero(
                 modifier = Modifier.statusBarsPadding().padding(start = Cinemora.spacing.screen, top = 12.dp),
             )
             if (featured.size > 1) {
-                Row(Modifier.align(Alignment.BottomStart).padding(start = Cinemora.spacing.screen, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(featured.size) { i ->
                         val active = i == pager.currentPage
                         val w by animateDpAsState(if (active) 16.dp else 5.dp, tween(250), label = "dot")
@@ -270,11 +270,13 @@ private fun HeroPage(
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.2f to Color.Transparent)))
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to fadeTo.copy(alpha = 0.55f))))
+        // Title, details and buttons sit centred under the artwork.
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = s.screen, end = s.screen, bottom = 26.dp)
-                .then(if (wide) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth()),
+            Modifier.align(Alignment.BottomCenter).padding(start = s.screen, end = s.screen, bottom = 26.dp)
+                .then(if (wide) Modifier.widthIn(max = 560.dp) else Modifier.fillMaxWidth()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            HeroLogo(title)
+            HeroLogo(title, centered = true)
             Spacer(Modifier.height(12.dp))
             val meta = listOfNotNull(
                 title.year,
@@ -282,10 +284,10 @@ private fun HeroPage(
                 if (title.type == TitleType.Series) "Series" else null,
                 title.rating?.let { "★ %.1f".format(it) },
             ).joinToString("   ·   ")
-            Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onBackground.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onBackground.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (wide && title.overview != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(title.overview, style = MaterialTheme.typography.bodyMedium, color = c.onBackground.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(title.overview, style = MaterialTheme.typography.bodyMedium, color = c.onBackground.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -322,7 +324,7 @@ fun RoundIcon(icon: ImageVector, description: String, tint: Color = MaterialThem
 
 /** The title's logo artwork when there is one, otherwise its name in display type. */
 @Composable
-fun HeroLogo(title: Title, modifier: Modifier = Modifier) {
+fun HeroLogo(title: Title, modifier: Modifier = Modifier, centered: Boolean = false) {
     var failed by remember(title.logo) { mutableStateOf(title.logo == null) }
     var loaded by remember(title.logo) { mutableStateOf(false) }
     // Logos are usually drawn for dark backgrounds; if one has too little contrast with the page, draw it in the text colour.
@@ -331,15 +333,16 @@ fun HeroLogo(title: Title, modifier: Modifier = Modifier) {
     val ink = MaterialTheme.colorScheme.onBackground
     val context = LocalContext.current
     val request = remember(title.logo) { ImageRequest.Builder(context).data(title.logo).allowHardware(false).build() }
-    Box(modifier) {
+    Box(modifier, contentAlignment = if (centered) Alignment.BottomCenter else Alignment.BottomStart) {
         if (!loaded) {
-            Text(title.name, style = MaterialTheme.typography.displaySmall, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title.name, style = MaterialTheme.typography.displaySmall, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else null)
         }
         if (!failed) {
             val tint = logoLuminance?.let { if (LogoContrast.needsTint(it, bg.luminance())) ColorFilter.tint(ink) else null }
             AsyncImage(
                 model = request, contentDescription = title.name, contentScale = ContentScale.Fit,
-                alignment = Alignment.BottomStart,
+                alignment = if (centered) Alignment.BottomCenter else Alignment.BottomStart,
                 colorFilter = tint,
                 onSuccess = { s ->
                     loaded = s.result.image.width > 4 && s.result.image.height > 4

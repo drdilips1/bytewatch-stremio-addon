@@ -22,7 +22,7 @@ import javax.xml.parsers.SAXParserFactory
  * A WebDAV folder (a NAS, Nextcloud, ownCloud or any WebDAV server). The login is stored encrypted and
  * sent as a header to that server only; videos play straight from it.
  */
-class WebDav(private val http: OkHttpClient, private val secrets: SecretStore) : BrowsableSource, MultiLocation {
+class WebDav(private val http: OkHttpClient, private val secrets: SecretStore) : BrowsableSource, MultiLocation, FolderProbe {
     override val id = "webdav"
     override val title = "WebDAV"
 
@@ -87,6 +87,33 @@ class WebDav(private val http: OkHttpClient, private val secrets: SecretStore) :
         return list(node.id, auth(l.user, l.password)).map { it.toNode() }
     }
 
+    /** Folders already checked: address → has videos. Kept while the app runs. */
+    private val probed = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /**
+     * Whether a folder holds a video, looking one level in and, for folders of folders (a series with season folders),
+     * one more level in up to [PROBE_SUBFOLDERS] sub-folders. Audiobook and ebook folders come out false.
+     */
+    override suspend fun hasVideos(folder: SourceNode): Boolean {
+        if (!folder.folder || folder.kind == "location") return true
+        probed[folder.id]?.let { return it }
+        val l = locationFor(folder.id) ?: return true
+        val auth = auth(l.user, l.password)
+        val answer = try {
+            val inside = list(folder.id, auth)
+            when {
+                inside.any { !it.folder } -> true
+                inside.isEmpty() -> false
+                else -> inside.take(PROBE_SUBFOLDERS).any { sub -> list(sub.href, auth).any { !it.folder || probed[it.href] == true } }
+                    || inside.size > PROBE_SUBFOLDERS // too many to check: keep it rather than guess
+            }
+        } catch (e: SourceException) {
+            true
+        }
+        probed[folder.id] = answer
+        return answer
+    }
+
     private fun Entry.toNode() = SourceNode(href, name, folder, NodeStyle.File, if (folder) "dir" else "file", detail = if (folder) null else formatBytes(bytes))
 
     override suspend fun playable(node: SourceNode): Playable = Playable(node.id, node.name.substringBeforeLast('.'), "webdav:${node.id}", "WebDAV", headers = headersFor(node.id))
@@ -133,6 +160,7 @@ class WebDav(private val http: OkHttpClient, private val secrets: SecretStore) :
         private const val K_USER = "dav_user"
         private const val K_PASS = "dav_pass"
         private const val K_LIST = "dav_locations"
+        const val PROBE_SUBFOLDERS = 3
 
         fun normalise(address: String): String? {
             var a = address.trim()

@@ -33,6 +33,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,6 +89,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -302,8 +305,11 @@ fun DetailsContent(
                                 d.directors.map { CrewItem("Director", it, null) } + d.writers.take(4).map { CrewItem("Writer", it, null) }
                             } + if (ex == null || ex.cast.isEmpty()) d.cast.take(6).map { CrewItem("Starring", it, null) } else emptyList()
                         Row(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.section)) {
+                        // Phones: the title block is centred under the artwork, like Home; the story below stays left-aligned.
+                        val centre = !split
                         Column(if (split) Modifier.weight(1.2f) else Modifier.fillMaxWidth()) {
-                            HeroLogo(t)
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = if (centre) Alignment.CenterHorizontally else Alignment.Start) {
+                            HeroLogo(t, centered = centre)
                             Spacer(Modifier.height(14.dp))
                             // Cinemeta's score is IMDb's; TMDB's comes from the extras (or the title itself for TMDB-only ids).
                             val imdb = t.rating?.takeIf { t.id.startsWith("tt") }
@@ -313,7 +319,11 @@ fun DetailsContent(
                                 if (t.type == TitleType.Series && d.seasons.isNotEmpty()) d.seasons.count { it > 0 }.let { "$it season" + if (it == 1) "" else "s" } else null,
                                 t.genres.take(2).joinToString(" / ").ifBlank { null },
                             ).joinToString("  ·  ")
-                            Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (centre) androidx.compose.ui.text.style.TextAlign.Center else null)
+                            state.extras?.certification?.let { cert ->
+                                Spacer(Modifier.height(10.dp))
+                                AgeBadge(cert, centre)
+                            }
                             val scores = state.ratings.ifEmpty {
                                 listOfNotNull(
                                     imdb?.let { ExternalRating(RatingSource.Imdb, it, "%.1f".format(it)) },
@@ -322,28 +332,28 @@ fun DetailsContent(
                             }
                             if (scores.isNotEmpty()) {
                                 Spacer(Modifier.height(10.dp))
-                                RatingBadges(scores)
+                                RatingBadges(scores, centre)
                             }
                             Spacer(Modifier.height(20.dp))
                             val haptics = LocalHapticFeedback.current
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp, if (centre) Alignment.CenterHorizontally else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
                                 val up = state.nextUp
                                 val playTarget = when {
                                     t.type == TitleType.Movie -> StreamTarget.forMovie(t)
                                     up != null -> StreamTarget.forEpisode(t, up.episode, d.episodes)
                                     else -> null
-                                }
+                                }?.copy(rating = state.extras?.certification)
                                 if (playTarget != null) {
                                     androidx.compose.runtime.LaunchedEffect(playTarget.videoId) { onPrefetch(playTarget) }
                                     val starting = startingId == playTarget.videoId
                                     Button(
                                         onClick = { onPlay(playTarget) },
                                         modifier = Modifier.weight(1f, fill = false).height(46.dp),
-                                        contentPadding = PaddingValues(horizontal = 24.dp),
+                                        contentPadding = PaddingValues(start = 16.dp, end = 18.dp),
                                     ) {
                                         if (starting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.onPrimary)
                                         else Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp))
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(6.dp))
                                         Text(
                                             when {
                                                 starting -> "Starting…"
@@ -369,6 +379,7 @@ fun DetailsContent(
                                     tint = if (fav) c.primary else c.onBackground,
                                 ) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggleFavourite() }
                                 d.trailerYoutubeId?.let { yt -> RoundIcon(ImageVector.vectorResource(R.drawable.ic_trailer), "Trailer") { onTrailer(yt) } }
+                            }
                             }
                             if (!t.overview.isNullOrBlank()) {
                                 Spacer(Modifier.height(18.dp))
@@ -399,7 +410,7 @@ fun DetailsContent(
                         }
                     }
                     if (d.episodes.isNotEmpty()) item("episodes") {
-                        Episodes(d, state.watched, ex?.seasons.orEmpty(), { onPlay(StreamTarget.forEpisode(t, it, d.episodes)) }, onToggleWatched)
+                        Episodes(d, state.watched, ex?.seasons.orEmpty(), { onPlay(StreamTarget.forEpisode(t, it, d.episodes).copy(rating = ex?.certification)) }, onToggleWatched)
                     }
                     ex?.collection?.takeIf { it.parts.size > 1 }?.let { col ->
                         item("collection") { TitleRow(col.name, col.parts, onOpen, "${col.parts.size} films") }
@@ -437,10 +448,36 @@ private fun Backdrop(title: Title?, sharedKey: String?) {
 
 /** Each rating site's score in that site's own colours. */
 @OptIn(ExperimentalLayoutApi::class)
+/** The official age rating as an outlined plate, with the board's reasons beside it ("Violence · Language"). */
 @Composable
-private fun RatingBadges(scores: List<ExternalRating>) {
-    // One line; it scrolls sideways if a title has more scores than fit.
-    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun AgeBadge(r: com.cinemora.app.core.data.metadata.ContentRating, centre: Boolean) {
+    val c = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        Text(
+            r.code, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = c.onBackground,
+            modifier = Modifier.border(1.dp, c.onBackground.copy(alpha = 0.55f), RoundedCornerShape(4.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+        )
+        r.reasonLine?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = if (centre) androidx.compose.ui.text.style.TextAlign.Center else null, modifier = Modifier.weight(1f, fill = false))
+        }
+    }
+}
+
+@Composable
+private fun RatingBadges(scores: List<ExternalRating>, centre: Boolean = false) {
+    // One line, centred when it fits; when a title has more scores than fit it scrolls sideways, and the edges fade so a
+    // badge is never simply cut off.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val fade = Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val w = 28.dp.toPx()
+        if (scroll.value > 0) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = w), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+        if (scroll.value < scroll.maxValue) drawRect(Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - w, endX = size.width), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
+    Row(fade.horizontalScroll(scroll).widthIn(min = maxWidth), horizontalArrangement = Arrangement.spacedBy(12.dp, if (centre) Alignment.CenterHorizontally else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
         scores.forEach { r ->
             val (label, labelBg, labelInk, valueInk) = ratingStyle(r)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -452,6 +489,7 @@ private fun RatingBadges(scores: List<ExternalRating>) {
                 Text(r.display, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = valueInk)
             }
         }
+    }
     }
 }
 

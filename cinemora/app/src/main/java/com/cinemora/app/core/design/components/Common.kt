@@ -29,6 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -158,6 +162,43 @@ fun SettingsCard(title: String, modifier: Modifier = Modifier, content: @Composa
                 .border(BorderStroke(1.dp, c.outline.copy(alpha = 0.6f)), MaterialTheme.shapes.large)
                 .padding(vertical = 6.dp),
         ) { content() }
+    }
+}
+
+/**
+ * A settings section that folds away: a tappable header (name, a one-line summary of what's inside, a turning
+ * chevron) and, when open, the section's rows in the same card.
+ */
+@Composable
+fun CollapsibleCard(title: String, summary: String?, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val s = Cinemora.spacing
+    val c = MaterialTheme.colorScheme
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 180f else 0f, androidx.compose.animation.core.tween(220), label = "chevron")
+    Column(
+        modifier.padding(horizontal = s.screen).fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.surface)
+            .border(BorderStroke(1.dp, c.outline.copy(alpha = 0.6f)), MaterialTheme.shapes.large),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Close $title" else "Open $title", onClick = onToggle)
+                .semantics { stateDescription = if (expanded) "Open" else "Closed" }
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, null, tint = c.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { rotationZ = turn },
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(expanded, enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+            Column {
+                androidx.compose.material3.HorizontalDivider(color = c.outline.copy(alpha = 0.4f), thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 18.dp))
+                Column(Modifier.padding(vertical = 6.dp)) { content() }
+            }
+        }
     }
 }
 

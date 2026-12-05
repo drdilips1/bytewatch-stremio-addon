@@ -49,6 +49,14 @@ interface BrowsableSource {
     fun signOut()
 }
 
+/**
+ * Sources whose folders can be checked for videos before the user opens them (WebDAV: debrid clouds hold
+ * audiobooks and ebooks next to films). False only when a folder surely has no video; errors count as "keep".
+ */
+interface FolderProbe {
+    suspend fun hasVideos(folder: SourceNode): Boolean
+}
+
 /** Playback events a source can pass back to its server, so its own "continue watching" stays right. */
 interface PlaybackReporter {
     /** Whether [key] (a [Playable.key]) belongs to this source. */

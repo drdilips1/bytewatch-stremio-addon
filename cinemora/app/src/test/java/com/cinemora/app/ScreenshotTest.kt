@@ -65,6 +65,14 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class ScreenshotTest {
+    private companion object {
+        // Where each opened Settings section starts, for the cropped shots.
+        const val SUBS_OFFSET = 230
+        const val SOUND_OFFSET = 300
+        const val PLAYER_OFFSET = 380
+        const val DEVICE_OFFSET = 450
+    }
+
     @get:Rule val compose = createComposeRule()
 
     private val pad = PaddingValues(bottom = 80.dp)
@@ -108,7 +116,7 @@ class ScreenshotTest {
 
     @Test fun detailsLight() = shot("details_light", dark = false) { detailsSample() }
 
-    @Test fun settingsLight() = shot("settings_light", dark = false) { SettingsContent(AppSettings(), "Cinemeta", "0.1.0", pad, {}, {}, {}) }
+    @Test fun settingsLight() = shot("settings_light", dark = false) { SettingsContent(AppSettings(), "Cinemeta", "0.1.0", pad, {}, {}, {}, openSections = setOf("Appearance")) }
 
     @Composable private fun detailsSample() {
         val t = series[0].copy(name = "Northern Lights")
@@ -241,7 +249,7 @@ class ScreenshotTest {
 
     @Test fun library() = shot("library") { LibraryContent(LibraryState(watchlist = movies.take(7)), pad, {}, {}, {}, {}) }
 
-    @Test fun settings() = shot("settings") { SettingsContent(AppSettings(), "Cinemeta", "0.1.0", pad, {}, {}, {}) }
+    @Test fun settings() = shot("settings") { SettingsContent(AppSettings(), "Cinemeta", "0.1.0", pad, {}, {}, {}, openSections = emptySet()) }
 
     private fun addon(n: Int, name: String, enabled: Boolean = true) = Addon(
         AddonEntry("https://addon$n.example/cfg/manifest.json", "", n, enabled, 0),
@@ -314,29 +322,29 @@ class ScreenshotTest {
     }
 
     @Test fun settingsConnected() = shot("settings_streaming") {
-        SettingsContent(AppSettings(), "Cinemeta", "0.3.0", pad, {}, {}, {}, debridStatus = "Connected as viewer", addonCount = 2)
+        SettingsContent(AppSettings(), "Cinemeta", "0.3.0", pad, {}, {}, {}, debridStatus = "Connected as viewer", addonCount = 2, openSections = setOf("Streaming"))
     }
 
     @Test fun settingsPlayer() = shot("settings_player") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3800.dp).offset(y = (-2420).dp)) {
-            SettingsContent(AppSettings(), "Cinemeta", "1.2.0", pad, {}, {}, {})
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3000.dp).offset(y = (-PLAYER_OFFSET).dp)) {
+            SettingsContent(AppSettings(), "Cinemeta", "1.2.0", pad, {}, {}, {}, openSections = setOf("Player"))
         }
     }
 
     @Test fun settingsSound() = shot("settings_sound") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3600.dp).offset(y = (-1290).dp)) {
-            SettingsContent(AppSettings(audio = com.cinemora.app.core.data.settings.AudioPrefs(dialogue = true, eq = com.cinemora.app.core.data.settings.EqPreset.Movie, bass = 40)), "Cinemeta", "1.3.0", pad, {}, {}, {})
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3000.dp).offset(y = (-SOUND_OFFSET).dp)) {
+            SettingsContent(AppSettings(audio = com.cinemora.app.core.data.settings.AudioPrefs(dialogue = true, eq = com.cinemora.app.core.data.settings.EqPreset.Movie, bass = 40)), "Cinemeta", "1.3.0", pad, {}, {}, {}, openSections = setOf("Sound"))
         }
     }
 
     @Test fun settingsSubtitles() = shot("settings_subtitles") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3200.dp).offset(y = (-560).dp)) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3000.dp).offset(y = (-SUBS_OFFSET).dp)) {
             SettingsContent(
                 AppSettings(subtitles = com.cinemora.app.core.data.settings.SubtitleStyle(
                     com.cinemora.app.core.data.settings.SubtitleSize.Large, com.cinemora.app.core.data.settings.SubtitleColor.Yellow,
                     com.cinemora.app.core.data.settings.SubtitleEdge.Box,
                 )),
-                "Cinemeta", "0.4.0", pad, {}, {}, {},
+                "Cinemeta", "0.4.0", pad, {}, {}, {}, openSections = setOf("Subtitles"),
             )
         }
     }
@@ -365,7 +373,7 @@ class ScreenshotTest {
 
     @Test fun settingsBothDebrid() = shot("settings_both_debrid") {
         SettingsContent(AppSettings(preferredDebrid = "tb"), "Cinemeta", "0.5.0", pad, {}, {}, {},
-            debridStatus = "Connected as viewer", torBoxStatus = "Connected as viewer@example.com", connectedDebrid = listOf("rd" to "Real-Debrid", "tb" to "TorBox", "pm" to "Premiumize"), premiumizeStatus = "Connected as Customer 1", addonCount = 3)
+            debridStatus = "Connected as viewer", torBoxStatus = "Connected as viewer@example.com", connectedDebrid = listOf("rd" to "Real-Debrid", "tb" to "TorBox", "pm" to "Premiumize"), premiumizeStatus = "Connected as Customer 1", addonCount = 3, openSections = setOf("Streaming"))
     }
 
     @Test fun homeAddonRows() = shot("home_addon_rows") {
@@ -451,22 +459,48 @@ class ScreenshotTest {
             "id", "Galaxy S24", com.cinemora.app.core.connect.DeviceKind.Phone, listOf("HDR10", "HLG", "HDR10+"),
             listOf("HEVC", "AV1", "VP9"), pictureInPicture = true, externalScreen = null,
         )
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(5600.dp).offset(y = (-4300).dp)) {
-            SettingsContent(AppSettings(), "Cinemeta", "1.7.0", PaddingValues(), {}, {}, {}, device = device)
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3000.dp).offset(y = (-DEVICE_OFFSET).dp)) {
+            SettingsContent(AppSettings(), "Cinemeta", "1.7.0", PaddingValues(), {}, {}, {}, device = device, openSections = setOf("This device"))
         }
     }
 
+    private fun personSample(): com.cinemora.app.core.data.metadata.PersonDetails {
+        val credits = (movies.take(7) + series.take(3)).mapIndexed { i, t ->
+            com.cinemora.app.core.data.metadata.PersonCredit(t, listOf("Mara", "Captain Ro", "Dr. Hale", "Eli")[i % 4], "Acting", t.year, 10.0 - i)
+        } + com.cinemora.app.core.data.metadata.PersonCredit(movies[8], "Director", "Directing", movies[8].year, 1.0)
+        return com.cinemora.app.core.data.metadata.PersonDetails(
+            1, "Ava Stone", null, "Acting", "Ava Stone is an actor known for quiet, intense roles in independent cinema and prestige television. She trained in theatre before her screen debut and has since worked across three continents, choosing small, character-led stories.",
+            "1958-04-12", "Dublin, Ireland", credits.map { it.title }.distinctBy { it.id }, deathday = "2021-09-30",
+            filmography = com.cinemora.app.core.data.metadata.PersonFilter.merge(credits), knownFor = movies.take(6),
+        )
+    }
+
     @Test fun person() = shot("person") {
-        com.cinemora.app.feature.person.PersonContent(
-            com.cinemora.app.feature.person.PersonState(
+        com.cinemora.app.feature.person.PersonContent(com.cinemora.app.feature.person.PersonState(loading = false, person = personSample()), pad, {}, {}, {})
+    }
+
+    @Test fun personFilmography() = shot("person_filmography") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(2400.dp).offset(y = (-700).dp)) {
+            com.cinemora.app.feature.person.PersonContent(com.cinemora.app.feature.person.PersonState(loading = false, person = personSample()), PaddingValues(), {}, {}, {})
+        }
+    }
+
+    @Test fun detailsAgeRating() = shot("details_age") {
+        val t = movies[0].copy(name = "Northern Lights")
+        DetailsContent(
+            DetailsState(
                 loading = false,
-                person = com.cinemora.app.core.data.metadata.PersonDetails(
-                    1, "Ava Stone", null, "Acting", "Ava Stone is an actor known for quiet, intense roles in independent cinema and prestige television. She trained in theatre before her screen debut.",
-                    "1988-04-12", "Dublin, Ireland", movies.take(7) + series.take(4),
+                details = TitleDetails(t, "2h 12m", listOf("Ava Stone", "Noah Brandt"), listOf("Mara Quinn"), emptyList(), emptyList(), "abc"),
+                extras = com.cinemora.app.core.data.metadata.TmdbExtras(
+                    1, certification = com.cinemora.app.core.data.metadata.ContentRating("UA 16+", "IN", listOf("Violence", "Strong language")),
                 ),
             ),
-            pad, {}, {}, {},
+            pad, {}, {}, {}, {}, { _, _ -> }, {},
         )
+    }
+
+    @Test fun discoverBestOf() = shot("discover_best") {
+        DiscoverContent(DiscoverState(year = "2010s", genre = "Drama"), BrowseState(items = movies), listOf("Action", "Drama"), pad, {}, {}, {}, {}, {}, {})
     }
 
     @Test fun tmdbSettings() = shot("tmdb") { com.cinemora.app.feature.settings.TmdbContent(com.cinemora.app.feature.settings.TmdbState(), pad, {}, {}, {}, {}) }
