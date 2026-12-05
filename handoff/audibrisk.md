@@ -291,6 +291,15 @@
 - Not Audibrisk (noted for Audiohub+): user asks for Mobilism as an in-app username/password login
   that re-logs in by itself when the site logs out, opening the website only if that fails.
 - v1.0.24 + iPhone 1.0.14 / build 14 RELEASED (4 Dec, runs #24 / #14 OK; public APK, IPA and SideStore source checked).
+- NOTED (5 Dec, user's ChatGPT plan "D: minimalist luxury outside, pro playback engine inside"):
+  a playback-reliability cycle before new features: (1) audit the engine (2) zero lost progress
+  (3) debrid links renewed + resume at the same second (4) background never stops (5) watchdog /
+  seamless file changes / few quiet retries then a clear message (6) torture tests (12 h file,
+  overnight, 20 file changes, expired link, force-stop, phone restart) + metrics; polish later
+  (per-book speed, extend sleep from the lock screen, haptics). Audit first, report, wait for OK.
+  Much exists already (shared): Media3 foreground service, lock screen / Bluetooth, next 3 parts
+  queued in Android's player, 20-min link refresh, stuck-buffering reopen, place saved on pause +
+  ticks, auto-rewind. Engine = shared android/ + src/lib/player.js → fixes need a warning.
 - OPEN BUG (4 Dec, user): v1.0.24 Android, a TorBox book stops a few minutes after the screen goes off, with
   no message; battery setting "Optimized". New since v1.0.23 (first build with the shared Audiohub+
   screen-off code: MainActivity away() → InkwellPlayerPlugin ticks every 3 s instead of 0.5 s, html[data-away]).
