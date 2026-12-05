@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: v0.8.0 (redesign, part A: themes, type, Home, title page, streams page, transitions)._
+_Last updated: v0.9.0 (redesign, part B: Discover filters, player styling, ambient glow, background trailers, rating badges)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -17,6 +17,15 @@ _Last updated: v0.8.0 (redesign, part A: themes, type, Home, title page, streams
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (Obsidian/Midnight/Lumière/Auto, shown as preview tiles) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.9.0: redesign, part B
+- **Continue Watching covers**: posters now come from each title's metadata (the same source as other rows) instead of a guessed image address, which wasn't loading on the device.
+- **Discover**: one search bar, then three dropdown pills on one line (Type, Catalog, Genre) with the results grid right underneath, loading more as you scroll. Catalog holds Popular, Top Rated, New this year, your add-on catalogs, moods, decades and (with a TMDB key) languages. Genre works with Popular and Top Rated and is greyed out for catalogs that can't filter by genre. Search results replace the grid while you type.
+- **Title page**: the background takes the artwork's colour as two soft pools of light that drift slowly (static when system animations are off). The artwork fades into it at the bottom. Home uses the same moving glow.
+- **Background trailer**: with a trailer available, the title page plays it muted behind the artwork through YouTube's official embedded player, after a short pause. It only appears once YouTube reports it's playing, so a failure leaves the still image. A sound button appears top-right while it plays. It pauses when the app goes to the background and stops when you leave the page. Can be turned off in Settings → Appearance → "Trailer behind artwork" (on by default, at the user's request).
+- **Rating badges**: IMDb score (from Cinemeta) in IMDb yellow and TMDB score (with a TMDB key) as a percentage in TMDB colours. Rotten Tomatoes, Metacritic, Letterboxd and MAL scores need a separate ratings service with its own key (for example MDBList or OMDb); not added, so nothing is shown for them.
+- **Player**: restyled top bar (soft fade instead of a grey band, back button, serif title with the episode on a second line, round glass buttons), champagne progress bar, champagne "Next episode" pill, rounder gesture indicator. Gestures and behaviour are unchanged.
+- Tests: 87, all passing. Not tested on a device yet: the background trailer (YouTube can't be reached from the build sandbox) and the moving glow.
 
 ## v0.8.0: redesign, part A
 - **Themes**: Obsidian (default, warm charcoal with champagne accent), Midnight (deep blue-black, steel accent), Lumière (warm ivory light theme), and Auto (Obsidian or Lumière following the system). Old Dark/Light settings migrate to Obsidian/Lumière. Accents: Signature (the theme's own), Rose, Sage, Steel, Burgundy, Ivory. Material's container colours are mapped to the palette, so selected chips use an accent wash instead of the default lavender.

@@ -1,5 +1,17 @@
 package com.cinemora.app.feature.details
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import com.cinemora.app.core.design.components.AmbientGlow
+import com.cinemora.app.core.design.components.TrailerBackdrop
+import com.cinemora.app.core.design.components.fadeOutBottom
+import com.cinemora.app.core.design.components.rememberArtworkTint
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -214,13 +226,26 @@ fun DetailsContent(
     onOpen: (Title) -> Unit = {},
     onToggleWatched: (Episode) -> Unit = {},
     sharedKey: String? = null,
+    trailerBackdrop: Boolean = false,
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
     val d = state.details
-    Box(Modifier.fillMaxSize().background(c.background)) {
+    val art = d?.title?.let { it.background ?: it.poster }
+    // The trailer starts once the page has settled, muted; it shows only once YouTube says it's playing.
+    var armed by remember(d?.trailerYoutubeId) { mutableStateOf(false) }
+    var trailerPlaying by remember(d?.trailerYoutubeId) { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(true) }
+    LaunchedEffect(d?.trailerYoutubeId, trailerBackdrop) {
+        armed = false
+        if (trailerBackdrop && d?.trailerYoutubeId != null) { kotlinx.coroutines.delay(1200); armed = true }
+    }
+    Box(Modifier.fillMaxSize()) {
+        AmbientGlow(rememberArtworkTint(d?.title?.poster ?: art))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl)) {
-            item("backdrop") { Backdrop(d?.title, sharedKey) }
+            item("backdrop") {
+                Backdrop(d?.title, sharedKey, d?.trailerYoutubeId?.takeIf { armed }, muted, trailerPlaying) { trailerPlaying = it }
+            }
             when {
                 state.error != null -> item { ErrorState(state.error, onRetry) }
                 d == null -> item { DetailsPlaceholder() }
@@ -230,18 +255,18 @@ fun DetailsContent(
                         Column(Modifier.padding(horizontal = s.screen)) {
                             HeroLogo(t)
                             Spacer(Modifier.height(14.dp))
-                            val rating = t.rating ?: state.extras?.rating
+                            // Cinemeta's score is IMDb's; TMDB's comes from the extras (or the title itself for TMDB-only ids).
+                            val imdb = t.rating?.takeIf { t.id.startsWith("tt") }
+                            val tmdbScore = state.extras?.rating ?: t.rating?.takeIf { !t.id.startsWith("tt") }
                             val meta = listOfNotNull(
                                 t.year, d.runtime,
                                 if (t.type == TitleType.Series && d.seasons.isNotEmpty()) d.seasons.count { it > 0 }.let { "$it season" + if (it == 1) "" else "s" } else null,
                                 t.genres.take(2).joinToString(" / ").ifBlank { null },
                             ).joinToString("  ·  ")
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (rating != null) {
-                                    Text("★ %.1f".format(rating), style = MaterialTheme.typography.labelLarge, color = c.primary)
-                                    if (meta.isNotEmpty()) Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                                }
-                                Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (imdb != null || tmdbScore != null) {
+                                Spacer(Modifier.height(10.dp))
+                                RatingBadges(imdb, tmdbScore)
                             }
                             Spacer(Modifier.height(20.dp))
                             val haptics = LocalHapticFeedback.current
@@ -323,18 +348,55 @@ fun DetailsContent(
             onClick = onBack,
             modifier = Modifier.statusBarsPadding().padding(start = 8.dp, top = 4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+        // Sound toggle for the background trailer, only while it plays.
+        if (trailerPlaying) IconButton(
+            onClick = { muted = !muted },
+            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 8.dp, top = 4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
+        ) {
+            Icon(
+                ImageVector.vectorResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on),
+                if (muted) "Turn trailer sound on" else "Mute trailer", tint = Color.White,
+            )
+        }
     }
 }
 
 @Composable
-private fun Backdrop(title: Title?, sharedKey: String?) {
-    val bg = MaterialTheme.colorScheme.background
+private fun Backdrop(title: Title?, sharedKey: String?, trailerId: String?, muted: Boolean, trailerPlaying: Boolean, onTrailerPlaying: (Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val h = if (maxWidth > 600.dp) (maxWidth * 0.45f).coerceAtMost(520.dp) else (maxWidth * 0.95f).coerceIn(320.dp, 460.dp)
-        Box(Modifier.fillMaxWidth().height(h).sharedArt(sharedKey)) {
+        // The artwork (and trailer) fade out at the bottom into the glowing page behind.
+        Box(Modifier.fillMaxWidth().height(h).sharedArt(sharedKey).fadeOutBottom(0.5f)) {
             if (title != null) Artwork(title.background ?: title.poster, title.name, Modifier.fillMaxSize(), showFallbackText = false)
             else Shimmer(Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.25f to Color.Transparent, 0.7f to bg.copy(alpha = 0.6f), 1f to bg)))
+            if (trailerId != null) {
+                val alpha by animateFloatAsState(if (trailerPlaying) 1f else 0f, tween(800), label = "trailer")
+                TrailerBackdrop(trailerId, muted, onTrailerPlaying, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.25f to Color.Transparent)))
+        }
+    }
+}
+
+/** IMDb and TMDB scores, each in its own colours. Other services need their own keys and aren't shown. */
+@Composable
+private fun RatingBadges(imdb: Double?, tmdb: Double?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (imdb != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "IMDb", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = Color.Black,
+                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFF5C518)).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("%.1f".format(imdb), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFFF5C518))
+        }
+        if (tmdb != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "TMDB", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold, brush = Brush.horizontalGradient(listOf(Color(0xFF90CEA1), Color(0xFF01B4E4)))),
+                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFF0D253F)).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("${(tmdb * 10).roundToInt()}%", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFF01B4E4))
         }
     }
 }

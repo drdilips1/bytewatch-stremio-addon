@@ -1,5 +1,28 @@
 package com.cinemora.app.core.design.components
 
+import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import com.cinemora.app.core.design.Cinemora
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,3 +80,54 @@ private object AmbientCache {
     @Synchronized fun get(url: String?): Color? = url?.let { map[it] }
     @Synchronized fun put(url: String, c: Color) { map[url] = c }
 }
+
+/** Lifts a muddy average colour into a glow: enough saturation to read as a hue, never neon. */
+fun Color.asGlow(): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(toArgb(), hsv)
+    hsv[1] = hsv[1].coerceIn(0.38f, 0.75f)
+    hsv[2] = hsv[2].coerceIn(0.45f, 0.85f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/**
+ * The page background: the theme colour with two soft pools of light in the artwork's hue that drift
+ * very slowly. Stays still when the system's animations are turned off.
+ */
+@Composable
+fun AmbientGlow(tint: Color?, modifier: Modifier = Modifier, strength: Float = 1f) {
+    val bg = MaterialTheme.colorScheme.background
+    val dark = Cinemora.palette.dark
+    val target = tint?.asGlow() ?: bg
+    val color by animateColorAsState(target, tween(900), label = "ambient")
+    val context = LocalContext.current
+    val still = remember {
+        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    }
+    val drift = rememberInfiniteTransition(label = "drift")
+    val t = drift.animateFloat(0f, 1f, infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Reverse), label = "t")
+    val pulse = drift.animateFloat(0f, 1f, infiniteRepeatable(tween(9_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
+    val alpha = (if (dark) 0.34f else 0.20f) * strength
+    Canvas(modifier.fillMaxSize()) {
+        drawRect(bg)
+        if (tint == null) return@Canvas
+        val k = if (still) 0.3f else t.value
+        val p = if (still) 0.5f else pulse.value
+        val w = size.width
+        val h = size.height.coerceAtMost(w * 2.4f)
+        val a = Offset(w * (0.15f + 0.45f * k), h * (0.22f + 0.08f * sin(k * 6.283f)))
+        val b = Offset(w * (0.9f - 0.4f * k), h * (0.55f + 0.1f * cos(k * 6.283f)))
+        val ra = w * (0.95f + 0.1f * p)
+        val rb = w * (0.8f + 0.1f * (1 - p))
+        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), a, ra), ra, a)
+        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha * 0.7f), Color.Transparent), b, rb), rb, b)
+    }
+}
+
+/** Fades the bottom of a layer to transparent, so artwork melts into whatever lies behind it. */
+fun Modifier.fadeOutBottom(from: Float = 0.5f): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(from to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }

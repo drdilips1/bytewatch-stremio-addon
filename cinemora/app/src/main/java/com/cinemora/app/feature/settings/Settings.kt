@@ -88,6 +88,7 @@ class SettingsViewModel(
     }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setThemeMode(m) } }
     fun setAccent(a: Accent) { viewModelScope.launch { settings.setAccent(a) } }
+    fun setTrailerBackdrops(on: Boolean) { viewModelScope.launch { settings.setTrailerBackdrops(on) } }
     fun setPreferredDebrid(id: String) { viewModelScope.launch { settings.setPreferredDebrid(id) } }
     fun setSubtitles(st: SubtitleStyle) { viewModelScope.launch { settings.setSubtitleStyle(st) } }
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
@@ -127,6 +128,7 @@ fun SettingsContent(
     onSubtitles: (SubtitleStyle) -> Unit = {},
     tmdbConnected: Boolean = false,
     onTmdb: () -> Unit = {},
+    onTrailerBackdrops: (Boolean) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -146,6 +148,17 @@ fun SettingsContent(
                 Label("Accent")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Accent.entries.forEach { a -> Swatch(a, a == state.accent) { onAccent(a) } }
+                }
+                Divider()
+                Row(
+                    Modifier.fillMaxWidth().clickable { onTrailerBackdrops(!state.trailerBackdrops) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Trailer behind artwork", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Title pages play the trailer muted, from YouTube", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = state.trailerBackdrops, onCheckedChange = onTrailerBackdrops)
                 }
             }
         }

@@ -43,6 +43,8 @@ data class AppSettings(
     val subtitles: SubtitleStyle = SubtitleStyle(),
     /** Which debrid service to use for torrents when more than one is connected ("rd" / "tb"). */
     val preferredDebrid: String? = null,
+    /** Title pages play the trailer, muted, behind the artwork. */
+    val trailerBackdrops: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -54,6 +56,7 @@ class SettingsRepository(private val context: Context) {
     private val subColorKey = stringPreferencesKey("sub_color")
     private val subEdgeKey = stringPreferencesKey("sub_edge")
     private val debridKey = stringPreferencesKey("debrid_pref")
+    private val trailerKey = androidx.datastore.preferences.core.booleanPreferencesKey("trailer_backdrops")
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
@@ -65,10 +68,12 @@ class SettingsRepository(private val context: Context) {
                 edge = SubtitleEdge.entries.firstOrNull { it.name == p[subEdgeKey] } ?: SubtitleEdge.Shadow,
             ),
             preferredDebrid = p[debridKey],
+            trailerBackdrops = p[trailerKey] ?: true,
         )
     }
 
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[themeKey] = mode.name } }
+    suspend fun setTrailerBackdrops(on: Boolean) { context.dataStore.edit { it[trailerKey] = on } }
     suspend fun setAccent(accent: Accent) { context.dataStore.edit { it[accentKey] = accent.name } }
     suspend fun setPreferredDebrid(id: String) { context.dataStore.edit { it[debridKey] = id } }
     suspend fun setSubtitleStyle(s: SubtitleStyle) {

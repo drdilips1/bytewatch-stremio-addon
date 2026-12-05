@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.sp
 import com.cinemora.app.core.design.components.ProgressPosterCard
 import com.cinemora.app.core.design.components.rememberArtworkTint
+import com.cinemora.app.core.design.components.AmbientGlow
+import com.cinemora.app.core.design.components.fadeOutBottom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -107,10 +109,11 @@ fun HomeContent(
     var heroArt by remember { mutableStateOf<String?>(null) }
     val tint = rememberArtworkTint(heroArt)
     val glow by animateColorAsState(tint?.let { lerp(c.background, it, if (Cinemora.palette.dark) 0.16f else 0.10f) } ?: c.background, tween(700), label = "glow")
+    Box(Modifier.fillMaxSize()) {
+    // Slowly drifting light in the banner's colour behind the whole page.
+    AmbientGlow(tint)
     LazyColumn(
-        Modifier.fillMaxSize().background(c.background).drawBehind {
-            drawRect(Brush.verticalGradient(0f to glow, 0.55f to glow, 1f to c.background, endY = size.height.coerceAtMost(1400.dp.toPx())))
-        },
+        Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
     ) {
         item("hero") {
@@ -129,7 +132,7 @@ fun HomeContent(
                 Column(Modifier.padding(top = s.xl)) {
                     SectionHeader("Continue Watching")
                     LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                        items(state.continueWatching, key = { it.key }) { e -> ContinueCard(e, { onPlay(e) }) }
+                        items(state.continueWatching, key = { it.key }) { e -> ContinueCard(e, { onPlay(e) }, poster = e.imdbId?.let { state.posters[it] } ?: e.poster) }
                     }
                 }
             }
@@ -168,6 +171,7 @@ fun HomeContent(
         state.addonRows.forEach { r ->
             row("addon-" + r.catalog.key, r.catalog.name, r.items, onOpen, s.section, "From ${r.catalog.addonName}")
         }
+    }
     }
 }
 
@@ -257,10 +261,12 @@ private fun HeroPage(
     val s = Cinemora.spacing
     val haptics = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
-        Artwork(title.background, title.name, Modifier.fillMaxSize(), showFallbackText = false)
-        // Top scrim keeps status-bar icons legible; the bottom fade melts the artwork into the glowing page.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.2f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.38f to Color.Transparent, 0.74f to fadeTo.copy(alpha = 0.82f), 1f to fadeTo)))
+        // The artwork melts at the bottom into the glowing page; a light veil keeps the text legible.
+        Box(Modifier.fillMaxSize().fadeOutBottom(0.45f)) {
+            Artwork(title.background, title.name, Modifier.fillMaxSize(), showFallbackText = false)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.2f to Color.Transparent)))
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to fadeTo.copy(alpha = 0.55f))))
         Column(
             Modifier.align(Alignment.BottomStart).padding(start = s.screen, end = s.screen, bottom = 26.dp)
                 .then(if (wide) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth()),

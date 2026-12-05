@@ -1,5 +1,37 @@
 package com.cinemora.app.feature.discover
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
+import com.cinemora.app.core.data.addons.AddonRepository
+import com.cinemora.app.core.design.components.ErrorState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import com.cinemora.app.core.data.metadata.PersonResult
 import com.cinemora.app.core.data.metadata.Tmdb
 import com.cinemora.app.core.design.components.PeopleRow
@@ -92,13 +124,49 @@ data class DiscoverState(
     val people: List<PersonResult> = emptyList(),
     /** Language browsing needs TMDB; hidden without a key. */
     val languagesAvailable: Boolean = false,
-)
+    /** What the grid below the filters shows. */
+    val catalog: CatalogChoice = CatalogChoice.Popular,
+    val genre: String? = null,
+) {
+    /** Cinemeta can narrow its popular and top-rated lists by genre; other catalogs can't. */
+    val genreEnabled: Boolean get() = catalog.kind == "popular" || catalog.kind == "top"
+    val spec: BrowseSpec get() = BrowseSpec(type, catalog.kind, if (genreEnabled) genre.orEmpty() else catalog.value)
+}
+
+/** One entry of the catalog menu: a Cinemeta list, a mood, a decade, a language or an add-on catalog. */
+data class CatalogChoice(val kind: String, val value: String, val label: String) {
+    companion object {
+        val Popular = CatalogChoice("popular", "", "Popular")
+        val TopRated = CatalogChoice("top", "", "Top Rated")
+        val New = CatalogChoice("new", "", "New this year")
+    }
+}
 
 @OptIn(FlowPreview::class)
-class DiscoverViewModel(private val metadata: MetadataProvider, private val tmdb: Tmdb? = null) : ViewModel() {
+class DiscoverViewModel(
+    private val metadata: MetadataProvider,
+    private val tmdb: Tmdb? = null,
+    private val addons: AddonRepository? = null,
+) : ViewModel() {
     private val _state = MutableStateFlow(DiscoverState(languagesAvailable = tmdb?.isConnected == true))
     val state: StateFlow<DiscoverState> = _state
     val genres: List<String> get() = metadata.genres
+    private val pager = MutableStateFlow(newPager(_state.value.spec))
+    /** The filtered grid. A new pager starts whenever the filters change. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val results: StateFlow<BrowseState> = pager.flatMapLatest { it.state }.stateIn(viewModelScope, SharingStarted.Eagerly, BrowseState(loading = true))
+
+    private fun newPager(spec: BrowseSpec) = BrowsePager(viewModelScope, metadata, spec, addons, tmdb).also { it.loadMore() }
+
+    private fun update(f: (DiscoverState) -> DiscoverState) {
+        val before = _state.value.spec
+        _state.value = f(_state.value)
+        if (_state.value.spec != before) pager.value = newPager(_state.value.spec)
+    }
+
+    fun setCatalog(c: CatalogChoice) = update { it.copy(catalog = c) }
+    fun setGenre(g: String?) = update { it.copy(genre = g) }
+    fun loadMore() = pager.value.loadMore()
 
     init {
         tmdb?.let { t -> viewModelScope.launch { t.connected.collect { c -> _state.value = _state.value.copy(languagesAvailable = c) } } }
@@ -129,98 +197,157 @@ class DiscoverViewModel(private val metadata: MetadataProvider, private val tmdb
     }
 
     fun setQuery(q: String) { _state.value = _state.value.copy(query = q) }
-    fun setType(t: TitleType) { _state.value = _state.value.copy(type = t) }
+    fun setType(t: TitleType) = update { st ->
+        // An add-on catalog belongs to one type; switching type goes back to Popular.
+        st.copy(type = t, catalog = if (st.catalog.kind == "addon") CatalogChoice.Popular else st.catalog)
+    }
 }
 
 private val Decades = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiscoverContent(
     state: DiscoverState,
+    results: BrowseState,
     genres: List<String>,
     contentPadding: PaddingValues,
     onQuery: (String) -> Unit,
     onType: (TitleType) -> Unit,
-    onBrowse: (BrowseSpec) -> Unit,
+    onCatalog: (CatalogChoice) -> Unit,
+    onGenre: (String?) -> Unit,
+    onLoadMore: () -> Unit,
     onOpen: (Title) -> Unit,
     addonCatalogs: List<AddonCatalog> = emptyList(),
     onPerson: (Int) -> Unit = {},
 ) {
     val s = Cinemora.spacing
-    LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
+    val c = MaterialTheme.colorScheme
+    val searching = state.query.trim().length >= 2
+    val grid = rememberLazyGridState()
+    val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 9 } }
+    LaunchedEffect(nearEnd, results.items.size, searching) { if (!searching && nearEnd && results.items.isNotEmpty()) onLoadMore() }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(s.poster - 14.dp),
+        state = grid,
+        modifier = Modifier.fillMaxSize().background(c.background),
+        contentPadding = PaddingValues(start = s.screen, end = s.screen, bottom = contentPadding.calculateBottomPadding() + s.xl),
+        horizontalArrangement = Arrangement.spacedBy(s.md),
+        verticalArrangement = Arrangement.spacedBy(s.lg),
     ) {
-        item { ScreenTitle("Discover") }
-        item { SearchField(state.query, onQuery, Modifier.padding(horizontal = s.screen)) }
-
-        if (state.query.trim().length >= 2) {
-            item { Spacer(Modifier.height(s.xl)) }
-            when {
-                state.searching -> item { ResultGridPlaceholder() }
-                state.searchError != null -> item { EmptyState(Icons.Filled.Search, "Search unavailable", state.searchError) }
-                state.movieResults.isEmpty() && state.seriesResults.isEmpty() && state.people.isEmpty() ->
-                    item { EmptyState(Icons.Filled.Search, "No matches", "Try a different title or spelling.") }
-                else -> {
-                    if (state.people.isNotEmpty()) item {
-                        PeopleRow("People", state.people.map { PersonItem(it.id, it.name, it.knownFor ?: it.department, it.photo) }, onPerson, Modifier.padding(bottom = s.xl))
+        val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+        item(span = full) {
+            Column {
+                ScreenTitle("Discover", inset = false)
+                SearchField(state.query, onQuery)
+            }
+        }
+        if (searching) {
+            item(span = full) {
+                Column(Modifier.bleed(s.screen)) {
+                    Spacer(Modifier.height(s.md))
+                    when {
+                        state.searching -> ResultGridPlaceholder()
+                        state.searchError != null -> EmptyState(Icons.Filled.Search, "Search unavailable", state.searchError)
+                        state.movieResults.isEmpty() && state.seriesResults.isEmpty() && state.people.isEmpty() ->
+                            EmptyState(Icons.Filled.Search, "No matches", "Try a different title or spelling.")
+                        else -> {
+                            if (state.people.isNotEmpty()) {
+                                PeopleRow("People", state.people.map { PersonItem(it.id, it.name, it.knownFor ?: it.department, it.photo) }, onPerson, Modifier.padding(bottom = s.xl))
+                            }
+                            if (state.movieResults.isNotEmpty()) ResultGrid("Movies", state.movieResults, onOpen)
+                            if (state.seriesResults.isNotEmpty()) ResultGrid("Series", state.seriesResults, onOpen)
+                        }
                     }
-                    if (state.movieResults.isNotEmpty()) item { ResultGrid("Movies", state.movieResults, onOpen) }
-                    if (state.seriesResults.isNotEmpty()) item { ResultGrid("Series", state.seriesResults, onOpen) }
                 }
             }
-            return@LazyColumn
+            return@LazyVerticalGrid
         }
+        item(span = full) {
+            Column {
+                Row(Modifier.padding(top = s.lg).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterMenu(state.type.label, TitleType.entries.map { MenuEntry(it.label, it == state.type) { onType(it) } })
+                    FilterMenu(state.catalog.label, catalogEntries(state, addonCatalogs, onCatalog))
+                    FilterMenu(
+                        state.genre?.takeIf { state.genreEnabled } ?: "All genres",
+                        listOf(MenuEntry("All genres", state.genre == null) { onGenre(null) }) + genres.map { g -> MenuEntry(g, g == state.genre) { onGenre(g) } },
+                        enabled = state.genreEnabled,
+                    )
+                }
+                Text(
+                    if (state.genreEnabled) state.spec.title else "${state.catalog.label} · ${state.type.label}", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(top = s.md),
+                )
+            }
+        }
+        items(results.items, key = { it.id }) { PosterCard(it, onClick = { onOpen(it) }) }
+        if (results.loading && results.items.isEmpty()) items(12) { Shimmer(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) }
+        if (results.loading && results.items.isNotEmpty()) item(span = full) {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) }
+        }
+        if (results.error != null) item(span = full) { ErrorState(results.error, onLoadMore) }
+        if (!results.loading && results.error == null && results.items.isEmpty()) item(span = full) {
+            EmptyState(Icons.Filled.Search, "Nothing here", "Try another catalog or genre.")
+        }
+    }
+}
 
-        item {
-            Segmented(
-                options = TitleType.entries, selected = state.type, label = { it.label }, onSelect = onType,
-                modifier = Modifier.padding(horizontal = s.screen, vertical = s.lg).fillMaxWidth(),
-            )
+/** Lets a full-width grid item reach the screen edges, for rows that bring their own side padding. */
+private fun Modifier.bleed(side: Dp) = layout { m, cons ->
+    val extra = (side * 2).roundToPx()
+    val w = cons.maxWidth + extra
+    val p = m.measure(cons.copy(minWidth = w, maxWidth = w))
+    layout(cons.maxWidth, p.height) { p.place(-extra / 2, 0) }
+}
+
+private class MenuEntry(val label: String, val selected: Boolean, val header: Boolean = false, val onClick: () -> Unit = {})
+
+private fun catalogEntries(state: DiscoverState, addonCatalogs: List<AddonCatalog>, onCatalog: (CatalogChoice) -> Unit): List<MenuEntry> {
+    fun e(choice: CatalogChoice) = MenuEntry(choice.label, choice == state.catalog) { onCatalog(choice) }
+    val out = ArrayList<MenuEntry>()
+    out += listOf(CatalogChoice.Popular, CatalogChoice.TopRated, CatalogChoice.New).map(::e)
+    val fromAddons = addonCatalogs.filter { it.type == state.type }
+    if (fromAddons.isNotEmpty()) {
+        out += MenuEntry("Your add-ons", false, header = true)
+        out += fromAddons.map { e(CatalogChoice("addon", it.key, "${it.name} · ${it.addonName}")) }
+    }
+    out += MenuEntry("Moods", false, header = true)
+    out += Mood.entries.map { e(CatalogChoice("mood", it.name, it.title)) }
+    out += MenuEntry("Decades", false, header = true)
+    out += Decades.map { e(CatalogChoice("decade", it.toString(), "${it}s")) }
+    if (state.languagesAvailable) {
+        out += MenuEntry("Languages", false, header = true)
+        out += Tmdb.LANGUAGES.map { (code, name) -> e(CatalogChoice("language", code, name)) }
+    }
+    return out
+}
+
+/** A pill that opens a menu of choices, like a compact dropdown. */
+@Composable
+private fun FilterMenu(label: String, entries: List<MenuEntry>, enabled: Boolean = true) {
+    val c = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clip(CircleShape).background(c.surfaceVariant).alpha(if (enabled) 1f else 0.45f)
+                .clickable(enabled = enabled) { open = true }.padding(start = 16.dp, end = 10.dp).height(40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
+            Icon(Icons.Filled.ArrowDropDown, null, tint = c.onSurfaceVariant)
         }
-        item {
-            SectionHeader("Mood Cinema", subtitle = "Start with how you feel")
-            LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                items(Mood.entries) { mood -> MoodCard(mood) { onBrowse(BrowseSpec(state.type, "mood", mood.name)) } }
-            }
-        }
-        item {
-            Spacer(Modifier.height(s.section))
-            SectionHeader("Explore")
-            Row(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                listOf("Popular" to "popular", "Top Rated" to "top", "New" to "new").forEach { (label, kind) ->
-                    ExploreTile(label, Modifier.weight(1f)) { onBrowse(BrowseSpec(state.type, kind, "")) }
-                }
-            }
-        }
-        val fromAddons = addonCatalogs.filter { it.type == state.type }
-        if (fromAddons.isNotEmpty()) item {
-            Spacer(Modifier.height(s.section))
-            SectionHeader("From your add-ons")
-            FlowRow(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                fromAddons.forEach { c -> Pill("${c.name} · ${c.addonName}", onClick = { onBrowse(BrowseSpec(c.type, "addon", c.key)) }) }
-            }
-        }
-        item {
-            Spacer(Modifier.height(s.section))
-            SectionHeader("Genres")
-            FlowRow(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                genres.forEach { g -> Pill(g, onClick = { onBrowse(BrowseSpec(state.type, "genre", g)) }) }
-            }
-        }
-        if (state.languagesAvailable) item {
-            Spacer(Modifier.height(s.section))
-            SectionHeader("Languages", subtitle = "Originally made in")
-            FlowRow(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tmdb.LANGUAGES.forEach { (code, name) -> Pill(name, onClick = { onBrowse(BrowseSpec(state.type, "language", code)) }) }
-            }
-        }
-        item {
-            Spacer(Modifier.height(s.section))
-            SectionHeader("Decades")
-            FlowRow(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Decades.forEach { d -> Pill("${d}s", onClick = { onBrowse(BrowseSpec(state.type, "decade", d.toString())) }) }
+        DropdownMenu(
+            expanded = open, onDismissRequest = { open = false },
+            modifier = Modifier.heightIn(max = 420.dp), shape = MaterialTheme.shapes.medium, containerColor = c.surfaceContainerHighest,
+        ) {
+            entries.forEach { e ->
+                if (e.header) {
+                    Text(e.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+                } else DropdownMenuItem(
+                    text = { Text(e.label, color = if (e.selected) c.primary else c.onSurface) },
+                    trailingIcon = if (e.selected) ({ Icon(Icons.Filled.Check, null, tint = c.primary) }) else null,
+                    onClick = { open = false; e.onClick() },
+                )
             }
         }
     }
@@ -249,29 +376,6 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
         }
         if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Clear, "Clear search", tint = c.onSurfaceVariant) }
     }
-}
-
-@Composable
-private fun MoodCard(mood: Mood, onClick: () -> Unit) {
-    Box(
-        Modifier.size(200.dp, 116.dp).clip(MaterialTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(mood.from, mood.to)))
-            .pressable(onClick).padding(16.dp),
-    ) {
-        Column(Modifier.align(Alignment.BottomStart)) {
-            Text(mood.title, style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text(mood.line, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
-        }
-    }
-}
-
-@Composable
-private fun ExploreTile(label: String, modifier: Modifier, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Box(
-        modifier.height(64.dp).clip(MaterialTheme.shapes.medium).background(c.surface).pressable(onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = MaterialTheme.typography.titleSmall, color = c.onSurface) }
 }
 
 @Composable

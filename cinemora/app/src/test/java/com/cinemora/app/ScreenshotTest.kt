@@ -93,11 +93,11 @@ class ScreenshotTest {
     }
 
     @Test fun discover() = shot("discover") {
-        DiscoverContent(DiscoverState(), listOf("Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller"), pad, {}, {}, {}, {})
+        DiscoverContent(DiscoverState(), BrowseState(items = movies + series), listOf("Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller"), pad, {}, {}, {}, {}, {}, {})
     }
 
     @Test fun discoverSearch() = shot("discover_search") {
-        DiscoverContent(DiscoverState(query = "night", movieResults = movies.take(5), seriesResults = series.take(3)), emptyList(), pad, {}, {}, {}, {})
+        DiscoverContent(DiscoverState(query = "night", movieResults = movies.take(5), seriesResults = series.take(3)), BrowseState(), emptyList(), pad, {}, {}, {}, {}, {}, {})
     }
 
     @Test fun browse() = shot("browse") { BrowseContent("Something thrilling", BrowseState(items = movies + series), pad, {}, {}, {}, {}) }
@@ -301,7 +301,7 @@ class ScreenshotTest {
 
     @Test fun discoverAddons() = shot("discover_addons") {
         DiscoverContent(
-            DiscoverState(type = TitleType.Series), listOf("Action", "Drama"), pad, {}, {}, {}, {},
+            DiscoverState(type = TitleType.Series, catalog = com.cinemora.app.feature.discover.CatalogChoice("addon", "k", "Top Anime · Anime Hub")), BrowseState(items = series), listOf("Action", "Drama"), pad, {}, {}, {}, {}, {}, {},
             listOf(com.cinemora.app.core.data.addons.AddonCatalog("https://a/manifest.json", "Anime Hub", TitleType.Series, "top", "Top Anime", true),
                 com.cinemora.app.core.data.addons.AddonCatalog("https://a/manifest.json", "Anime Hub", TitleType.Series, "new", "New Episodes", true)),
         )
@@ -371,13 +371,11 @@ class ScreenshotTest {
                 com.cinemora.app.core.data.metadata.PersonResult(1, "Ava Stone", null, "Acting", "Northern Lights"),
                 com.cinemora.app.core.data.metadata.PersonResult(2, "Ava Marsh", null, "Directing", null),
             )),
-            emptyList(), pad, {}, {}, {}, {},
+            BrowseState(), emptyList(), pad, {}, {}, {}, {}, {}, {},
         )
     }
 
     @Test fun discoverLanguages() = shot("discover_languages") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-420).dp)) {
-            DiscoverContent(DiscoverState(languagesAvailable = true), listOf("Action", "Drama"), pad, {}, {}, {}, {})
-        }
+        DiscoverContent(DiscoverState(languagesAvailable = true, genre = "Drama"), BrowseState(loading = true), listOf("Action", "Drama"), pad, {}, {}, {}, {}, {}, {})
     }
 }

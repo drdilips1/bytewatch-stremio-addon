@@ -36,6 +36,7 @@ class CinemetaProvider(
             when (feed) {
                 is Feed.Genre -> add("genre=" + enc(feed.genre))
                 is Feed.Year -> add("genre=" + feed.year)
+                is Feed.TopRated -> feed.genre?.let { add("genre=" + enc(it)) }
                 else -> Unit
             }
             if (skip > 0) add("skip=$skip")

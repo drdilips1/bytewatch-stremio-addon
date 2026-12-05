@@ -169,10 +169,14 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 )
             }
             screen(Tab.Discover.route) {
-                val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb) }
+                val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb, container.addons) }
                 val state by vm.state.collectAsStateWithLifecycle()
+                val results by vm.results.collectAsStateWithLifecycle()
                 val catalogs by container.addons.catalogs.collectAsStateWithLifecycle(emptyList())
-                DiscoverContent(state, vm.genres, padding, vm::setQuery, vm::setType, browse, open, catalogs, onPerson = { nav.navigate("person/$it") })
+                DiscoverContent(
+                    state, results, vm.genres, padding, vm::setQuery, vm::setType, vm::setCatalog, vm::setGenre, vm::loadMore, open, catalogs,
+                    onPerson = { nav.navigate("person/$it") },
+                )
             }
             screen(Tab.Watch.route) {
                 val vm = viewModel { WatchViewModel(container.playback) }
@@ -212,6 +216,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onSubtitles = vm::setSubtitles,
                     tmdbConnected = tmdbConnected,
                     onTmdb = { nav.navigate("tmdb") },
+                    onTrailerBackdrops = vm::setTrailerBackdrops,
                 )
             }
             screen("details/{type}/{id}") { e ->
@@ -221,6 +226,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Owned by the details entry so the stream page (pushed on top) can share it.
                 val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings) }
+                val appSettings by container.settings.settings.collectAsStateWithLifecycle(null)
                 DetailsContent(
                     state, padding, onBack = { nav.popBackStack() }, onRetry = vm::load,
                     onToggleWatchlist = vm::toggleWatchlist, onToggleFavourite = vm::toggleFavourite,
@@ -231,6 +237,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onOpen = open,
                     onToggleWatched = vm::toggleWatched,
                     sharedKey = SharedArt.key(id),
+                    trailerBackdrop = appSettings?.trailerBackdrops == true,
                 )
             }
             screen("person/{id}") { e ->

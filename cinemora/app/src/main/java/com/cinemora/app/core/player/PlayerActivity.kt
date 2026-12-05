@@ -51,6 +51,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.DefaultTimeBar
+import androidx.core.content.res.ResourcesCompat
 import androidx.media3.ui.SubtitleView
 import com.cinemora.app.R
 import com.cinemora.app.container
@@ -167,11 +169,17 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private fun iconButton(icon: Int, description: String, onClick: (View) -> Unit) = ImageButton(this).apply {
         setImageResource(icon)
         contentDescription = description
-        setBackgroundColor(Color.TRANSPARENT)
+        // Quiet round glass buttons, in the app's style.
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x33FFFFFF) }
         setColorFilter(Color.WHITE)
-        setPadding(dp(12), dp(12), dp(12), dp(12))
+        setPadding(dp(11), dp(11), dp(11), dp(11))
         setOnClickListener { onClick(it) }
     }
+
+    private fun roundSlot(v: View) = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(10) }
+
+    private val uiFont: Typeface? by lazy { runCatching { ResourcesCompat.getFont(this, R.font.manrope) }.getOrNull() }
+    private val titleFont: Typeface? by lazy { runCatching { ResourcesCompat.getFont(this, R.font.dm_serif_display) }.getOrNull() }
 
     private fun buildViews(): View {
         playerView = PlayerView(this).apply {
@@ -182,27 +190,45 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setShowPreviousButton(false)
             keepScreenOn = true
         }
-        val title = TextView(this).apply {
-            text = playable.title
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+        // "Show · S1 E2 · Episode" reads as a serif heading with a quieter line under it.
+        val heading = playable.title.substringBefore(" · ")
+        val subline = playable.title.substringAfter(" · ", "").ifEmpty { null }
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@PlayerActivity).apply {
+                text = heading
+                setTextColor(Color.WHITE)
+                textSize = 20f
+                titleFont?.let { typeface = it }
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            if (subline != null) addView(TextView(this@PlayerActivity).apply {
+                text = subline
+                setTextColor(0xCCF1EEE7.toInt())
+                textSize = 13f
+                uiFont?.let { typeface = it }
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
         }
+        val back = iconButton(androidx.media3.ui.R.drawable.exo_ic_chevron_left, "Back") { finish() }.apply { background = null; setPadding(dp(8), dp(8), dp(8), dp(8)) }
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0x66000000)
-            setPadding(dp(16), dp(4), dp(4), dp(4))
-            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(iconButton(R.drawable.ic_audio, "Audio track") { showAudioMenu(it) })
-            addView(iconButton(R.drawable.ic_subtitles, "Subtitles") { showSubtitleMenu(it) })
-            addView(iconButton(R.drawable.ic_lock, "Lock screen") { lock() })
+            // A soft fade from the top instead of a flat grey band.
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xB3000000.toInt(), 0x00000000))
+            setPadding(dp(8), dp(10), dp(16), dp(28))
+            addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
+            addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+            addView(iconButton(R.drawable.ic_audio, "Audio track") { showAudioMenu(it) }, roundSlot(this))
+            addView(iconButton(R.drawable.ic_subtitles, "Subtitles") { showSubtitleMenu(it) }, roundSlot(this))
+            addView(iconButton(R.drawable.ic_lock, "Lock screen") { lock() }, roundSlot(this))
         }
         // Keep the top bar clear of the camera cutout and status bar area.
         ViewCompat.setOnApplyWindowInsetsListener(topBar) { v, insets ->
             val i = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(dp(16) + i.left, dp(4) + i.top, dp(4) + i.right, dp(4))
+            v.setPadding(dp(8) + i.left, dp(10) + i.top, dp(16) + i.right, dp(28))
             insets
         }
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
@@ -215,25 +241,32 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         indicator = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(20), dp(12), dp(20), dp(12))
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xB3000000.toInt()) }
+            textSize = 17f
+            typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(22), dp(12), dp(22), dp(12))
+            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(0xCC101116.toInt()) }
             visibility = View.GONE
         }
         unlockButton = iconButton(R.drawable.ic_lock_open, "Unlock screen") { unlock() }.apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xCC101116.toInt()) }
             visibility = View.GONE
         }
         nextButton = TextView(this).apply {
             text = "Next episode · ${playable.nextLabel.orEmpty()}  ›"
-            setTextColor(Color.BLACK)
+            setTextColor(0xFF101116.toInt())
             textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Color.WHITE) }
+            typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(22), dp(13), dp(22), dp(13))
+            // Champagne pill: the one accent on screen.
+            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFD6BD91.toInt()) }
             visibility = View.GONE
             setOnClickListener { playNext() }
+        }
+        playerView.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
+            setPlayedColor(0xFFD6BD91.toInt())
+            setScrubberColor(0xFFF1EEE7.toInt())
+            setBufferedColor(0x66F1EEE7)
+            setUnplayedColor(0x33F1EEE7)
         }
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)

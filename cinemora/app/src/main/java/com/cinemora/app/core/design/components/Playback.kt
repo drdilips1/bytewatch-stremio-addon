@@ -119,9 +119,9 @@ fun ProgressPosterCard(
 }
 
 @Composable
-fun ContinueCard(entry: PlaybackEntry, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+fun ContinueCard(entry: PlaybackEntry, onPlay: () -> Unit, modifier: Modifier = Modifier, poster: String? = entry.poster) {
     ProgressPosterCard(
-        poster = entry.poster, name = entry.displayName,
+        poster = poster, name = entry.displayName,
         tag = entry.episode?.let { (s, e) -> "S$s E$e" },
         progress = if (entry.durationMs > 0) entry.progress else null,
         detail = if (entry.durationMs > 0) remainingLabel(entry.remainingMs) else entry.origin,

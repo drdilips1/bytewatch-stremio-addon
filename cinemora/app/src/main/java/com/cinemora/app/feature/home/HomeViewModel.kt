@@ -59,6 +59,8 @@ data class HomeUiState(
     val addonRows: List<AddonRow> = emptyList(),
     val upNext: List<UpNext> = emptyList(),
     val because: List<BecauseRow> = emptyList(),
+    /** Poster artwork for played titles, by IMDb id, taken from their metadata. */
+    val posters: Map<String, String> = emptyMap(),
 ) {
     val watchlistIds: Set<String> = watchlist.mapTo(HashSet()) { it.id }
 }
@@ -77,14 +79,33 @@ class HomeViewModel(
     private val showCache = HashMap<String, TitleDetails>()
     /** TMDB scores for titles Cinemeta left unrated (only with a TMDB key). */
     private val ratings = MutableStateFlow<Map<String, Double>>(emptyMap())
+    private val posters = MutableStateFlow<Map<String, String>>(emptyMap())
 
     val state: StateFlow<HomeUiState> = combine(
         combine(feeds, library.watchlist, playback.continueWatching, addonRows) { f, w, c, a -> HomeUiState(f, w, c, a) },
-        upNext, because, ratings,
-    ) { s, u, b, r -> s.copy(upNext = u, because = b).withRatings(r) }
+        upNext, because, ratings, posters,
+    ) { s, u, b, r, p -> s.copy(upNext = u, because = b, posters = p).withRatings(r) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
+        // Covers for Continue Watching come from each title's metadata, the same source as every other row.
+        viewModelScope.launch {
+            playback.continueWatching.map { list -> list.mapNotNull { e -> e.imdbId?.let { it to (e.episode != null) } }.distinct() }
+                .distinctUntilChanged()
+                .collectLatest { ids ->
+                    val missing = ids.filter { it.first !in posters.value }
+                    val found = coroutineScope {
+                        missing.map { (id, series) ->
+                            async {
+                                runCatching {
+                                    if (series) showDetails(id).title.poster else metadata.details(TitleType.Movie, id).title.poster
+                                }.getOrNull()?.let { id to it }
+                            }
+                        }.awaitAll()
+                    }.filterNotNull()
+                    if (found.isNotEmpty()) posters.value = posters.value + found
+                }
+        }
         // Fill in missing ratings whenever rows change (and once a TMDB key is added).
         viewModelScope.launch {
             combine(feeds, library.watchlist, addonRows, tmdb?.connected ?: kotlinx.coroutines.flow.flowOf(false)) { f, w, a, c ->

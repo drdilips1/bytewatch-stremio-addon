@@ -8,7 +8,7 @@ import com.cinemora.app.core.model.TitleType
 sealed interface Feed {
     val type: TitleType
     data class Popular(override val type: TitleType) : Feed
-    data class TopRated(override val type: TitleType) : Feed
+    data class TopRated(override val type: TitleType, val genre: String? = null) : Feed
     data class Genre(override val type: TitleType, val genre: String) : Feed
     data class Year(override val type: TitleType, val year: Int) : Feed
 }

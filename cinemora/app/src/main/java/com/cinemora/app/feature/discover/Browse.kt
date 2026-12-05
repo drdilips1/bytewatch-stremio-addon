@@ -46,6 +46,7 @@ import com.cinemora.app.core.design.components.PosterCard
 import com.cinemora.app.core.design.components.Shimmer
 import com.cinemora.app.core.model.Title
 import com.cinemora.app.core.model.TitleType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -58,8 +59,8 @@ import java.time.LocalDate
 data class BrowseSpec(val type: TitleType, val kind: String, val value: String) {
     val title: String
         get() = when (kind) {
-            "popular" -> "Popular ${type.label}"
-            "top" -> "Top Rated ${type.label}"
+            "popular" -> if (value.isBlank()) "Popular ${type.label}" else "Popular $value ${type.label}"
+            "top" -> if (value.isBlank()) "Top Rated ${type.label}" else "Top Rated $value ${type.label}"
             "new" -> "New ${type.label}"
             "decade" -> "${type.label} of the ${value}s"
             "mood" -> Mood.entries.firstOrNull { it.name == value }?.title ?: value
@@ -69,8 +70,8 @@ data class BrowseSpec(val type: TitleType, val kind: String, val value: String) 
         }
 
     fun feeds(): List<Feed> = when (kind) {
-        "popular" -> listOf(Feed.Popular(type))
-        "top" -> listOf(Feed.TopRated(type))
+        "popular" -> listOf(if (value.isBlank()) Feed.Popular(type) else Feed.Genre(type, value))
+        "top" -> listOf(Feed.TopRated(type, value.ifBlank { null }))
         "new" -> listOf(Feed.Year(type, LocalDate.now().year))
         "decade" -> value.toIntOrNull()?.let { start -> (start..start + 9).filter { it <= LocalDate.now().year }.map { Feed.Year(type, it) } }.orEmpty()
         "mood" -> Mood.entries.firstOrNull { it.name == value }?.genres?.map { Feed.Genre(type, it) }.orEmpty()
@@ -86,12 +87,13 @@ data class BrowseState(
 )
 
 /** Pages through one or more feeds, interleaving them and dropping duplicates. */
-class BrowseViewModel(
+class BrowsePager(
+    private val scope: CoroutineScope,
     private val metadata: MetadataProvider,
     val spec: BrowseSpec,
     private val addons: AddonRepository? = null,
     private val tmdb: Tmdb? = null,
-) : ViewModel() {
+) {
     private val _state = MutableStateFlow(BrowseState())
     val state: StateFlow<BrowseState> = _state
     /** For an add-on catalog page: the catalog, rebuilt from the route. */
@@ -103,13 +105,12 @@ class BrowseViewModel(
     private val skips = IntArray(feeds.size)
     private val exhausted = BooleanArray(feeds.size)
 
-    init { loadMore() }
 
     fun loadMore() {
         val s = _state.value
         if (s.loading || s.endReached) return
         _state.value = s.copy(loading = true, error = null)
-        viewModelScope.launch {
+        scope.launch {
             try {
                 val pages = coroutineScope {
                     feeds.indices.map { i ->
@@ -144,6 +145,19 @@ class BrowseViewModel(
         for (i in 0 until max) lists.forEach { l -> l.getOrNull(i)?.let(out::add) }
         return out
     }
+}
+
+
+class BrowseViewModel(
+    metadata: MetadataProvider,
+    val spec: BrowseSpec,
+    addons: AddonRepository? = null,
+    tmdb: Tmdb? = null,
+) : ViewModel() {
+    private val pager = BrowsePager(viewModelScope, metadata, spec, addons, tmdb)
+    val state: StateFlow<BrowseState> = pager.state
+    init { pager.loadMore() }
+    fun loadMore() = pager.loadMore()
 }
 
 @Composable
