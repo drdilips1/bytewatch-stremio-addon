@@ -1,7 +1,7 @@
 package com.cinemora.app.core.data.addons
 
 /** What a badge describes; the UI picks a colour per kind. */
-enum class BadgeKind { Resolution, Hdr, DolbyVision, Codec, Audio, Source, Service, Size, Cached, Warning, Info }
+enum class BadgeKind { Resolution, Hdr, DolbyVision, Codec, Audio, Source, Service, Size, Cached, Warning, Info, Language }
 
 data class Badge(val text: String, val kind: BadgeKind)
 
@@ -26,7 +26,24 @@ data class StreamInfo(
     /** Debrid service tag in the name, e.g. "TB", "RD". */
     val debrid: String?,
     val cached: Boolean,
+    /** Audio languages named in the stream's title (ISO 639-1), e.g. "en", "hi". */
+    val languages: Set<String> = emptySet(),
+    /** "Multi" / "Dual audio" releases carry more than one audio language. */
+    val multiAudio: Boolean = false,
 ) {
+    /**
+     * How well this stream matches the language preference (lower is better). Untagged releases are
+     * assumed English, as most are. A stream with several preferred languages ranks slightly higher.
+     */
+    fun languageRank(preferred: List<String>): Double {
+        if (preferred.isEmpty()) return 0.0
+        val langs = languages.ifEmpty { if (multiAudio) emptySet() else setOf("en") }
+        if (langs.isEmpty()) return 0.4 // multi-audio, languages unnamed: probably includes English
+        val hits = preferred.indices.filter { preferred[it] in langs }
+        if (hits.isEmpty()) return preferred.size.toDouble()
+        return hits.first() - 0.1 * (hits.size - 1)
+    }
+
     fun badges(deviceSupportsDolbyVision: Boolean): List<Badge> = buildList {
         service?.let { add(Badge(it, BadgeKind.Service)) }
         resolution?.let { add(Badge(if (it == "2160p") "4K" else it, BadgeKind.Resolution)) }
@@ -36,6 +53,7 @@ data class StreamInfo(
         codec?.let { add(Badge(it, BadgeKind.Codec)) }
         audio.forEach { add(Badge(it, BadgeKind.Audio)) }
         channels?.let { add(Badge(it, BadgeKind.Audio)) }
+        languageLabel()?.let { add(Badge(it, BadgeKind.Language)) }
         when {
             dvProfile7 -> add(Badge("Plays as HDR10", BadgeKind.Info))
             dvOnly && !deviceSupportsDolbyVision -> add(Badge("DV only · colours may be off", BadgeKind.Warning))
@@ -43,7 +61,41 @@ data class StreamInfo(
         if (source == "CAM" || source == "TS") add(Badge("Low quality", BadgeKind.Warning))
     }
 
+    /** "Hindi", "Eng + Hin", "Multi"; nothing for plain English releases. */
+    fun languageLabel(): String? {
+        val named = languages.toList().sortedBy { LANGUAGE_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
+        return when {
+            named.isEmpty() -> if (multiAudio) "Multi audio" else null
+            named == listOf("en") -> if (multiAudio) "Multi audio" else null
+            named.size == 1 -> LANGUAGE_NAMES[named[0]] ?: named[0].uppercase()
+            named.size <= 3 -> named.joinToString(" + ") { (LANGUAGE_NAMES[it] ?: it).take(3) }
+            else -> "Multi audio"
+        }
+    }
+
     companion object {
+        val LANGUAGE_NAMES = linkedMapOf(
+            "en" to "English", "hi" to "Hindi", "ta" to "Tamil", "te" to "Telugu", "ml" to "Malayalam", "kn" to "Kannada",
+            "bn" to "Bengali", "mr" to "Marathi", "pa" to "Punjabi", "es" to "Spanish", "fr" to "French", "de" to "German",
+            "it" to "Italian", "pt" to "Portuguese", "ru" to "Russian", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese",
+            "ar" to "Arabic", "tr" to "Turkish",
+        )
+        private val LANGUAGE_ORDER = LANGUAGE_NAMES.keys.toList()
+        private val LANGUAGE_TOKENS = listOf(
+            "en" to "english|eng|🇬🇧|🇺🇸", "hi" to "hindi|hin|🇮🇳", "ta" to "tamil|tam", "te" to "telugu|tel", "ml" to "malayalam",
+            "kn" to "kannada|kan", "bn" to "bengali|bangla", "mr" to "marathi", "pa" to "punjabi",
+            "es" to "spanish|spa|español|espanol|latino|castellano|🇪🇸|🇲🇽", "fr" to "french|fre|fra|truefrench|vff|vfi|🇫🇷",
+            "de" to "german|ger|deu|🇩🇪", "it" to "italian|ita|🇮🇹", "pt" to "portuguese|por|dublado|🇧🇷|🇵🇹",
+            "ru" to "russian|rus|🇷🇺", "ja" to "japanese|jpn|🇯🇵", "ko" to "korean|kor|🇰🇷", "zh" to "chinese|chi|mandarin|cantonese|🇨🇳|🇭🇰",
+            "ar" to "arabic|ara", "tr" to "turkish|tur",
+        )
+
+        fun detectLanguages(t: String): Set<String> = LANGUAGE_TOKENS.filter { (_, re) ->
+            // Flags are emoji, not words, so they need no boundaries.
+            val (flags, words) = re.split('|').partition { w -> w.any { it.code > 0x2000 } }
+            (words.isNotEmpty() && has(t, "${B}(${words.joinToString("|")})$E")) || flags.any { it in t }
+        }.mapTo(LinkedHashSet()) { it.first }
+
         private fun has(text: String, re: String) = Regex(re, RegexOption.IGNORE_CASE).containsMatchIn(text)
         private const val B = "(?<![a-z0-9])" // word boundary that also treats . _ - as separators
         private const val E = "(?![a-z0-9])"
@@ -123,6 +175,8 @@ data class StreamInfo(
                 resolution, dv, p7, p5,
                 hdr = when { hdr10plus -> "HDR10+"; hlg -> "HLG"; hdr10 -> "HDR10"; else -> null },
                 codec, audio, channels, source, service, size, debrid, cached,
+                languages = detectLanguages(t),
+                multiAudio = has(t, "${B}(multi|dual[ ._-]?audio|multi[ ._-]?audio)$E"),
             )
         }
 

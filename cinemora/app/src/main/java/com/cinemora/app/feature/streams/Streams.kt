@@ -136,6 +136,12 @@ data class StreamsState(
     val notice: String? = null,
     /** Add-on name to show only its streams, or null for all. */
     val filter: String? = null,
+    /** An add-on action (e.g. "Comet Sync") running in the background, by label. */
+    val syncing: String? = null,
+    /** Preferred audio languages, best first; streams are ordered by them within each add-on. */
+    val languages: List<String> = emptyList(),
+    /** One-tap Play is choosing a stream (the list still shows, and the user can take over). */
+    val autoPicking: Boolean = false,
 ) {
     val debridConnected: Boolean get() = debridName != null
 }
@@ -156,15 +162,50 @@ class StreamsViewModel(
     val events = _events.receiveAsFlow()
     private var loadJob: Job? = null
     private var resolveJob: Job? = null
+    private var actionJob: Job? = null
 
     private suspend fun service(): DebridService? = debrid.active(settings.settings.first().preferredDebrid)
 
-    fun open(target: StreamTarget, notice: String? = null) {
+    /** Set by the screen: whether this phone can show Dolby Vision–only files. */
+    var deviceSupportsDolbyVision = false
+    private var autoJob: Job? = null
+
+    /**
+     * One-tap Play: loads the streams, then plays the best match ([StreamPicker]). Waits for every
+     * add-on, or 12 seconds at most, then decides with what has arrived. If nothing fits, the list stays.
+     */
+    fun autoPlay(target: StreamTarget) {
+        open(target, auto = true)
+        autoJob = viewModelScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(12_000) { loadJob?.join() }
+            val st = _state.value
+            if (!st.autoPicking || st.target?.videoId != target.videoId) return@launch
+            val choice = StreamPicker.pick(st.groups, st.languages, st.debridConnected, st.cached, deviceSupportsDolbyVision)
+            if (choice == null) {
+                _state.value = st.copy(autoPicking = false, notice = "No stream matched (1080p, 4K or 720p, ready to play, in your languages). Pick one below.")
+            } else {
+                _state.value = st.copy(autoPicking = false, notice = "Playing " + StreamPicker.describe(choice))
+                pick(choice.stream)
+            }
+        }
+    }
+
+    /** The user took over from one-tap Play. */
+    fun cancelAuto() {
+        autoJob?.cancel()
+        _state.value = _state.value.copy(autoPicking = false)
+    }
+
+    fun open(target: StreamTarget, notice: String? = null, auto: Boolean = false) {
+        autoJob?.cancel()
         loadJob?.cancel()
+        _state.value = _state.value.copy(autoPicking = auto)
         loadJob = viewModelScope.launch {
             val svc = service()
-            _state.value = StreamsState(target = target, debridName = svc?.name, notice = notice,
-                filter = _state.value.filter.takeIf { _state.value.target?.videoId == target.videoId })
+            val langs = settings.settings.first().audioLanguages
+            _state.value = StreamsState(target = target, debridName = svc?.name, notice = notice, languages = langs, autoPicking = auto,
+                filter = _state.value.filter.takeIf { _state.value.target?.videoId == target.videoId },
+                syncing = _state.value.syncing.takeIf { _state.value.target?.videoId == target.videoId })
             val any = addons.addons.first().any { it.entry.enabled && "stream" in it.manifest.resourceNames }
             if (!any) { _state.value = _state.value.copy(hasStreamAddons = false); return@launch }
             var groups = emptyList<AddonStreams>()
@@ -183,7 +224,7 @@ class StreamsViewModel(
     fun refresh() { _state.value.target?.let { open(it) } }
 
     fun close() {
-        loadJob?.cancel(); resolveJob?.cancel()
+        loadJob?.cancel(); resolveJob?.cancel(); actionJob?.cancel(); autoJob?.cancel()
         _state.value = StreamsState()
     }
 
@@ -203,20 +244,24 @@ class StreamsViewModel(
         _state.value = _state.value.copy(resolve = null)
     }
 
-    /** Opens an action entry's URL (it performs e.g. a library sync), then reloads the list. */
+    /**
+     * Opens an action entry's URL (it performs e.g. a library sync) in the background: the list stays
+     * usable, a quiet line says it's running, and the streams reload when it's done.
+     */
     private fun runAction(target: StreamTarget, stream: AddonStream) {
-        resolveJob?.cancel()
-        _state.value = _state.value.copy(resolve = ResolveState.Working("${stream.label.ifEmpty { "Running" }}…"))
-        resolveJob = viewModelScope.launch {
+        if (actionJob?.isActive == true) return
+        val label = stream.description?.lineSequence()?.firstOrNull()?.trim()?.trimEnd('.', '…')?.ifEmpty { null } ?: stream.label.ifEmpty { "Syncing" }
+        _state.value = _state.value.copy(syncing = label, notice = null)
+        actionJob = viewModelScope.launch {
             try {
                 addons.triggerAction(stream.url!!)
                 kotlinx.coroutines.delay(4000) // the add-on needs a moment before its list reflects the sync
-                _state.value = _state.value.copy(resolve = null)
-                open(target, notice = "Synced. The list has been refreshed.")
+                _state.value = _state.value.copy(syncing = null)
+                if (_state.value.target?.videoId == target.videoId) open(target, notice = "$label: done. The list has been refreshed.")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(resolve = ResolveState.Failed("${stream.addonName} didn't respond: ${e.message ?: "network error"}"))
+                _state.value = _state.value.copy(syncing = null, notice = "${stream.addonName} didn't respond: ${e.message ?: "network error"}")
             }
         }
     }
@@ -286,6 +331,7 @@ fun StreamsContent(
     onManageAddons: () -> Unit,
     onConnectDebrid: () -> Unit,
     deviceSupportsDolbyVision: Boolean = false,
+    onCancelAuto: () -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     val target = state.target ?: return
@@ -307,6 +353,29 @@ fun StreamsContent(
                         selected = state.filter == name, onClick = { onFilter(if (state.filter == name) null else name) },
                         label = { Text(if (count > 0) "$name  $count" else name, maxLines = 1) },
                     )
+                }
+            }
+        }
+        if (state.autoPicking) {
+            item {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .background(c.primary.copy(alpha = 0.12f)).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = c.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Choosing the best stream…", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = onCancelAuto) { Text("Choose myself") }
+                }
+            }
+        }
+        if (state.syncing != null) {
+            item {
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = c.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${state.syncing}… in the background", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 }
             }
         }
@@ -362,7 +431,11 @@ fun StreamsContent(
                     }
                 }
             }
-            items(g.streams.filter { !it.isAction }) { s -> StreamCard(s, state, deviceSupportsDolbyVision) { onPick(s) } }
+            val ordered = g.streams.filter { !it.isAction }.let { list ->
+                if (state.languages.isEmpty()) list
+                else list.sortedBy { StreamInfo.parse(it.name, it.description, it.filename).languageRank(state.languages) }
+            }
+            items(ordered) { s -> StreamCard(s, state, deviceSupportsDolbyVision) { onPick(s) } }
             if (g.loading && g.streams.isEmpty()) items(2, key = { "sk-" + g.addonName + it }) { StreamSkeleton() }
         }
     }
@@ -445,6 +518,7 @@ private fun BadgeChip(b: Badge) {
         BadgeKind.Hdr -> if (p.dark) Color(0xFFE2B07A) else Color(0xFF9A6326)
         BadgeKind.Warning -> p.error
         BadgeKind.Service -> p.success
+        BadgeKind.Language -> if (p.dark) Color(0xFF8CC7C0) else Color(0xFF2F7069)
         else -> p.textSecondary
     }
     Text(

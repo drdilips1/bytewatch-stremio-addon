@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,8 +43,14 @@ fun Artwork(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     showFallbackText: Boolean = true,
+    /** Pixel width to request from hosts that can resize, 0 for as-is. */
+    requestWidth: Int = 0,
 ) {
     var shown by remember(url) { mutableStateOf(false) }
+    // A failed image is tried again a couple of times (flaky mobile data), then the placeholder stays.
+    var attempt by remember(url) { mutableStateOf(0) }
+    val model = remember(url, requestWidth) { ImageUrls.sized(url, requestWidth) }
+    val retry = remember(url) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(280), label = "artwork")
     Box(modifier.background(placeholderBrush(fallbackText)), contentAlignment = Alignment.Center) {
         if (showFallbackText) {
@@ -56,15 +64,21 @@ fun Artwork(
                 modifier = Modifier.padding(12.dp),
             )
         }
-        if (url != null) {
+        if (model != null) key(model, attempt) {
             AsyncImage(
-                model = url,
+                model = model,
                 contentDescription = null,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
                 onSuccess = { shown = true },
-                onError = { e -> Log.w("Artwork", "Image failed: $url", e.result.throwable) },
+                onError = { e ->
+                    Log.w("Artwork", "Image failed: $model", e.result.throwable)
+                    if (attempt < 2) retry.value = true
+                },
             )
+        }
+        LaunchedEffect(retry.value) {
+            if (retry.value) { kotlinx.coroutines.delay(1500L * (attempt + 1)); retry.value = false; attempt++ }
         }
     }
 }

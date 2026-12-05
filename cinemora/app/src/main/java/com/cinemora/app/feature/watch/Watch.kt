@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -95,6 +97,10 @@ fun WatchContent(
     onPlay: (Playable) -> Unit,
     onRemove: (String) -> Unit,
     onDiscover: () -> Unit,
+    jellyfinStatus: String? = null,
+    playlistCount: Int = 0,
+    onJellyfin: () -> Unit = {},
+    onPlaylists: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val context = LocalContext.current
@@ -112,6 +118,12 @@ fun WatchContent(
             Row(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
                 ActionTile(Icons.Filled.PlayArrow, "Open a video", "From this device", Modifier.weight(1f)) { picker.launch(arrayOf("video/*")) }
                 ActionTile(Icons.Filled.Add, "Play a link", "MP4, MKV, HLS…", Modifier.weight(1f)) { linkDialog = true }
+            }
+        }
+        item {
+            Row(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                ActionTile(Icons.Filled.Home, "Jellyfin", jellyfinStatus ?: "Your own server", Modifier.weight(1f), onJellyfin)
+                ActionTile(Icons.AutoMirrored.Filled.List, "Playlists", if (playlistCount == 0) "M3U / M3U8" else "$playlistCount saved", Modifier.weight(1f), onPlaylists)
             }
         }
         if (state.continueWatching.isNotEmpty()) {

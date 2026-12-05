@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ data class BrowseSpec(val type: TitleType, val kind: String, val value: String) 
             "decade" -> "${type.label} of the ${value}s"
             "mood" -> Mood.entries.firstOrNull { it.name == value }?.title ?: value
             "addon" -> AddonCatalog.keyParts(value)?.first() ?: "Add-on"
+            "provider" -> value.split('|').let { p -> listOfNotNull(p.getOrNull(3), p.getOrNull(2)?.ifBlank { null }, type.label).joinToString(" ") }
             "language" -> "${Tmdb.LANGUAGES.firstOrNull { it.first == value }?.second ?: value} ${type.label}"
             else -> "$value ${type.label}"
         }
@@ -100,7 +102,7 @@ class BrowsePager(
     private val addonCatalog: AddonCatalog? = if (spec.kind == "addon") AddonCatalog.keyParts(spec.value)?.let { (name, id, type, url) ->
         AddonCatalog(url, "", TitleType.from(type), id, name, supportsSkip = true)
     } else null
-    private val feeds = if (addonCatalog != null || spec.kind == "language") listOf(Feed.Popular(spec.type)) else spec.feeds()
+    private val feeds = if (addonCatalog != null || spec.kind == "language" || spec.kind == "provider") listOf(Feed.Popular(spec.type)) else spec.feeds()
     private var tmdbPage = 0
     private val skips = IntArray(feeds.size)
     private val exhausted = BooleanArray(feeds.size)
@@ -118,6 +120,11 @@ class BrowsePager(
                             when {
                                 exhausted[i] -> emptyList()
                                 addonCatalog != null && addons != null -> addons.catalogPage(addonCatalog, skips[i])
+                                spec.kind == "provider" -> {
+                                    val p = spec.value.split('|')
+                                    (tmdb ?: throw IllegalStateException("Add your TMDB key in Settings → Metadata"))
+                                        .byProvider(spec.type, p[0].toInt(), p[1], tmdbPage + 1, p.getOrNull(2)?.ifBlank { null }).also { tmdbPage++ }
+                                }
                                 spec.kind == "language" -> (tmdb ?: throw IllegalStateException("Add your TMDB key in Settings → Metadata"))
                                     .byLanguage(spec.type, spec.value, tmdbPage + 1).also { tmdbPage++ }
                                 else -> metadata.feed(feeds[i], skips[i])
@@ -176,6 +183,7 @@ fun BrowseContent(
         derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 9 }
     }
     LaunchedEffect(nearEnd, state.items.size) { if (nearEnd && state.items.isNotEmpty()) onLoadMore() }
+    PrefetchPosters(state.items)
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(s.poster - 14.dp),
@@ -204,5 +212,25 @@ fun BrowseContent(
         if (!state.loading && state.error == null && state.items.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.Search, "Nothing here yet", "Try another genre or decade.") }
         }
+    }
+}
+
+/**
+ * Starts downloading covers as soon as a page of results arrives, at the size the grid shows them,
+ * so they're usually ready by the time they scroll into view.
+ */
+@Composable
+fun PrefetchPosters(items: List<Title>) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var done by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(items.size) {
+        if (items.size < done) done = 0
+        val loader = coil3.SingletonImageLoader.get(context)
+        items.drop(done).forEach { t ->
+            com.cinemora.app.core.design.components.ImageUrls.sized(t.poster, com.cinemora.app.core.design.components.ImageUrls.POSTER)?.let {
+                loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).build())
+            }
+        }
+        done = items.size
     }
 }

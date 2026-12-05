@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -88,6 +89,7 @@ class SettingsViewModel(
     }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setThemeMode(m) } }
     fun setAccent(a: Accent) { viewModelScope.launch { settings.setAccent(a) } }
+    fun setAudioLanguages(codes: List<String>) { viewModelScope.launch { settings.setAudioLanguages(codes) } }
     fun setTrailerBackdrops(on: Boolean) { viewModelScope.launch { settings.setTrailerBackdrops(on) } }
     fun setPreferredDebrid(id: String) { viewModelScope.launch { settings.setPreferredDebrid(id) } }
     fun setSubtitles(st: SubtitleStyle) { viewModelScope.launch { settings.setSubtitleStyle(st) } }
@@ -128,7 +130,10 @@ fun SettingsContent(
     onSubtitles: (SubtitleStyle) -> Unit = {},
     tmdbConnected: Boolean = false,
     onTmdb: () -> Unit = {},
+    mdbListConnected: Boolean = false,
+    onMdbList: () -> Unit = {},
     onTrailerBackdrops: (Boolean) -> Unit = {},
+    onAudioLanguages: (List<String>) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -181,6 +186,19 @@ fun SettingsContent(
             }
         }
         item {
+            SettingsCard("Language") {
+                val langs = state.audioLanguages
+                LanguageRow("Preferred audio", "Streams in this language come first, and the player starts with it", langs.getOrNull(0) ?: "en") { code ->
+                    onAudioLanguages(listOf(code) + langs.drop(1).filter { it != code })
+                }
+                Divider()
+                LanguageRow("Dubbed fallback", "Used when there's no audio in the preferred language", langs.getOrNull(1), allowNone = true) { code ->
+                    val first = langs.getOrNull(0) ?: "en"
+                    onAudioLanguages(listOfNotNull(first, code.takeIf { it.isNotEmpty() && it != first }))
+                }
+            }
+        }
+        item {
             val st = state.subtitles
             SettingsCard("Subtitles") {
                 Label("Size")
@@ -195,6 +213,8 @@ fun SettingsContent(
         item {
             SettingsCard("Metadata") {
                 NavRow("TMDB", if (tmdbConnected) "Connected · cast, recommendations, languages" else "Add your own key for cast, recommendations and more", onTmdb)
+                Divider()
+                NavRow("MDBList ratings", if (mdbListConnected) "Connected · Rotten Tomatoes, Metacritic, Letterboxd and more" else "Add your own key for more rating sites", onMdbList)
                 Divider()
                 Row(Modifier.padding(16.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -225,6 +245,9 @@ fun SettingsContent(
         }
         item {
             SettingsCard("Diagnostics") {
+                com.cinemora.app.core.design.components.TrailerLog.last?.let { log ->
+                    Text("Last trailer: $log", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
                 Row(Modifier.fillMaxWidth().clickable(onClick = onTestImages).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Test image loading", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
@@ -356,5 +379,33 @@ private fun Swatch(accent: Accent, selected: Boolean, onClick: () -> Unit) {
         ) { if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(18.dp)) }
         Spacer(Modifier.height(4.dp))
         Text(accent.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A setting row that opens a list of languages. */
+@Composable
+private fun LanguageRow(title: String, subtitle: String, selected: String?, allowNone: Boolean = false, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val names = com.cinemora.app.core.data.addons.StreamInfo.LANGUAGE_NAMES
+    Box {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(selected?.let { names[it] ?: it } ?: "None", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        androidx.compose.material3.DropdownMenu(open, { open = false }, Modifier.heightIn(max = 380.dp)) {
+            if (allowNone) androidx.compose.material3.DropdownMenuItem(text = { Text("None") }, onClick = { open = false; onSelect("") })
+            names.forEach { (code, name) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(name, color = if (code == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
+                    onClick = { open = false; onSelect(code) },
+                )
+            }
+        }
     }
 }

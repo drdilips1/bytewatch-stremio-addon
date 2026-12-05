@@ -5,7 +5,10 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +23,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+/** What happened with the last background trailer, shown in Settings → Diagnostics. */
+object TrailerLog {
+    var last by mutableStateOf<String?>(null)
+}
+
+/** Android's reserved host for app-served pages: gives the player a real https origin and referrer, which YouTube requires. */
+private const val HOST = "https://appassets.androidplatform.net"
+
 /** YouTube video ids are short and URL-safe; anything else is refused before it reaches the page. */
 private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{6,20}")
 
@@ -30,7 +41,7 @@ private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{6,20}")
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun TrailerBackdrop(youtubeId: String, muted: Boolean, onPlaying: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun TrailerBackdrop(youtubeId: String, muted: Boolean, onPlaying: (Boolean) -> Unit, modifier: Modifier = Modifier, alpha: Float = 1f) {
     if (!YOUTUBE_ID.matches(youtubeId)) return
     val playing by rememberUpdatedState(onPlaying)
     var view by remember { mutableStateOf<WebView?>(null) }
@@ -63,15 +74,39 @@ fun TrailerBackdrop(youtubeId: String, muted: Boolean, onPlaying: (Boolean) -> U
                 settings.mediaPlaybackRequiresUserGesture = false
                 settings.domStorageEnabled = true
                 webChromeClient = WebChromeClient()
+                val html = page(youtubeId)
+                webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        if (request.url.toString().startsWith("$HOST/trailer")) {
+                            WebResourceResponse("text/html", "utf-8", html.byteInputStream())
+                        } else null
+                }
                 val main = Handler(Looper.getMainLooper())
                 addJavascriptInterface(object {
-                    @JavascriptInterface fun state(s: Int) { main.post { playing(s == 1 || s == 3) } }
-                    @JavascriptInterface fun failed() { main.post { playing(false) } }
+                    @JavascriptInterface fun state(s: Int) {
+                        main.post {
+                            if (s == 1) TrailerLog.last = "Playing ($youtubeId)"
+                            playing(s == 1 || s == 3)
+                        }
+                    }
+                    @JavascriptInterface fun failed(code: String) {
+                        main.post {
+                            TrailerLog.last = when (code) {
+                                "101", "150" -> "The trailer's owner doesn't allow it inside apps (YouTube $code)"
+                                "153" -> "YouTube refused the player setup (153)"
+                                "load" -> "Couldn't reach YouTube"
+                                else -> "YouTube error $code"
+                            }
+                            playing(false)
+                        }
+                    }
                 }, "Bridge")
-                loadDataWithBaseURL("https://www.youtube.com", page(youtubeId), "text/html", "utf-8", null)
+                TrailerLog.last = "Loading ($youtubeId)"
+                loadUrl("$HOST/trailer.html")
                 view = this
             }
         },
+        update = { it.alpha = alpha },
         onRelease = { w ->
             playing(false)
             w.stopLoading()
@@ -92,15 +127,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000}
 var player;var started=false;
 function onYouTubeIframeAPIReady(){
  player=new YT.Player('p',{videoId:'$id',
-  playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,loop:1,playlist:'$id'},
+  playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,loop:1,playlist:'$id',origin:'$HOST',widget_referrer:'$HOST'},
   events:{
    onReady:function(e){e.target.mute();e.target.playVideo();},
    onStateChange:function(e){if(e.data==1)started=true;Bridge.state(started?e.data:-1);},
-   onError:function(){Bridge.failed();}
+   onError:function(e){Bridge.failed(String(e.data));}
   }});
 }
 function setMuted(m){if(!player||!player.mute)return;if(m){player.mute();}else{player.unMute();player.setVolume(100);}}
 </script>
-<script src="https://www.youtube.com/iframe_api" onerror="Bridge.failed()"></script>
+<script src="https://www.youtube.com/iframe_api" onerror="Bridge.failed('load')"></script>
 </body></html>
 """

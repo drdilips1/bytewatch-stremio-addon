@@ -97,7 +97,7 @@ fun ProgressPosterCard(
     val c = MaterialTheme.colorScheme
     Column(modifier.width(width).pressable(onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)) {
-            Artwork(poster, name, Modifier.fillMaxSize())
+            Artwork(poster, name, Modifier.fillMaxSize(), requestWidth = ImageUrls.POSTER)
             if (tag != null) {
                 Text(
                     tag, style = MaterialTheme.typography.labelMedium, color = Color.White,

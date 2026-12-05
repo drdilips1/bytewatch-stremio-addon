@@ -61,6 +61,7 @@ fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier,
         Artwork(
             url = title.poster,
             fallbackText = title.name,
+            requestWidth = ImageUrls.POSTER,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
@@ -135,7 +136,7 @@ fun BackdropCard(title: Title, label: String?, onClick: () -> Unit, modifier: Mo
             .clip(MaterialTheme.shapes.large)
             .pressable(onClick),
     ) {
-        Artwork(title.background ?: title.poster, title.name, Modifier.fillMaxSize(), showFallbackText = false)
+        Artwork(title.background ?: title.poster, title.name, Modifier.fillMaxSize(), showFallbackText = false, requestWidth = 780)
         Box(
             Modifier
                 .fillMaxSize()

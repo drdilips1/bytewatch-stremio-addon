@@ -1,5 +1,8 @@
 package com.cinemora.app.feature.details
 
+import com.cinemora.app.core.data.metadata.ExternalRating
+import com.cinemora.app.core.data.metadata.MdbList
+import com.cinemora.app.core.data.metadata.RatingSource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +33,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +45,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +59,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
@@ -122,6 +128,8 @@ data class DetailsState(
     val watched: Set<Pair<Int, Int>> = emptySet(),
     /** What the main button plays: resume, next or first episode. */
     val nextUp: NextUp.Pick? = null,
+    /** Scores from rating sites via MDBList (only with a key). */
+    val ratings: List<ExternalRating> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -133,6 +141,7 @@ class DetailsViewModel(
     private val addons: AddonRepository? = null,
     private val tmdb: Tmdb? = null,
     private val playback: PlaybackRepository? = null,
+    private val mdbList: MdbList? = null,
 ) : ViewModel() {
     private val loaded = MutableStateFlow(DetailsState())
     /** Ids from TMDB ("tmdb:movie:603") become IMDb ids once resolved, so library and playback use one key. */
@@ -156,8 +165,18 @@ class DetailsViewModel(
                 loaded.value = DetailsState(loading = false, error = e.message ?: "Network error"); return@launch
             }
             loaded.value = DetailsState(loading = false, details = details)
-            loadExtras(details)
+            coroutineScope {
+                launch { loadRatings() }
+                loadExtras(details)
+            }
         }
+    }
+
+    private suspend fun loadRatings() {
+        val api = mdbList?.takeIf { it.isConnected } ?: return
+        val rid = resolvedId.value.takeIf { it.startsWith("tt") } ?: return
+        val list = runCatching { api.ratings(type, rid) }.getOrDefault(emptyList())
+        loaded.value = loaded.value.copy(ratings = list)
     }
 
     /** Cinemeta knows IMDb ids; titles from add-on catalogs (e.g. kitsu:…) get details from the add-on itself. */
@@ -222,6 +241,8 @@ fun DetailsContent(
     onGenre: (TitleType, String) -> Unit,
     onTrailer: (String) -> Unit,
     onPlay: (StreamTarget) -> Unit = {},
+    /** Opens the full list of sources to choose from by hand. */
+    onSources: (StreamTarget) -> Unit = {},
     onPerson: (Int) -> Unit = {},
     onOpen: (Title) -> Unit = {},
     onToggleWatched: (Episode) -> Unit = {},
@@ -264,9 +285,15 @@ fun DetailsContent(
                                 t.genres.take(2).joinToString(" / ").ifBlank { null },
                             ).joinToString("  ·  ")
                             Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (imdb != null || tmdbScore != null) {
+                            val scores = state.ratings.ifEmpty {
+                                listOfNotNull(
+                                    imdb?.let { ExternalRating(RatingSource.Imdb, it, "%.1f".format(it)) },
+                                    tmdbScore?.let { ExternalRating(RatingSource.Tmdb, it, "${(it * 10).roundToInt()}%") },
+                                )
+                            }
+                            if (scores.isNotEmpty()) {
                                 Spacer(Modifier.height(10.dp))
-                                RatingBadges(imdb, tmdbScore)
+                                RatingBadges(scores)
                             }
                             Spacer(Modifier.height(20.dp))
                             val haptics = LocalHapticFeedback.current
@@ -294,6 +321,7 @@ fun DetailsContent(
                                         )
                                     }
                                 }
+                                if (playTarget != null) RoundIcon(Icons.AutoMirrored.Filled.List, "All sources") { onSources(playTarget) }
                                 val inList = state.entry?.watchlist == true
                                 RoundIcon(
                                     if (inList) Icons.Filled.Check else Icons.Filled.Add,
@@ -319,13 +347,16 @@ fun DetailsContent(
                                 }
                             }
                             val ex = state.extras
-                            if (ex == null || ex.crew.isEmpty()) {
-                                Credits("Director", d.directors)
-                                Credits("Writers", d.writers)
+                            val crew = if (ex != null && ex.crew.isNotEmpty()) {
+                                // One box per person, with all their jobs ("Director · Writer").
+                                ex.crew.groupBy { it.id }.values.map { jobs -> CrewItem(jobs.mapNotNull { it.role }.distinct().joinToString(" · "), jobs.first().name, jobs.first().id) }
                             } else {
-                                ex.crew.groupBy { it.role ?: "" }.forEach { (role, people) -> Credits(role, people.map { it.name }) }
+                                d.directors.map { CrewItem("Director", it, null) } + d.writers.take(4).map { CrewItem("Writer", it, null) }
+                            } + if (ex == null || ex.cast.isEmpty()) d.cast.take(6).map { CrewItem("Starring", it, null) } else emptyList()
+                            if (crew.isNotEmpty()) {
+                                Spacer(Modifier.height(20.dp))
+                                CrewGrid(crew, onPerson)
                             }
-                            if (ex == null || ex.cast.isEmpty()) Credits("Starring", d.cast)
                         }
                     }
                     val ex = state.extras
@@ -366,37 +397,88 @@ private fun Backdrop(title: Title?, sharedKey: String?, trailerId: String?, mute
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val h = if (maxWidth > 600.dp) (maxWidth * 0.45f).coerceAtMost(520.dp) else (maxWidth * 0.95f).coerceIn(320.dp, 460.dp)
         // The artwork (and trailer) fade out at the bottom into the glowing page behind.
-        Box(Modifier.fillMaxWidth().height(h).sharedArt(sharedKey).fadeOutBottom(0.5f)) {
-            if (title != null) Artwork(title.background ?: title.poster, title.name, Modifier.fillMaxSize(), showFallbackText = false)
-            else Shimmer(Modifier.fillMaxSize())
+        Box(Modifier.fillMaxWidth().height(h).sharedArt(sharedKey)) {
+            Box(Modifier.fillMaxSize().fadeOutBottom(0.5f)) {
+                if (title != null) Artwork(title.background ?: title.poster, title.name, Modifier.fillMaxSize(), showFallbackText = false)
+                else Shimmer(Modifier.fillMaxSize())
+            }
             if (trailerId != null) {
+                // Drawn as a plain view (video surfaces don't survive offscreen masks), softened at its lower edge instead.
                 val alpha by animateFloatAsState(if (trailerPlaying) 1f else 0f, tween(800), label = "trailer")
-                TrailerBackdrop(trailerId, muted, onTrailerPlaying, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
+                val bg = MaterialTheme.colorScheme.background
+                Box(Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
+                    TrailerBackdrop(trailerId, muted, onTrailerPlaying, Modifier.fillMaxSize(), alpha)
+                    Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to bg.copy(alpha = 0.9f))))
+                }
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.25f to Color.Transparent)))
         }
     }
 }
 
-/** IMDb and TMDB scores, each in its own colours. Other services need their own keys and aren't shown. */
+/** Each rating site's score in that site's own colours. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RatingBadges(imdb: Double?, tmdb: Double?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (imdb != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "IMDb", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = Color.Black,
-                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFF5C518)).padding(horizontal = 5.dp, vertical = 1.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text("%.1f".format(imdb), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFFF5C518))
+private fun RatingBadges(scores: List<ExternalRating>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        scores.forEach { r ->
+            val (label, labelBg, labelInk, valueInk) = ratingStyle(r)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = labelInk,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(labelBg).padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(r.display, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = valueInk)
+            }
         }
-        if (tmdb != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "TMDB", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold, brush = Brush.horizontalGradient(listOf(Color(0xFF90CEA1), Color(0xFF01B4E4)))),
-                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFF0D253F)).padding(horizontal = 5.dp, vertical = 1.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text("${(tmdb * 10).roundToInt()}%", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFF01B4E4))
+    }
+}
+
+private data class RatingStyle(val label: String, val labelBg: Color, val labelInk: Color, val valueInk: Color)
+
+private fun ratingStyle(r: ExternalRating): RatingStyle = when (r.source) {
+    RatingSource.Imdb -> RatingStyle("IMDb", Color(0xFFF5C518), Color.Black, Color(0xFFF5C518))
+    RatingSource.Tmdb -> RatingStyle("TMDB", Color(0xFF0D253F), Color(0xFF01B4E4), Color(0xFF01B4E4))
+    RatingSource.Tomatoes -> {
+        val fresh = (if (r.value <= 10) r.value * 10 else r.value) >= 60
+        RatingStyle(if (fresh) "Fresh" else "Rotten", Color(0xFFFA320A), Color.White, if (fresh) Color(0xFFFA5A3C) else Color(0xFF7FB800))
+    }
+    RatingSource.Audience -> RatingStyle("Audience", Color(0xFFFFB400), Color.Black, Color(0xFFFFB400))
+    RatingSource.Metacritic -> {
+        val c = when { r.value >= 61 -> Color(0xFF66CC33); r.value >= 40 -> Color(0xFFFFCC33); else -> Color(0xFFFF4C4C) }
+        RatingStyle("Metacritic", c, Color.Black, c)
+    }
+    RatingSource.Letterboxd -> RatingStyle("Letterboxd", Color(0xFF14181C), Color(0xFF00E054), Color(0xFF40BCF4))
+    RatingSource.Trakt -> RatingStyle("Trakt", Color(0xFFED1C24), Color.White, Color(0xFFFF5A5F))
+    RatingSource.Mal -> RatingStyle("MAL", Color(0xFF2E51A2), Color.White, Color(0xFF6E8FD8))
+}
+
+private data class CrewItem(val role: String, val name: String, val personId: Int?)
+
+/** Crew in neat outlined boxes, two (or more on wide screens) to a row; with TMDB, each opens the person's page. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CrewGrid(items: List<CrewItem>, onPerson: (Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 10.dp
+        val columns = (maxWidth / 170.dp).toInt().coerceIn(2, 4)
+        val w = (maxWidth - gap * (columns - 1)) / columns
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+            items.forEach { item ->
+                val id = item.personId
+                Column(
+                    Modifier.width(w).clip(MaterialTheme.shapes.small)
+                        .border(1.dp, c.outline.copy(alpha = 0.7f), MaterialTheme.shapes.small)
+                        .then(if (id != null) Modifier.clickable { onPerson(id) } else Modifier)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(item.role.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(3.dp))
+                    Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

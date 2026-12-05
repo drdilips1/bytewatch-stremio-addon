@@ -27,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextOverflow
 import com.cinemora.app.core.data.addons.AddonRepository
+import com.cinemora.app.core.data.metadata.WatchProvider
+import com.cinemora.app.core.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.first
 import com.cinemora.app.core.design.components.ErrorState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -127,11 +130,24 @@ data class DiscoverState(
     /** What the grid below the filters shows. */
     val catalog: CatalogChoice = CatalogChoice.Popular,
     val genre: String? = null,
+    /** Streaming services for [region] (TMDB key only). */
+    val providers: List<WatchProvider> = emptyList(),
+    val region: String = "US",
 ) {
-    /** Cinemeta can narrow its popular and top-rated lists by genre; other catalogs can't. */
-    val genreEnabled: Boolean get() = catalog.kind == "popular" || catalog.kind == "top"
-    val spec: BrowseSpec get() = BrowseSpec(type, catalog.kind, if (genreEnabled) genre.orEmpty() else catalog.value)
+    /** Popular, Top Rated and streaming services can be narrowed by genre; other catalogs can't. */
+    val genreEnabled: Boolean get() = catalog.kind == "popular" || catalog.kind == "top" || catalog.kind == "provider"
+    val spec: BrowseSpec get() = when (catalog.kind) {
+        "provider" -> BrowseSpec(type, "provider", "${catalog.value}|$region|${genre.orEmpty()}|${catalog.label}")
+        else -> BrowseSpec(type, catalog.kind, if (genreEnabled) genre.orEmpty() else catalog.value)
+    }
 }
+
+/** Countries offered for streaming-service lists. */
+val WatchRegions = listOf(
+    "IN" to "India", "US" to "United States", "GB" to "United Kingdom", "CA" to "Canada", "AU" to "Australia",
+    "AE" to "UAE", "SG" to "Singapore", "DE" to "Germany", "FR" to "France", "ES" to "Spain", "IT" to "Italy",
+    "NL" to "Netherlands", "JP" to "Japan", "KR" to "South Korea", "BR" to "Brazil", "MX" to "Mexico",
+)
 
 /** One entry of the catalog menu: a Cinemeta list, a mood, a decade, a language or an add-on catalog. */
 data class CatalogChoice(val kind: String, val value: String, val label: String) {
@@ -147,8 +163,12 @@ class DiscoverViewModel(
     private val metadata: MetadataProvider,
     private val tmdb: Tmdb? = null,
     private val addons: AddonRepository? = null,
+    private val settings: SettingsRepository? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(DiscoverState(languagesAvailable = tmdb?.isConnected == true))
+    private val _state = MutableStateFlow(DiscoverState(
+        languagesAvailable = tmdb?.isConnected == true,
+        region = java.util.Locale.getDefault().country.takeIf { it.length == 2 } ?: "US",
+    ))
     val state: StateFlow<DiscoverState> = _state
     val genres: List<String> get() = metadata.genres
     private val pager = MutableStateFlow(newPager(_state.value.spec))
@@ -165,11 +185,26 @@ class DiscoverViewModel(
     }
 
     fun setCatalog(c: CatalogChoice) = update { it.copy(catalog = c) }
+    fun setRegion(code: String) {
+        update { it.copy(region = code) }
+        viewModelScope.launch { settings?.setWatchRegion(code) }
+    }
+
+    private fun loadProviders() {
+        val api = tmdb?.takeIf { it.isConnected } ?: return
+        val st = _state.value
+        viewModelScope.launch {
+            val list = runCatching { api.providers(st.type, st.region) }.getOrDefault(emptyList())
+            if (_state.value.type == st.type && _state.value.region == st.region) _state.value = _state.value.copy(providers = list)
+        }
+    }
     fun setGenre(g: String?) = update { it.copy(genre = g) }
     fun loadMore() = pager.value.loadMore()
 
     init {
-        tmdb?.let { t -> viewModelScope.launch { t.connected.collect { c -> _state.value = _state.value.copy(languagesAvailable = c) } } }
+        tmdb?.let { t -> viewModelScope.launch { t.connected.collect { c -> _state.value = _state.value.copy(languagesAvailable = c); loadProviders() } } }
+        settings?.let { st -> viewModelScope.launch { st.settings.first().watchRegion?.let { if (it != _state.value.region) { update { s -> s.copy(region = it) } } } } }
+        viewModelScope.launch { _state.map { it.type to it.region }.distinctUntilChanged().collect { loadProviders() } }
         viewModelScope.launch {
             _state.map { it.query.trim() }.distinctUntilChanged().debounce(350).collectLatest { q ->
                 if (q.length < 2) {
@@ -199,7 +234,7 @@ class DiscoverViewModel(
     fun setQuery(q: String) { _state.value = _state.value.copy(query = q) }
     fun setType(t: TitleType) = update { st ->
         // An add-on catalog belongs to one type; switching type goes back to Popular.
-        st.copy(type = t, catalog = if (st.catalog.kind == "addon") CatalogChoice.Popular else st.catalog)
+        st.copy(type = t, catalog = if (st.catalog.kind == "addon") CatalogChoice.Popular else st.catalog, providers = if (t == st.type) st.providers else emptyList())
     }
 }
 
@@ -219,6 +254,7 @@ fun DiscoverContent(
     onOpen: (Title) -> Unit,
     addonCatalogs: List<AddonCatalog> = emptyList(),
     onPerson: (Int) -> Unit = {},
+    onRegion: (String) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
@@ -226,6 +262,7 @@ fun DiscoverContent(
     val grid = rememberLazyGridState()
     val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 9 } }
     LaunchedEffect(nearEnd, results.items.size, searching) { if (!searching && nearEnd && results.items.isNotEmpty()) onLoadMore() }
+    PrefetchPosters(results.items)
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(s.poster - 14.dp),
@@ -267,7 +304,7 @@ fun DiscoverContent(
             Column {
                 Row(Modifier.padding(top = s.lg).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterMenu(state.type.label, TitleType.entries.map { MenuEntry(it.label, it == state.type) { onType(it) } })
-                    FilterMenu(state.catalog.label, catalogEntries(state, addonCatalogs, onCatalog))
+                    FilterMenu(state.catalog.label, catalogEntries(state, addonCatalogs, onCatalog, onRegion))
                     FilterMenu(
                         state.genre?.takeIf { state.genreEnabled } ?: "All genres",
                         listOf(MenuEntry("All genres", state.genre == null) { onGenre(null) }) + genres.map { g -> MenuEntry(g, g == state.genre) { onGenre(g) } },
@@ -302,10 +339,15 @@ private fun Modifier.bleed(side: Dp) = layout { m, cons ->
 
 private class MenuEntry(val label: String, val selected: Boolean, val header: Boolean = false, val onClick: () -> Unit = {})
 
-private fun catalogEntries(state: DiscoverState, addonCatalogs: List<AddonCatalog>, onCatalog: (CatalogChoice) -> Unit): List<MenuEntry> {
+private fun catalogEntries(state: DiscoverState, addonCatalogs: List<AddonCatalog>, onCatalog: (CatalogChoice) -> Unit, onRegion: (String) -> Unit): List<MenuEntry> {
     fun e(choice: CatalogChoice) = MenuEntry(choice.label, choice == state.catalog) { onCatalog(choice) }
     val out = ArrayList<MenuEntry>()
     out += listOf(CatalogChoice.Popular, CatalogChoice.TopRated, CatalogChoice.New).map(::e)
+    if (state.providers.isNotEmpty()) {
+        val regionName = WatchRegions.firstOrNull { it.first == state.region }?.second ?: state.region
+        out += MenuEntry("Streaming services · $regionName", false, header = true)
+        out += state.providers.map { e(CatalogChoice("provider", it.id.toString(), it.name)) }
+    }
     val fromAddons = addonCatalogs.filter { it.type == state.type }
     if (fromAddons.isNotEmpty()) {
         out += MenuEntry("Your add-ons", false, header = true)
@@ -318,6 +360,8 @@ private fun catalogEntries(state: DiscoverState, addonCatalogs: List<AddonCatalo
     if (state.languagesAvailable) {
         out += MenuEntry("Languages", false, header = true)
         out += Tmdb.LANGUAGES.map { (code, name) -> e(CatalogChoice("language", code, name)) }
+        out += MenuEntry("Streaming region", false, header = true)
+        out += WatchRegions.map { (code, name) -> MenuEntry(name, code == state.region) { onRegion(code) } }
     }
     return out
 }

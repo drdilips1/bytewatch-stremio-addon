@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v0.9.0 (redesign, part B: Discover filters, player styling, ambient glow, background trailers, rating badges)._
+_Last updated: v0.10.0 (one-tap Play, language preference, MDBList ratings, streaming services in Discover, crew boxes, faster covers; Phase 4 started: M3U playlists and Jellyfin)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 87, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 96, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -17,6 +17,22 @@ _Last updated: v0.9.0 (redesign, part B: Discover filters, player styling, ambie
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (Obsidian/Midnight/Lumière/Auto, shown as preview tiles) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.10.0: from device feedback, and Phase 4 started
+- **One-tap Play**: Play on the title page, Continue Watching and Up Next now chooses a stream and starts it. It waits up to 12 seconds for add-ons, then picks: instantly playable (cached) first, then your language (English, then English with Hindi audio, then Hindi), then 1080p, then 4K, then 720p. It skips CAM/TS copies, uncached torrents, YouTube or external links, and "DV only" files on phones without Dolby Vision. A banner reads "Choosing the best stream…" with a "Choose myself" button, and the player opens with a note naming the file picked. If nothing qualifies, the full source list opens instead.
+- **All sources**: a round list button next to Play opens the full stream page for choosing manually.
+- **Language preference**: Settings → Language picks the preferred audio language (English by default) and the dubbed fallback (Hindi by default). The stream list is ordered by it, each stream shows a language badge ("Eng + Hin", "Hindi", "Multi audio") when its name says so, and the player selects the preferred audio track when a file has several.
+- **Add-on actions in the background**: Comet Sync and similar add-on actions no longer block the page; a small "…in the background" row shows while they run.
+- **Streaming services in Discover** (needs a TMDB key): the Catalog dropdown lists the services available in your region (Netflix, Prime Video, JioHotstar and others, from TMDB's watch-provider data). Genre works with them. The region defaults to the phone's country (India here) and can be changed from the same menu.
+- **More ratings via MDBList**: with a free MDBList key (Settings → Metadata → MDBList), the title page adds Rotten Tomatoes (critics and audience), Metacritic, Letterboxd, Trakt and MyAnimeList badges in each site's colours. The key is stored encrypted and never logged. Without a key, IMDb and TMDB badges show as before.
+- **Crew boxes**: director, writers and cast are shown as outlined boxes, two to four per row depending on screen width. Tapping one opens that person's filmography (needs a TMDB key; without one the boxes are not tappable).
+- **Covers**: posters are requested at the size they're shown (400 px wide instead of full-size originals, which were several MB each), the next page's posters are fetched ahead while you scroll Discover, and a failed cover retries twice before showing the title text.
+- **Background trailer, second attempt**: the embedded player page now has a proper https origin (YouTube refused the old blank one, which is likely why it never played) and the trailer is drawn above the artwork fade, not under it. Settings → Diagnostics shows the last trailer state or YouTube error code, to help if it still doesn't play.
+- **Phase 4: M3U playlists** (Watch tab → Playlists): add a playlist by address (http or https), browse it by group, search it, and play an entry in the Cinemora player. The playlist list is stored encrypted, since addresses often carry personal tokens. Shows at most 2,000 entries per playlist at a time (search reaches all of them). No EPG/TV guide yet.
+- **Phase 4: Jellyfin** (Watch tab → Jellyfin): sign in with server address, user name and password through Jellyfin's own API. Only the access token is kept (encrypted); the password is not stored. Browse libraries, folders, series, seasons and episodes, and play in the Cinemora player. The token is sent as a header, never in the stream address. If the server rejects the token you are signed out.
+- Tests: 96, all passing (new: M3U parsing, Jellyfin sign-in and browsing against a mock server, MDBList parsing, image sizing, one-tap stream choice, language detection).
+- **Not tested on a device yet**: background trailer, MDBList (its servers can't be reached from the build sandbox, so score scales are based on its documentation), streaming-service catalogs, Jellyfin against a real server.
+- **Not done yet**: Jellyfin watch progress isn't reported back to the server (it's kept in Cinemora's own Continue Watching); Jellyfin Quick Connect; Emby, Plex, SMB and WebDAV (rest of Phase 4).
 
 ## v0.9.0: redesign, part B
 - **Continue Watching covers**: posters now come from each title's metadata (the same source as other rows) instead of a guessed image address, which wasn't loading on the device.
@@ -171,5 +187,4 @@ _Last updated: v0.9.0 (redesign, part B: Discover filters, player styling, ambie
 - Recommendation and person titles use TMDB ids until opened, so their watchlist hearts on Home rows don't match the IMDb-keyed library
 - DV profile 5 files ("DV only") show wrong colours on phones without Dolby Vision (e.g. Galaxy S24 Ultra); they're flagged with a badge, not fixed
 - DV P7 fallback shows the HDR10 base layer only (no DV enhancement), and is unverified on hardware
-- Titles from the catalogue can't be played yet: that needs sources (Phase 4) or debrid (Phase 5)
 - Release builds aren't minified yet (APK about 12 MB); R8 comes in Phase 7

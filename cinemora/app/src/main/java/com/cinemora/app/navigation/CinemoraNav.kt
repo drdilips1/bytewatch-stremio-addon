@@ -164,24 +164,30 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings) }
                 HomeContent(
                     state, padding, open, vm::toggleWatchlist, vm::refresh, onPlay = { play(it.toPlayable()) },
-                    onUpNext = { streamsVm.open(it.target); nav.navigate("streams") },
-                    onWatch = { streamsVm.open(com.cinemora.app.feature.streams.StreamTarget.forMovie(it)); nav.navigate("streams") },
+                    onUpNext = { streamsVm.autoPlay(it.target); nav.navigate("streams") },
+                    onWatch = { streamsVm.autoPlay(com.cinemora.app.feature.streams.StreamTarget.forMovie(it)); nav.navigate("streams") },
                 )
             }
             screen(Tab.Discover.route) {
-                val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb, container.addons) }
+                val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb, container.addons, container.settings) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val results by vm.results.collectAsStateWithLifecycle()
                 val catalogs by container.addons.catalogs.collectAsStateWithLifecycle(emptyList())
                 DiscoverContent(
                     state, results, vm.genres, padding, vm::setQuery, vm::setType, vm::setCatalog, vm::setGenre, vm::loadMore, open, catalogs,
-                    onPerson = { nav.navigate("person/$it") },
+                    onPerson = { nav.navigate("person/$it") }, onRegion = vm::setRegion,
                 )
             }
             screen(Tab.Watch.route) {
                 val vm = viewModel { WatchViewModel(container.playback) }
                 val state by vm.state.collectAsStateWithLifecycle()
-                WatchContent(state, padding, play, vm::remove) { switchTab(nav, Tab.Discover) }
+                val jfServer by container.jellyfin.server.collectAsStateWithLifecycle()
+                val playlists by container.playlists.playlists.collectAsStateWithLifecycle()
+                WatchContent(
+                    state, padding, play, vm::remove, { switchTab(nav, Tab.Discover) },
+                    jellyfinStatus = jfServer?.let { "Connected" }, playlistCount = playlists.size,
+                    onJellyfin = { nav.navigate("jellyfin") }, onPlaylists = { nav.navigate("playlists") },
+                )
             }
             screen(Tab.Library.route) {
                 val vm = viewModel { LibraryViewModel(container.library) }
@@ -195,6 +201,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val account by container.realDebrid.account.collectAsStateWithLifecycle()
                 val tbAccount by container.torBox.account.collectAsStateWithLifecycle()
                 val tmdbConnected by container.tmdb.connected.collectAsStateWithLifecycle()
+                val mdbConnected by container.mdbList.connected.collectAsStateWithLifecycle()
                 val addons by container.addons.addons.collectAsStateWithLifecycle(emptyList())
                 SettingsContent(
                     state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary,
@@ -215,14 +222,17 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onAddons = { nav.navigate("addons") },
                     onSubtitles = vm::setSubtitles,
                     tmdbConnected = tmdbConnected,
+                    mdbListConnected = mdbConnected,
+                    onMdbList = { nav.navigate("mdblist") },
                     onTmdb = { nav.navigate("tmdb") },
                     onTrailerBackdrops = vm::setTrailerBackdrops,
+                    onAudioLanguages = vm::setAudioLanguages,
                 )
             }
             screen("details/{type}/{id}") { e ->
                 val type = TitleType.from(e.arguments?.getString("type").orEmpty())
                 val id = e.arguments?.getString("id").orEmpty()
-                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons, container.tmdb, container.playback) }
+                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons, container.tmdb, container.playback, container.mdbList) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Owned by the details entry so the stream page (pushed on top) can share it.
                 val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings) }
@@ -232,7 +242,8 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onToggleWatchlist = vm::toggleWatchlist, onToggleFavourite = vm::toggleFavourite,
                     onGenre = { t, g -> browse(BrowseSpec(t, "genre", g)) },
                     onTrailer = { yt -> uri.openUri("https://www.youtube.com/watch?v=$yt") },
-                    onPlay = { target -> streamsVm.open(target); nav.navigate("streams") },
+                    onPlay = { target -> streamsVm.autoPlay(target); nav.navigate("streams") },
+                    onSources = { target -> streamsVm.open(target); nav.navigate("streams") },
                     onPerson = { nav.navigate("person/$it") },
                     onOpen = open,
                     onToggleWatched = vm::toggleWatched,
@@ -251,14 +262,38 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val state by vm.state.collectAsStateWithLifecycle()
                 TmdbContent(state, padding, { nav.popBackStack() }, vm::connect, vm::test, vm::remove)
             }
+            screen("jellyfin") {
+                val vm = viewModel { com.cinemora.app.feature.sources.JellyfinViewModel(container.jellyfin) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                androidx.activity.compose.BackHandler(enabled = state.stack.isNotEmpty()) { vm.back() }
+                com.cinemora.app.feature.sources.JellyfinContent(
+                    state, padding, { if (!vm.back()) nav.popBackStack() }, vm::signIn, vm::signOut, vm::openLibrary,
+                    { item -> vm.openItem(item)?.let(play) },
+                )
+            }
+            screen("playlists") {
+                val vm = viewModel { com.cinemora.app.feature.sources.PlaylistsViewModel(container.playlists) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                androidx.activity.compose.BackHandler(enabled = state.open != null) { vm.back() }
+                com.cinemora.app.feature.sources.PlaylistsContent(
+                    state, padding, { if (!vm.back()) nav.popBackStack() }, vm::add, vm::remove, vm::open, vm::setQuery,
+                    { e -> play(vm.playable(e)) },
+                )
+            }
+            screen("mdblist") {
+                val vm = viewModel { com.cinemora.app.feature.settings.MdbListViewModel(container.mdbList) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                com.cinemora.app.feature.settings.MdbListContent(state, padding, { nav.popBackStack() }, vm::connect, vm::test, vm::remove)
+            }
             screen("streams") { e ->
                 val owner = remember(e) { nav.previousBackStackEntry }
                 if (owner == null) { LaunchedEffect(Unit) { nav.popBackStack() }; return@screen }
                 val streamsVm = viewModel(owner) { StreamsViewModel(container.addons, container.debrid, container.settings) }
+                streamsVm.deviceSupportsDolbyVision = DolbyVisionFallbackRenderer.deviceSupportsDolbyVision
                 val streams by streamsVm.state.collectAsStateWithLifecycle()
                 // "Next episode" in the player comes back here and opens that episode's streams (the user still picks one).
                 val playerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-                    if (r.resultCode == PlayerActivity.RESULT_NEXT) streamsVm.state.value.target?.next()?.let { streamsVm.open(it) }
+                    if (r.resultCode == PlayerActivity.RESULT_NEXT) streamsVm.state.value.target?.next()?.let { streamsVm.autoPlay(it) }
                 }
                 LaunchedEffect(streamsVm) {
                     streamsVm.events.collect { ev ->
@@ -276,6 +311,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onManageAddons = { nav.navigate("addons") },
                     onConnectDebrid = { nav.navigate("debrid") },
                     deviceSupportsDolbyVision = DolbyVisionFallbackRenderer.deviceSupportsDolbyVision,
+                    onCancelAuto = streamsVm::cancelAuto,
                 )
             }
             screen("addons") {

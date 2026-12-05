@@ -42,6 +42,9 @@ class AppContainer(context: Context) {
     val debrid = DebridRegistry(listOf(realDebrid, torBox))
     /** Optional: only used once the user adds their own TMDB key. */
     val tmdb = Tmdb(http, secrets)
+    val mdbList = com.cinemora.app.core.data.metadata.MdbList(http, secrets)
+    val playlists = com.cinemora.app.core.data.sources.PlaylistRepository(http, secrets)
+    val jellyfin = com.cinemora.app.core.data.sources.Jellyfin(http, secrets)
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)

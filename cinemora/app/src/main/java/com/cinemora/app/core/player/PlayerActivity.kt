@@ -90,6 +90,7 @@ data class Playable(
 class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private lateinit var playable: Playable
     private lateinit var playerView: PlayerView
+    private var audioLanguages: List<String> = emptyList()
     private lateinit var topBar: View
     private lateinit var indicator: TextView
     private lateinit var unlockButton: ImageButton
@@ -157,7 +158,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             container.settings.settings.map { it.subtitles }.distinctUntilChanged().collect { subtitleStyle = it; applySubtitleStyle(it) }
         }
         lifecycleScope.launch {
-            applySubtitleStyle(container.settings.settings.first().subtitles)
+            val prefs = container.settings.settings.first()
+            applySubtitleStyle(prefs.subtitles)
+            audioLanguages = prefs.audioLanguages
             val saved = container.playback.get(playable.key)
             val start = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
             startPlayback(start)
@@ -330,7 +333,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(20_000)
-            .setDefaultRequestProperties(playable.headers)
+            // Streams from the user's Jellyfin server need its session header, also when resumed from history.
+            .setDefaultRequestProperties(container.jellyfin.headersFor(playable.uri) + playable.headers)
         val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay))
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -338,6 +342,10 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
+        // Start with the preferred audio language (e.g. English, else the Hindi dub); the audio menu can still switch.
+        if (audioLanguages.isNotEmpty()) {
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setPreferredAudioLanguages(*audioLanguages.toTypedArray()).build()
+        }
         player = exo
         playerView.player = exo
         exo.addListener(object : Player.Listener {

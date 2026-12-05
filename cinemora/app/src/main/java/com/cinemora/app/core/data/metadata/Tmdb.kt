@@ -34,6 +34,8 @@ data class TitleCollection(val id: Int, val name: String, val backdrop: String?,
 data class SeasonInfo(val number: Int, val name: String, val poster: String?, val overview: String?, val episodeCount: Int, val airDate: String?)
 
 /** What TMDB adds to a title page on top of the basic details. */
+data class WatchProvider(val id: Int, val name: String, val logo: String?)
+
 data class TmdbExtras(
     val tmdbId: Int,
     val cast: List<Person> = emptyList(),
@@ -201,6 +203,33 @@ class Tmdb(
             "vote_count.gte" to "10", "include_adult" to "false", "page" to page.toString(),
         ).arr("results").mapNotNull { (it as? JsonObject)?.toTitle(type) }
 
+    private val providerCache = HashMap<String, List<WatchProvider>>()
+
+    /** Streaming services TMDB (via JustWatch) knows for a region, most prominent first. */
+    suspend fun providers(type: TitleType, region: String): List<WatchProvider> {
+        val key = "$type:$region"
+        synchronized(providerCache) { providerCache[key] }?.let { return it }
+        val list = get("watch/providers/${path(type)}", "watch_region" to region).arr("results").mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            val id = o.int("provider_id") ?: return@mapNotNull null
+            val priority = o.obj("display_priorities")?.int(region) ?: o.int("display_priority") ?: 999
+            priority to WatchProvider(id, o.str("provider_name") ?: return@mapNotNull null, img(o.str("logo_path"), "w92"))
+        }.sortedBy { it.first }.map { it.second }.distinctBy { it.name }.take(24)
+        synchronized(providerCache) { providerCache[key] = list }
+        return list
+    }
+
+    /** Popular titles available on a streaming service in a region, optionally narrowed by genre. */
+    suspend fun byProvider(type: TitleType, providerId: Int, region: String, page: Int, genre: String? = null): List<Title> {
+        val genreId = genre?.let { GENRES[type]?.get(it) }
+        return get(
+            "discover/${path(type)}", "with_watch_providers" to providerId.toString(), "watch_region" to region,
+            "with_watch_monetization_types" to "flatrate|free|ads", "sort_by" to "popularity.desc",
+            "include_adult" to "false", "page" to page.toString(),
+            *(if (genreId != null) arrayOf("with_genres" to genreId.toString()) else emptyArray()),
+        ).arr("results").mapNotNull { (it as? JsonObject)?.toTitle(type) }
+    }
+
     /** Recommendations for an IMDb-keyed title, for "Because you watched" rows. */
     suspend fun recommendationsFor(type: TitleType, imdbId: String): List<Title> {
         val id = findByImdb(type, imdbId) ?: return emptyList()
@@ -267,6 +296,19 @@ class Tmdb(
     private fun JsonObject.arr(k: String): List<JsonElement> = (this[k] as? JsonArray).orEmpty()
 
     companion object {
+        /** Cinemeta's genre names mapped to TMDB genre ids (series use TMDB's combined TV genres). */
+        val GENRES: Map<TitleType, Map<String, Int>> = mapOf(
+            TitleType.Movie to mapOf(
+                "Action" to 28, "Adventure" to 12, "Animation" to 16, "Comedy" to 35, "Crime" to 80, "Documentary" to 99,
+                "Drama" to 18, "Family" to 10751, "Fantasy" to 14, "History" to 36, "Horror" to 27, "Mystery" to 9648,
+                "Romance" to 10749, "Sci-Fi" to 878, "Thriller" to 53, "War" to 10752, "Western" to 37,
+            ),
+            TitleType.Series to mapOf(
+                "Action" to 10759, "Adventure" to 10759, "Animation" to 16, "Comedy" to 35, "Crime" to 80, "Documentary" to 99,
+                "Drama" to 18, "Family" to 10751, "Fantasy" to 10765, "Sci-Fi" to 10765, "Mystery" to 9648, "War" to 10768,
+                "Western" to 37,
+            ),
+        )
         private const val K_KEY = "tmdb_key"
         private val KEY_JOBS = listOf("Director", "Screenplay", "Writer", "Novel", "Original Music Composer", "Director of Photography")
 

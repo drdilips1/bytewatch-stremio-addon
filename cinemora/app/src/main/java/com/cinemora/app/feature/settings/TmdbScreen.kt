@@ -68,8 +68,56 @@ class TmdbViewModel(private val tmdb: Tmdb) : ViewModel() {
     fun remove() { tmdb.signOut(); local.value = TmdbState() }
 }
 
+class MdbListViewModel(private val mdb: com.cinemora.app.core.data.metadata.MdbList) : ViewModel() {
+    private val local = MutableStateFlow(TmdbState())
+    val state: StateFlow<TmdbState> = combine(mdb.connected, local) { c, l -> l.copy(connected = c) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TmdbState(connected = mdb.isConnected))
+
+    fun connect(key: String) {
+        local.value = TmdbState(busy = true)
+        viewModelScope.launch {
+            local.value = try { mdb.connect(key); TmdbState(message = "Key accepted") } catch (e: Exception) { TmdbState(error = e.message ?: "Couldn't check the key") }
+        }
+    }
+
+    fun test() {
+        local.value = TmdbState(busy = true)
+        viewModelScope.launch {
+            local.value = try {
+                val r = mdb.ratings(com.cinemora.app.core.model.TitleType.Movie, "tt0133093")
+                TmdbState(message = if (r.isEmpty()) "The key works" else "The key works: " + r.joinToString(" · ") { "${it.source.label} ${it.display}" })
+            } catch (e: Exception) { TmdbState(error = e.message ?: "The key didn't work") }
+        }
+    }
+
+    fun remove() { mdb.signOut(); local.value = TmdbState() }
+}
+
 @Composable
-fun TmdbContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> Unit, onConnect: (String) -> Unit, onTest: () -> Unit, onRemove: () -> Unit) {
+fun TmdbContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> Unit, onConnect: (String) -> Unit, onTest: () -> Unit, onRemove: () -> Unit) =
+    ApiKeyContent(
+        "TMDB", state, contentPadding, onBack, onConnect, onTest, onRemove,
+        connectedText = "Stored encrypted on this device. Cast, recommendations, collections, episode details, streaming services and language browsing are on.",
+        intro = "Create a free account at themoviedb.org, then open Settings → API and copy the API key or the read access token. It's checked with TMDB, then stored encrypted on this device.",
+        placeholder = "API key or read access token",
+        footer = "Without a key Cinemora keeps using Cinemeta for artwork and details. This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    )
+
+@Composable
+fun MdbListContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> Unit, onConnect: (String) -> Unit, onTest: () -> Unit, onRemove: () -> Unit) =
+    ApiKeyContent(
+        "MDBList", state, contentPadding, onBack, onConnect, onTest, onRemove,
+        connectedText = "Stored encrypted on this device. Title pages show scores from Rotten Tomatoes, Metacritic, Letterboxd, Trakt and MyAnimeList where they exist.",
+        intro = "Sign in at mdblist.com (free), open Preferences, and copy your API key. It's checked with MDBList, then stored encrypted on this device. The free plan allows a limited number of lookups a day.",
+        placeholder = "MDBList API key",
+        footer = "Without a key, title pages show IMDb and TMDB scores only. Cinemora is not affiliated with MDBList or the rating sites.",
+    )
+
+@Composable
+private fun ApiKeyContent(
+    name: String, state: TmdbState, contentPadding: PaddingValues, onBack: () -> Unit, onConnect: (String) -> Unit, onTest: () -> Unit, onRemove: () -> Unit,
+    connectedText: String, intro: String, placeholder: String, footer: String,
+) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
     LazyColumn(
@@ -77,13 +125,13 @@ fun TmdbContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> U
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
         verticalArrangement = Arrangement.spacedBy(s.lg),
     ) {
-        item { BackHeader("TMDB", onBack) }
+        item { BackHeader(name, onBack) }
         item {
             if (state.connected) {
                 SettingsCard("Your key") {
                     Column(Modifier.padding(16.dp)) {
                         Text("Connected", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
-                        Text("Stored encrypted on this device. Cast, recommendations, collections, episode details and language browsing are on.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        Text(connectedText, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                         Spacer(Modifier.height(12.dp))
                         if (state.busy) CircularProgressIndicator(Modifier.size(24.dp)) else OutlinedButton(onClick = onTest) { Text("Test key") }
                         Feedback(state)
@@ -96,13 +144,13 @@ fun TmdbContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> U
                 SettingsCard("Add your key") {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            "Create a free account at themoviedb.org, then open Settings → API and copy the API key or the read access token. It's checked with TMDB, then stored encrypted on this device.",
+                            intro,
                             style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
                         OutlinedTextField(
                             key, { key = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("API key or read access token") },
+                            placeholder = { Text(placeholder) },
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                         )
@@ -116,7 +164,7 @@ fun TmdbContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> U
         }
         item {
             Text(
-                "Without a key Cinemora keeps using Cinemeta for artwork and details. This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                footer,
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = s.screen + 4.dp),
             )
