@@ -68,7 +68,38 @@ class SettingsViewModel(
     private val library: LibraryRepository,
     private val playback: PlaybackRepository,
     private val http: OkHttpClient,
+    private val backup: com.cinemora.app.core.data.sync.Backup? = null,
 ) : ViewModel() {
+    /** The last backup or restore result, shown once. */
+    val backupMessage = MutableStateFlow<String?>(null)
+
+    fun backupTo(resolver: android.content.ContentResolver, uri: android.net.Uri, includeAddresses: Boolean) {
+        val b = backup ?: return
+        viewModelScope.launch {
+            backupMessage.value = try {
+                val text = b.export(includeAddresses)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    resolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error("Couldn't open the file")
+                }
+                "Backup saved. Keep it somewhere safe" + if (includeAddresses) ": it includes add-on and playlist addresses, which can contain your keys." else "."
+            } catch (e: Exception) { "Couldn't save the backup: ${e.message ?: "unknown error"}" }
+        }
+    }
+
+    fun restoreFrom(resolver: android.content.ContentResolver, uri: android.net.Uri) {
+        val b = backup ?: return
+        backupMessage.value = "Restoring…"
+        viewModelScope.launch {
+            backupMessage.value = try {
+                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    resolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: error("Couldn't open the file")
+                }
+                b.restore(text).summary()
+            } catch (e: Exception) { e.message ?: "Couldn't restore that file" }
+        }
+    }
+
+    fun dismissBackupMessage() { backupMessage.value = null }
     val state: StateFlow<AppSettings> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
     val diagnostic = MutableStateFlow<String?>(null)
     fun clearHistory() { viewModelScope.launch { playback.clear() } }
@@ -130,12 +161,26 @@ fun SettingsContent(
     onMdbList: () -> Unit = {},
     onAudioLanguages: (List<String>) -> Unit = {},
     onAutoSubtitles: (Boolean) -> Unit = {},
+    traktUser: String? = null,
+    onTrakt: () -> Unit = {},
+    onBackup: (android.net.Uri, Boolean) -> Unit = { _, _ -> },
+    onRestore: (android.net.Uri) -> Unit = {},
+    backupMessage: String? = null,
+    onDismissBackupMessage: () -> Unit = {},
     openSubtitlesConnected: Boolean = false,
     onOpenSubtitles: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
     var confirmHistory by remember { mutableStateOf(false) }
+    var askBackup by remember { mutableStateOf(false) }
+    var includeAddresses by remember { mutableStateOf(false) }
+    val backupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) onBackup(uri, includeAddresses) }
+    val restoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) onRestore(uri) }
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
@@ -235,6 +280,25 @@ fun SettingsContent(
             }
         }
         item {
+            SettingsCard("Sync & backup") {
+                NavRow("Trakt", traktUser?.let { "Signed in as $it · history and watchlist sync" } ?: "Optional: sync watched history and watchlist", onTrakt)
+                Divider()
+                Row(Modifier.fillMaxWidth().clickable { askBackup = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Back up to a file", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Library, watch history and settings. Never your keys or logins.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Divider()
+                Row(Modifier.fillMaxWidth().clickable { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Restore from a file", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Adds a backup to what's here; nothing is deleted", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
             SettingsCard("Privacy") {
                 Text(
                     "No account, no analytics. Your library stays on this device. Cinemora only contacts the add-ons, debrid services and servers you've connected, including a library sync and progress updates to your own servers.",
@@ -279,6 +343,31 @@ fun SettingsContent(
             title = { Text("Image servers") },
             text = { Text(diagnostic, style = MaterialTheme.typography.bodySmall) },
             confirmButton = { TextButton(onClick = onDismissDiagnostic) { Text("Close") } },
+        )
+    }
+    if (askBackup) {
+        AlertDialog(
+            onDismissRequest = { askBackup = false },
+            title = { Text("Back up to a file") },
+            text = {
+                Column {
+                    Text("Saves your library, watch history and settings. API keys, logins and stream addresses are never included.")
+                    Row(Modifier.padding(top = 12.dp).clickable { includeAddresses = !includeAddresses }, verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(includeAddresses, { includeAddresses = it })
+                        Text("Also include add-on and playlist addresses. These can contain your own keys (for example a configured debrid add-on), so keep the file private.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { askBackup = false; backupLauncher.launch("cinemora-backup-${java.time.LocalDate.now()}.json") }) { Text("Choose where to save") } },
+            dismissButton = { TextButton(onClick = { askBackup = false }) { Text("Cancel") } },
+        )
+    }
+    if (backupMessage != null) {
+        AlertDialog(
+            onDismissRequest = onDismissBackupMessage,
+            title = { Text("Backup") },
+            text = { Text(backupMessage) },
+            confirmButton = { TextButton(onClick = onDismissBackupMessage) { Text("OK") } },
         )
     }
     if (confirmHistory) {

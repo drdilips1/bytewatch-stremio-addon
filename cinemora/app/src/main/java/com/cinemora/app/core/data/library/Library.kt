@@ -58,6 +58,9 @@ interface LibraryDao {
 
     @Query("DELETE FROM library")
     suspend fun clear()
+
+    @Query("SELECT * FROM library")
+    suspend fun all(): List<LibraryEntry>
 }
 
 @Database(entities = [LibraryEntry::class, PlaybackEntry::class, AddonEntry::class], version = 3, exportSchema = false)
@@ -101,6 +104,20 @@ class LibraryRepository(private val dao: LibraryDao) {
     suspend fun toggleWatchlist(title: Title) = update(title) { it.copy(watchlist = !it.watchlist) }
     suspend fun toggleFavourite(title: Title) = update(title) { it.copy(favourite = !it.favourite) }
     suspend fun clear() = dao.clear()
+    suspend fun all(): List<LibraryEntry> = dao.all()
+
+    /** Adds to the watchlist (never removes); returns false if it was already there. */
+    suspend fun addToWatchlist(title: Title): Boolean {
+        if (dao.get(title.id)?.watchlist == true) return false
+        update(title) { it.copy(watchlist = true) }
+        return true
+    }
+
+    /** Restores an entry from a backup, keeping whichever copy changed last. */
+    suspend fun import(entry: LibraryEntry) {
+        val old = dao.get(entry.id)
+        if (old == null || old.updatedAt < entry.updatedAt) dao.upsert(entry)
+    }
 
     private suspend fun update(title: Title, change: (LibraryEntry) -> LibraryEntry) {
         val current = dao.get(title.id) ?: LibraryEntry(

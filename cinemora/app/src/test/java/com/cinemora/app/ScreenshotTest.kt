@@ -177,6 +177,17 @@ class ScreenshotTest {
         com.cinemora.app.feature.sources.SourceBrowserContent(smb, com.cinemora.app.feature.sources.SourceBrowserState(), pad, {}, com.cinemora.app.feature.sources.SourceBrowserViewModel(smb))
     }
 
+    @Test fun traktSetup() = shot("trakt_setup") {
+        com.cinemora.app.feature.settings.TraktContent(com.cinemora.app.feature.settings.TraktState(), pad, {}, { _, _ -> }, {}, {}, {}, {}, {})
+    }
+
+    @Test fun traktCode() = shot("trakt_code") {
+        com.cinemora.app.feature.settings.TraktContent(
+            com.cinemora.app.feature.settings.TraktState(hasApp = true, code = com.cinemora.app.core.data.sync.TraktDeviceCode("d", "7F3K9QX2", "https://trakt.tv/activate", 5, Long.MAX_VALUE)),
+            pad, {}, { _, _ -> }, {}, {}, {}, {}, {},
+        )
+    }
+
     @Test fun watchEmpty() = shot("watch_empty") { WatchContent(WatchState(), pad, {}, {}, {}) }
 
     @Test fun homeContinue() = shot("home_continue") {

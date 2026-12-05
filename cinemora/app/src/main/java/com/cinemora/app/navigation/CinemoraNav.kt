@@ -206,7 +206,10 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 LibraryContent(state, padding, vm::setShelf, vm::setFilter, open) { switchTab(nav, Tab.Discover) }
             }
             screen(Tab.Settings.route) {
-                val vm = viewModel { SettingsViewModel(container.settings, container.library, container.playback, container.http) }
+                val vm = viewModel { SettingsViewModel(container.settings, container.library, container.playback, container.http, container.backup) }
+                val traktUser by container.trakt.user.collectAsStateWithLifecycle()
+                val backupMessage by vm.backupMessage.collectAsStateWithLifecycle()
+                val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
                 val state by vm.state.collectAsStateWithLifecycle()
                 val diagnostic by vm.diagnostic.collectAsStateWithLifecycle()
                 val account by container.realDebrid.account.collectAsStateWithLifecycle()
@@ -248,12 +251,18 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onAutoSubtitles = vm::setAutoSubtitles,
                     openSubtitlesConnected = osConnected,
                     onOpenSubtitles = { nav.navigate("opensubtitles") },
+                    traktUser = traktUser,
+                    onTrakt = { nav.navigate("trakt") },
+                    onBackup = { uri, include -> vm.backupTo(resolver, uri, include) },
+                    onRestore = { uri -> vm.restoreFrom(resolver, uri) },
+                    backupMessage = backupMessage,
+                    onDismissBackupMessage = vm::dismissBackupMessage,
                 )
             }
             screen("details/{type}/{id}") { e ->
                 val type = TitleType.from(e.arguments?.getString("type").orEmpty())
                 val id = e.arguments?.getString("id").orEmpty()
-                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons, container.tmdb, container.playback, container.mdbList) }
+                val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons, container.tmdb, container.playback, container.mdbList, container.traktSync) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Owned by the details entry so the stream page (pushed on top) can share it.
                 val streamsVm = viewModel { StreamsViewModel(container.addons, container.debrid, container.settings, container.streamPrefetch) }
@@ -310,6 +319,11 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     state, padding, { if (!vm.back()) nav.popBackStack() }, vm::add, vm::remove, vm::open, vm::setQuery,
                     { e -> play(vm.playable(e)) }, onGuide = vm::loadGuide,
                 )
+            }
+            screen("trakt") {
+                val vm = viewModel { com.cinemora.app.feature.settings.TraktViewModel(container.trakt, container.traktSync) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                com.cinemora.app.feature.settings.TraktContent(state, padding, { nav.popBackStack() }, vm::saveApp, vm::signIn, vm::cancelSignIn, vm::importNow, vm::signOut, vm::forgetApp)
             }
             screen("opensubtitles") {
                 val vm = viewModel { com.cinemora.app.feature.settings.OpenSubtitlesViewModel(container.openSubtitles) }

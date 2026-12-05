@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.0.1 (stale roadmap removed from Settings, privacy wording corrected, confirmation before clearing history; Phase 8 planned)._
+_Last updated: v1.1.0 (faster covers and ratings; Phase 8: Trakt sync, backup & restore; player Phases 9–12 planned)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 116, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 127, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -21,14 +21,47 @@ _Last updated: v1.0.1 (stale roadmap removed from Settings, privacy wording corr
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
 
+## v1.1.0: faster covers and ratings, Phase 8
+**Covers**
+- Covers on screen load first. Prefetching now follows the scroll and fetches only the next dozen covers, three at a time. Before, a grid queued every cover at once, and the ones on screen waited behind them.
+- The Home prefetch now fetches the same sized file the cards show. Before, it fetched full-size TMDB/Amazon originals that were never reused. Prefetched images aren't decoded into memory, which saves battery.
+- At most 8 downloads at once per image server (was 24), so each visible cover finishes sooner.
+- Image timeouts are 8 s to connect and 10 s to read, so a stalled cover is retried quickly.
+- A cover that fails keeps retrying while it's on screen (1.5 s, 3 s, 6 s, 12 s, then every 15 s). Before, it gave up after three tries and stayed blank. With a TMDB key, a cover missing on Cinemeta's image server comes from TMDB instead.
+
+**Ratings**
+- MDBList is asked at the same moment as the title details, not after them.
+- Scores are kept on the device for 7 days (only the scores, never the key), so titles you've opened before show ratings instantly.
+
+**Phase 8**
+- **Trakt** (Settings → Sync & backup → Trakt):
+  - You use your own free Trakt app (Client ID and Secret, stored Keystore-encrypted) and sign in with a code on trakt.tv/activate. No password is typed into Cinemora.
+  - The player scrobbles start, pause and stop. Trakt marks a title watched at 80% or more.
+  - Marking an episode watched or unwatched, and adding or removing a title from the watchlist, updates Trakt.
+  - Trakt's watched history and watchlist are imported at sign-in, with "Import now", and when the app opens (at most every six hours).
+  - The token is refreshed automatically.
+  - Only titles with an IMDb id are synced.
+- **Backup & restore** (Settings → Sync & backup):
+  - One JSON file, saved wherever you choose, with your library, watch history and settings.
+  - Never included: API keys, logins, tokens, stream addresses, or local file paths.
+  - Add-on and playlist addresses are included only if you tick the box. They can contain your own keys (for example a configured debrid add-on), and the dialog says so.
+  - Restoring adds to what's on the phone and never deletes. Where both have an entry, the newer copy wins.
+
+**Not yet tested on a device**: Trakt with a real account (needs your app keys), and backup/restore through the phone's file picker.
+
+## Player phases 9–12 (planned, not started)
+See the README roadmap. The plan is capability-aware: an option shows only where the phone and the stream support it.
+- **Phase 9**: everyday control.
+- **Phase 10**: subtitle and audio studio.
+- **Phase 11**: navigation and tools.
+- **Phase 12**: expert tools and diagnostics.
+
+These are left out on purpose for battery and network reasons: audio while scrubbing, slow-motion scrub preview, automatic scene analysis.
+
 ## v1.0.1: Settings corrections
 - **"On the roadmap" removed from Settings.** It still listed Sources, More debrid services and Subtitles as "Soon", though Phases 4–6 shipped them. Trakt and Backup were never part of Phases 1–7, so the app no longer lists them; they are now Phase 8 (planned, not started).
 - **Privacy text corrected.** It said "no background activity". It now says the app only contacts the add-ons, debrid services and servers you've connected, including the library sync and progress updates to your own servers.
 - **Clear watch history asks first**, like Clear library.
-
-## Phase 8 (planned, not started)
-- **Trakt**: your own Trakt API app (client id and secret, like the TMDB key), device-code sign-in, tokens Keystore-encrypted. Scrobble start/pause/stop from the player; import watched history and watchlist; mark watched both ways.
-- **Backup & restore**: one export file (library, watch history, settings, add-on list, playlists) saved where you choose and restored on another device. API keys and logins are never included.
 
 ## v1.0.0: device fixes and Phase 7 (the last phase)
 **Fixes from device feedback**

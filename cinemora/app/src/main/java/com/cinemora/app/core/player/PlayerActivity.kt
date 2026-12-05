@@ -744,12 +744,23 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     /** Passes playback state to the source the video came from, if it keeps its own progress. */
     private fun report(event: com.cinemora.app.core.data.sources.PlaybackEvent) {
         val p = player ?: return
-        val reporter = container.sources.reporter(playable.key) ?: return
         lastReport = android.os.SystemClock.elapsedRealtime()
         val position = p.currentPosition
         val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
         val key = playable.key
-        container.appScope.launch { reporter.report(key, event, position, duration) }
+        container.sources.reporter(key)?.let { reporter -> container.appScope.launch { reporter.report(key, event, position, duration) } }
+        // Trakt scrobbling (only when signed in, and only for titles with an IMDb id). Progress ticks aren't sent: Trakt doesn't need them.
+        val trakt = container.trakt
+        val action = when (event) {
+            com.cinemora.app.core.data.sources.PlaybackEvent.Start -> com.cinemora.app.core.data.sync.Trakt.Scrobble.Start
+            com.cinemora.app.core.data.sources.PlaybackEvent.Pause -> com.cinemora.app.core.data.sync.Trakt.Scrobble.Pause
+            com.cinemora.app.core.data.sources.PlaybackEvent.Stop -> com.cinemora.app.core.data.sync.Trakt.Scrobble.Stop
+            else -> null
+        }
+        if (action != null && trakt.isConnected && duration > 0) {
+            val percent = if (ended) 100.0 else position * 100.0 / duration
+            container.appScope.launch { runCatching { trakt.scrobble(key, action, percent) } }
+        }
     }
 
     private fun showError(error: PlaybackException) {

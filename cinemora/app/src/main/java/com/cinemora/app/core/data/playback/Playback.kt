@@ -63,6 +63,10 @@ interface PlaybackDao {
 
     @Query("DELETE FROM playback")
     suspend fun clear()
+
+    /** Entries keyed by IMDb id: the ones that mean the same thing on another device. */
+    @Query("SELECT * FROM playback WHERE `key` LIKE 'tt%'")
+    suspend fun portable(): List<PlaybackEntry>
 }
 
 const val WATCHED_FRACTION = 0.9
@@ -73,6 +77,13 @@ class PlaybackRepository(private val dao: PlaybackDao) {
     suspend fun get(key: String) = dao.get(key)
     suspend fun remove(key: String) = dao.delete(key)
     suspend fun clear() = dao.clear()
+    suspend fun portable(): List<PlaybackEntry> = dao.portable()
+
+    /** Restores an entry from a backup (without its stream address), keeping whichever copy changed last. */
+    suspend fun import(entry: PlaybackEntry) {
+        val old = dao.get(entry.key)
+        if (old == null || old.updatedAt < entry.updatedAt) dao.upsert(entry.copy(uri = old?.uri ?: ""))
+    }
     fun forShow(imdbId: String) = dao.forShow(imdbId)
     val episodes = dao.episodes()
 

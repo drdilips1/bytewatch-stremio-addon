@@ -142,6 +142,7 @@ class DetailsViewModel(
     private val tmdb: Tmdb? = null,
     private val playback: PlaybackRepository? = null,
     private val mdbList: MdbList? = null,
+    private val traktSync: com.cinemora.app.core.data.sync.TraktSync? = null,
 ) : ViewModel() {
     private val loaded = MutableStateFlow(DetailsState())
     /** Ids from TMDB ("tmdb:movie:603") become IMDb ids once resolved, so library and playback use one key. */
@@ -229,14 +230,24 @@ class DetailsViewModel(
         loaded.value = loaded.value.copy(details = loaded.value.details?.copy(episodes = merged))
     }
 
-    fun toggleWatchlist() { state.value.details?.title?.let { viewModelScope.launch { library.toggleWatchlist(it) } } }
+    fun toggleWatchlist() {
+        val t = state.value.details?.title ?: return
+        val listed = state.value.entry?.watchlist != true
+        viewModelScope.launch {
+            library.toggleWatchlist(t)
+            traktSync?.watchlistChanged(t.id, t.type, listed)
+        }
+    }
     fun toggleFavourite() { state.value.details?.title?.let { viewModelScope.launch { library.toggleFavourite(it) } } }
 
     fun toggleWatched(e: Episode) {
         val t = state.value.details?.title ?: return
         val watched = (e.season to e.number) in state.value.watched
         val target = StreamTarget.forEpisode(t, e, emptyList())
-        viewModelScope.launch { playback?.setWatched(target.videoId, target.title, !watched) }
+        viewModelScope.launch {
+            playback?.setWatched(target.videoId, target.title, !watched)
+            traktSync?.watchedChanged(target.videoId, !watched)
+        }
     }
 }
 

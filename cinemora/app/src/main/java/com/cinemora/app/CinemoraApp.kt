@@ -25,6 +25,7 @@ import com.cinemora.app.core.network.Http
 import com.cinemora.app.core.data.playback.PlaybackRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 
 /** Manual dependency container: small enough that a DI framework would add more than it saves. */
@@ -61,6 +62,9 @@ class AppContainer(context: Context) {
     val sources = com.cinemora.app.core.data.sources.SourceRegistry(listOf(jellyfin, emby, plex, webDav, smb))
     val epg = com.cinemora.app.core.data.sources.Epg(http)
     val openSubtitles = com.cinemora.app.core.data.subtitles.OpenSubtitles(http, secrets, version)
+    val trakt = com.cinemora.app.core.data.sync.Trakt(http, secrets)
+    val traktSync = com.cinemora.app.core.data.sync.TraktSync(trakt, library, playback)
+    val backup by lazy { com.cinemora.app.core.data.sync.Backup(library, playback, settings, addons, playlists) }
     val subtitleFinder = com.cinemora.app.core.data.subtitles.SubtitleFinder(addons, openSubtitles)
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -78,6 +82,8 @@ class CinemoraApp : Application(), SingletonImageLoader.Factory {
         container = AppContainer(this)
         // Covers Cinemeta's image server lacks come from TMDB when the user has added a key.
         com.cinemora.app.core.design.components.ArtworkFallback.resolver = { id, kind -> container.tmdb.artworkFor(id, kind) }
+        // Trakt history and watchlist, at most every six hours, only when signed in.
+        container.appScope.launch { container.traktSync.importIfDue() }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)

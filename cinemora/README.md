@@ -56,7 +56,11 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens; Stremio-compatible add-ons | **Done** (v0.11.0): Real-Debrid, TorBox, AllDebrid, Premiumize, add-on streams and catalogs, instant one-tap Play |
 | 6 | Subtitle styling/delay/providers, recommendations, Mood Cinema 2.0, skip intro where chapters exist | **Done** (v0.12.0): subtitle search (add-ons + OpenSubtitles with your key), auto subtitles, per-show delay, Skip intro (Jellyfin/Emby/Plex markers), Picked for you, Mood Cinema 2.0 |
 | 7 | Testing, accessibility, performance, signed production build | **Done** (v1.0.0): R8 shrinking (APK 14.7 → 6.4 MB), deeper playback buffer, accessibility labels and touch targets, 116 tests, CI builds keep the app's version and sign with your release key when its secrets are set |
-| 8 | Trakt watch-history sync (your own Trakt app key, device-code sign-in, scrobbling, watched/watchlist import) and backup & restore (local-first export file of library, history, settings and add-ons; no secrets) | Planned, not started |
+| 8 | Trakt watch-history sync and backup & restore | **Done** (v1.1.0): Trakt with your own app key (device-code sign-in, scrobbling, history and watchlist both ways); backup file of library, history and settings (keys never included) |
+| 9 | Player: everyday control. Cinema Mode layout, full gestures (customisable), speed system with hold-to-boost and per-show memory, seek step and history, picture modes with pinch/pan, automatic recovery and expired-link refresh, FFmpeg audio (TrueHD/DTS), decoder choice | Planned |
+| 10 | Player: subtitle studio (fonts, colours, outline, position, preview), Subtitle Time Machine, per-file/per-show delays; audio studio via Android audio effects (EQ, bass, Dialogue Focus, night mode, loudness, downmix), track memory, skip silence; audio delay after a prototype | Planned |
+| 11 | Player: chapters and skip intro/recap/credits (from server markers), timeline thumbnails (local, Jellyfin, Plex), frame stepping, A-B repeat, Dream Timer, next-episode countdown, Cinema/Power/Expert modes | Planned |
+| 12 | Player: diagnostics panel, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions | Planned |
 
 ## Technical risks
 
