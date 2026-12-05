@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cinemora.app.core.data.library.LibraryEntry
@@ -599,5 +600,28 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
             com.cinemora.app.feature.connect.HandoffCard("Northern Lights · S1 E4", "Galaxy S24", {}, {})
         }
+    }
+
+    // ---------- 1.8.1 ----------
+
+    @Test fun detailsRatingsFit() = shot("details_ratings_fit") {
+        val t = series[0].copy(name = "Party Night")
+        val r = { src: com.cinemora.app.core.data.metadata.RatingSource, v: Double, d: String -> com.cinemora.app.core.data.metadata.ExternalRating(src, v, d) }
+        DetailsContent(
+            DetailsState(
+                loading = false,
+                details = TitleDetails(t, "28 min", listOf("Ava Stone"), listOf("Mara Quinn"), emptyList(), emptyList(), "abc"),
+                extras = com.cinemora.app.core.data.metadata.TmdbExtras(1, certification = com.cinemora.app.core.data.metadata.ContentRating("TV-MA", "US", listOf("Sexual content", "Drugs"))),
+                ratings = listOf(r(com.cinemora.app.core.data.metadata.RatingSource.Imdb, 8.2, "8.2"), r(com.cinemora.app.core.data.metadata.RatingSource.Tmdb, 7.4, "74%"), r(com.cinemora.app.core.data.metadata.RatingSource.Tomatoes, 93.0, "93%"), r(com.cinemora.app.core.data.metadata.RatingSource.Audience, 90.0, "90%"), r(com.cinemora.app.core.data.metadata.RatingSource.Metacritic, 78.0, "78")),
+            ),
+            pad, {}, {}, {}, {}, { _, _ -> }, {},
+        )
+    }
+
+    @Test fun detailsEpisodesScrolled() {
+        compose.setContent { CinemoraTheme(ThemeMode.Obsidian, Accent.Signature) { detailsSample() } }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToIndexAction())[0].performScrollToIndex(2)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/details_episodes.png")
     }
 }

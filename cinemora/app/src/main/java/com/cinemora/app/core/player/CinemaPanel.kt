@@ -202,7 +202,7 @@ class CinemaPanel(private val context: Context, private val host: FrameLayout) {
                 isChecked = checked
                 isClickable = false; isFocusable = false
                 thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(ACCENT, 0xFFB8BAC2.toInt()))
-                trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0x80D6BD91.toInt(), 0x40FFFFFF))
+                trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0x80E6C27A.toInt(), 0x40FFFFFF))
             }
             val r = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -286,7 +286,7 @@ class CinemaPanel(private val context: Context, private val host: FrameLayout) {
     companion object {
         const val TEXT = 0xFFF1EEE7.toInt()
         const val SECONDARY = 0xFFA5A7B0.toInt()
-        const val ACCENT = 0xFFD6BD91.toInt()
+        const val ACCENT = 0xFFE6C27A.toInt()
 
         @Suppress("unused") private fun sp(context: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, context.resources.displayMetrics)
     }

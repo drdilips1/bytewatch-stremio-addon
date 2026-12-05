@@ -17,7 +17,7 @@ object AgePlate {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            addView(View(context).apply { setBackgroundColor(0xFFD6BD91.toInt()) }, LinearLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(12) })
+            addView(View(context).apply { setBackgroundColor(0xFFE6C27A.toInt()) }, LinearLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(12) })
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(TextView(context).apply {

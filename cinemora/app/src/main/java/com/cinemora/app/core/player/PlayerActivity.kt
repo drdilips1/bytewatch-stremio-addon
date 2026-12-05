@@ -132,25 +132,34 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     // ---------- 1.7.1: age rating at the start ----------
     private var ageRating: AgeRating? = null
-    private var ageShown = false
-    private var agePending = false
+    private val ageSchedule = AgeSchedule()
+    /** The first picture is on screen (not just "ready", which can come while the screen is still black). */
+    private var pictureUp = false
     private lateinit var agePlate: LinearLayout
-    private val hideAge = Runnable { if (::agePlate.isInitialized) agePlate.animate().alpha(0f).setDuration(500).withEndAction { agePlate.visibility = View.GONE }.start() }
+    private val ageTick = Runnable { refreshAge() }
 
-    /** The rating in the top-left corner for a few seconds, once the picture is up, like the streaming services. */
-    private fun showAgeRating() {
+    /** Shows, keeps or hides the rating in the top-left corner (see [AgeSchedule]). */
+    private fun refreshAge() {
         val r = ageRating ?: return
-        if (ageShown || isInPictureInPictureMode || !::agePlate.isInitialized) return
-        // The title bar sits in the same corner: wait until the controls hide.
-        if (controlsShowing) { agePending = true; return }
-        agePending = false
-        ageShown = true
-        AgePlate.bind(agePlate, r)
-        agePlate.alpha = 0f
-        agePlate.visibility = View.VISIBLE
-        agePlate.animate().alpha(1f).setDuration(400).start()
-        handler.removeCallbacks(hideAge)
-        handler.postDelayed(hideAge, AgeRating.SHOW_MS)
+        if (!::agePlate.isInitialized) return
+        val can = pictureUp && player?.isPlaying == true && !controlsShowing && !isLocked && !isInPictureInPictureMode
+        val wasVisible = ageSchedule.visible
+        val ms = ageSchedule.update(android.os.SystemClock.uptimeMillis(), can)
+        handler.removeCallbacks(ageTick)
+        if (ms > 0) {
+            if (!wasVisible) {
+                AgePlate.bind(agePlate, r)
+                agePlate.animate().cancel()
+                agePlate.alpha = 0f
+                agePlate.visibility = View.VISIBLE
+                agePlate.animate().alpha(1f).setDuration(400).start()
+            }
+            handler.postDelayed(ageTick, ms)
+        } else if (wasVisible || agePlate.visibility == View.VISIBLE) {
+            agePlate.animate().cancel()
+            if (!can) agePlate.visibility = View.GONE  // covered by the controls: away at once, back later
+            else agePlate.animate().alpha(0f).setDuration(500).withEndAction { agePlate.visibility = View.GONE }.start()
+        }
     }
 
     // ---------- Phase 15: devices ----------
@@ -447,6 +456,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 // Remember it, so resuming from Watch shows it too; or find the one remembered from an earlier play.
                 if (playable.ageRating != null) container.settings.setAgeRating(id, playable.ageRating!!)
                 else ageRating = AgeRating.decode(container.settings.ageRating(id))
+                // Never played from its page before: ask TMDB once, in the background, and remember it.
+                if (ageRating == null) lifecycleScope.launch {
+                    val type = if (playable.key.count { it == ':' } >= 2) com.cinemora.app.core.model.TitleType.Series else com.cinemora.app.core.model.TitleType.Movie
+                    val found = runCatching { container.tmdb.certificationFor(type, id) }.getOrNull() ?: return@launch
+                    val code = AgeRating.encode(found.code, found.reasons)
+                    container.settings.setAgeRating(id, code)
+                    if (ageRating == null) { ageRating = AgeRating.decode(code); refreshAge() }
+                }
             }
             val saved = savedAsync.await()
             val choice = com.cinemora.app.core.data.sources.ResumeChoice.pick(playable.startMs, saved?.positionMs, saved?.finished == true, saved?.updatedAt, serverAsync.await())
@@ -504,7 +521,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         streamLine = TextView(this).apply {
             text = playable.note.orEmpty()
-            setTextColor(0xFFD6BD91.toInt())
+            setTextColor(0xFFE6C27A.toInt())
             textSize = 12f
             uiFont?.let { typeface = it }
             maxLines = 1
@@ -530,8 +547,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             controlsShowing = v == View.VISIBLE
-            if (controlsShowing && ::agePlate.isInitialized && agePlate.visibility == View.VISIBLE) { handler.removeCallbacks(hideAge); agePlate.visibility = View.GONE }
-            if (!controlsShowing && agePending) handler.postDelayed({ showAgeRating() }, 300)
+            if (controlsShowing) refreshAge() else handler.postDelayed({ refreshAge() }, 300)
             topBar.visibility = if (isLocked || prefs.immersive) View.GONE else v
             handler.removeCallbacks(progressTick)
             if (controlsShowing) handler.post(progressTick)
@@ -561,7 +577,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
             setPadding(dp(22), dp(13), dp(22), dp(13))
             // Champagne pill: the one accent on screen.
-            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFD6BD91.toInt()) }
+            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFE6C27A.toInt()) }
             visibility = View.GONE
             setOnClickListener { playNext() }
         }
@@ -571,7 +587,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             textSize = 15f
             typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
             setPadding(dp(22), dp(13), dp(22), dp(13))
-            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFD6BD91.toInt()) }
+            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFE6C27A.toInt()) }
             visibility = View.GONE
             setOnClickListener {
                 skipTarget?.let { seg -> player?.let { p -> seekHistory.record(p.currentPosition, seg.endMs); p.seekTo(seg.endMs) } }
@@ -601,7 +617,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             textSize = 13f
             typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
             setPadding(dp(16), dp(8), dp(16), dp(8))
-            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xE6D6BD91.toInt()) }
+            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xE6E6C27A.toInt()) }
             visibility = View.GONE
             contentDescription = "A-B repeat. Tap to stop"
             setOnClickListener { ab.clear(); updateAb(); flashNote("A-B repeat off") }
@@ -646,7 +662,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             textSize = 14f
             typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
             setPadding(dp(18), dp(10), dp(18), dp(10))
-            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(0xFFD6BD91.toInt()) }
+            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(0xFFE6C27A.toInt()) }
             visibility = View.GONE
             setOnClickListener { visibility = View.GONE; showOnScreen(true) }
         }
@@ -835,7 +851,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             override fun onPlaybackStateChanged(state: Int) {
                 updateScreenOn()
                 if (state == Player.STATE_READY && retries > 0) { retries = 0; flashNote("Back on") }
-                if (state == Player.STATE_READY) showAgeRating()
                 if (state == Player.STATE_READY && !reportedStart) { reportedStart = true; report(com.cinemora.app.core.data.sources.PlaybackEvent.Start) }
                 if (state == Player.STATE_ENDED) {
                     // The opt-in countdown carries on to the next episode; the Dream Timer's "end of video" stops here.
@@ -843,8 +858,10 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                     else { ended = true; save(); finish() }
                 }
             }
+            override fun onRenderedFirstFrame() { pictureUp = true; refreshAge() }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 updatePipActions()
+                refreshAge()
                 handler.removeCallbacks(saveTick)
                 if (isPlaying) handler.postDelayed(saveTick, 5000) else save()
                 handler.post(nextTick)
@@ -1149,7 +1166,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 val t = (pos / 10_000 * 10_000 + k * 10_000L).coerceAtLeast(0)
                 val img = android.widget.ImageView(this@PlayerActivity).apply {
                     scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-                    background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(0xFF22242B.toInt()); if (k == 0) setStroke(dp(2), 0xFFD6BD91.toInt()) }
+                    background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(0xFF22242B.toInt()); if (k == 0) setStroke(dp(2), 0xFFE6C27A.toInt()) }
                     clipToOutline = true
                     setPadding(if (k == 0) dp(2) else 0, if (k == 0) dp(2) else 0, if (k == 0) dp(2) else 0, if (k == 0) dp(2) else 0)
                     contentDescription = "Go to ${formatTime(t)}"
@@ -1756,7 +1773,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     override fun locked() = isLocked
 
     override fun onTap() {
-        if (isLocked) flashUnlock() else playerView.showController()
+        if (isLocked) flashUnlock() else if (controlsShowing) playerView.hideController() else playerView.showController()
     }
 
     override fun onDoubleTap(forward: Boolean) {
@@ -2360,6 +2377,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         if (isInPip && ::panel.isInitialized) panel.close()
         if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; screenPill.visibility = View.GONE; agePlate.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview(); statsView.visibility = View.GONE }
         else if (::abPill.isInitialized) { updateAb(); handler.post(statsTick) }
+        if (!isInPip) refreshAge()
     }
 
     override fun onPause() { super.onPause(); save() }

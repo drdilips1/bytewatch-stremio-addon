@@ -24,3 +24,23 @@ data class AgeRating(val code: String, val reasons: List<String>) {
         fun titleOf(key: String): String? = key.takeIf { it.startsWith("tt") }?.substringBefore(':')
     }
 }
+
+/**
+ * When the age rating is on screen: only once the picture is up and playing, never under the controls, and if the
+ * controls cover it early it comes back for the time it had left (if at least [minLeft] remains). Times are passed in.
+ */
+class AgeSchedule(total: Long = AgeRating.SHOW_MS, private val minLeft: Long = 1_500) {
+    private var left = total
+    private var since = -1L
+    val visible get() = since >= 0
+    val remaining get() = left
+
+    /** How long to keep it showing from [now], or 0 to hide it. */
+    fun update(now: Long, canShow: Boolean): Long {
+        val wasVisible = visible
+        if (wasVisible) { left -= now - since; since = -1 }
+        if (!canShow || left <= 0 || (!wasVisible && left < minLeft)) return 0
+        since = now
+        return left
+    }
+}

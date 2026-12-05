@@ -175,6 +175,18 @@ class Tmdb(
         )
     }
 
+    /** What's trending on TMDB this week (films or series), for the home carousel. Ids are TMDB ids until resolved. */
+    suspend fun trending(type: TitleType): List<Title> =
+        get("trending/${path(type)}/week").arr("results").mapNotNull { (it as? JsonObject)?.toTitle(type) }
+
+    /** Just the age rating for an IMDb id, for a player started without one (Watch tab, Continue watching, handoff). */
+    suspend fun certificationFor(type: TitleType, imdbId: String): ContentRating? {
+        if (!isConnected) return null
+        val id = findByImdb(type, imdbId) ?: return null
+        val ratings = if (type == TitleType.Movie) "release_dates" else "content_ratings"
+        return contentRating(get("${path(type)}/$id", "append_to_response" to ratings))
+    }
+
     suspend fun collection(id: Int): TitleCollection {
         val root = get("collection/$id")
         val parts = root.arr("parts").mapNotNull { (it as? JsonObject)?.toTitle(TitleType.Movie) }.sortedBy { it.year ?: "9999" }
@@ -409,7 +421,11 @@ class Tmdb(
                     candidates += ContentRating(code, c.s("iso_3166_1") ?: return@forEach, c.reasons())
                 }
             }
-            return RATING_COUNTRIES.firstNotNullOfOrNull { country -> candidates.firstOrNull { it.country == country } }
+            val chosen = RATING_COUNTRIES.firstNotNullOfOrNull { country -> candidates.firstOrNull { it.country == country } } ?: return null
+            // Many boards (US TV ratings especially) list no reasons on TMDB: borrow the content warnings another country gives.
+            if (chosen.reasons.isNotEmpty()) return chosen
+            val borrowed = (RATING_COUNTRIES.mapNotNull { c -> candidates.firstOrNull { it.country == c } } + candidates).firstOrNull { it.reasons.isNotEmpty() }
+            return borrowed?.let { chosen.copy(reasons = it.reasons) } ?: chosen
         }
 
         fun img(path: String?, size: String): String? = path?.let { "https://image.tmdb.org/t/p/$size$it" }

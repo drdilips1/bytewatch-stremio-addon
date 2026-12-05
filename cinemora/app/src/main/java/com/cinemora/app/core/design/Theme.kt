@@ -50,22 +50,22 @@ data class CinemaPalette(
 object Palettes {
     /** The signature theme: charcoal, champagne, warm ivory. */
     val Obsidian = CinemaPalette(
-        dark = true, background = Color(0xFF101116), surface = Color(0xFF191B23), elevated = Color(0xFF232631), floating = Color(0xFF252B3A),
-        accent = Color(0xFFD6BD91), onAccent = Color(0xFF16130E), text = Color(0xFFF1EEE7), textSecondary = Color(0xFFA5A7B0),
-        mutedAccent = Color(0xFF806B50), divider = Color(0xFF353844), error = Color(0xFFD77C79), success = Color(0xFF8BAE96),
+        dark = true, background = Color(0xFF09090D), surface = Color(0xFF15161D), elevated = Color(0xFF1F2029), floating = Color(0xFF262A37),
+        accent = Color(0xFFE6C27A), onAccent = Color(0xFF16120A), text = Color(0xFFFBF9F5), textSecondary = Color(0xFFBEC0C9),
+        mutedAccent = Color(0xFF94784C), divider = Color(0xFF30333F), error = Color(0xFFEF7F7A), success = Color(0xFF8CC49C),
     )
 
     /** Deep navy, steel blue and silver. */
     val Midnight = CinemaPalette(
-        dark = true, background = Color(0xFF0B1020), surface = Color(0xFF131A2C), elevated = Color(0xFF1C2539), floating = Color(0xFF243049),
-        accent = Color(0xFF9DB4CF), onAccent = Color(0xFF0B1020), text = Color(0xFFEEF2F8), textSecondary = Color(0xFF9AA6B8),
-        mutedAccent = Color(0xFF5D7390), divider = Color(0xFF2C3850), error = Color(0xFFE08A87), success = Color(0xFF8FB8A0),
+        dark = true, background = Color(0xFF060A16), surface = Color(0xFF111829), elevated = Color(0xFF1A2337), floating = Color(0xFF233049),
+        accent = Color(0xFFA6C8F0), onAccent = Color(0xFF07101F), text = Color(0xFFF7F9FD), textSecondary = Color(0xFFB4BED0),
+        mutedAccent = Color(0xFF6582A6), divider = Color(0xFF29354D), error = Color(0xFFF08E8A), success = Color(0xFF90C8A6),
     )
 
     /** Warm ivory, cream, espresso and muted burgundy. */
     val Lumiere = CinemaPalette(
         dark = false, background = Color(0xFFF6F3ED), surface = Color(0xFFFFFEFA), elevated = Color(0xFFEAE4D9), floating = Color(0xFFE2DACB),
-        accent = Color(0xFFAD8957), onAccent = Color(0xFF241C17), text = Color(0xFF332B27), textSecondary = Color(0xFF6B5B50),
+        accent = Color(0xFFA67A3A), onAccent = Color(0xFF241C17), text = Color(0xFF231C18), textSecondary = Color(0xFF574840),
         mutedAccent = Color(0xFF825B61), divider = Color(0xFFDCD3C5), error = Color(0xFFB3403A), success = Color(0xFF4F7A5C),
     )
 }

@@ -158,7 +158,7 @@ fun BackdropCard(title: Title, label: String?, onClick: () -> Unit, modifier: Mo
                 .background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f))),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-            if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp), color = Color(0xFFD6BD91))
+            if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp), color = Color(0xFFE6C27A))
             Spacer(Modifier.height(4.dp))
             Text(
                 title.name, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = com.cinemora.app.core.design.SerifDisplay, fontWeight = FontWeight.Normal),

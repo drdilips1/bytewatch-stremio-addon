@@ -248,10 +248,8 @@ class HomeViewModel(
                     feeds.value = HomeFeeds(loading = false, error = "Check your internet connection and try again.")
                     return@coroutineScope
                 }
-                // Hero: the most popular titles that have proper backdrop artwork, mixing films and series.
-                val featured = (movies.orEmpty().take(4) + series.orEmpty().take(2))
-                    .filter { it.background != null }
-                    .sortedByDescending { it.rating ?: 0.0 }
+                // Hero: a fresh mix every day from what's trending (TMDB, with a key) and popular, minus films you've finished.
+                val featured = featured(movies.orEmpty(), series.orEmpty(), newMovies.await().orEmpty())
                 val featuredIds = featured.map { it.id }.toSet()
                 // Tonight's pick: a highly rated title, changing once a day.
                 val pickPool = (top.orEmpty().take(40) + topS.orEmpty().take(20)).filter { it.id !in featuredIds }
@@ -269,8 +267,52 @@ class HomeViewModel(
         }
     }
 
+    /** Changes the carousel's order each time the app opens; which titles it holds changes once a day. */
+    private val openSeed = System.nanoTime()
+
+    private suspend fun featured(movies: List<Title>, series: List<Title>, fresh: List<Title>): List<Title> = coroutineScope {
+        val api = tmdb?.takeIf { it.isConnected }
+        val trendM = async { api?.let { runCatching { it.trending(TitleType.Movie) }.getOrNull() }.orEmpty() }
+        val trendS = async { api?.let { runCatching { it.trending(TitleType.Series) }.getOrNull() }.orEmpty() }
+        val finished = runCatching { playback.portable() }.getOrDefault(emptyList()).filter { it.finished && ':' !in it.key }.map { it.key }.toSet()
+        val picks = HeroPicker.pick(
+            movies = trendM.await() + movies + fresh.take(10), series = trendS.await() + series,
+            exclude = finished, day = LocalDate.now().toEpochDay(), seed = openSeed, count = HeroPicker.COUNT + 3,
+        )
+        // Trending titles come with TMDB ids: find their IMDb ids, so streams, logos and the page all work.
+        val resolved = picks.map { t ->
+            async {
+                val (type, id) = Tmdb.parseTitleId(t.id) ?: return@async t
+                val imdb = runCatching { api?.imdbId(type, id) }.getOrNull() ?: return@async null
+                t.copy(id = imdb, logo = "https://images.metahub.space/logo/medium/$imdb/img")
+            }
+        }.awaitAll().filterNotNull()
+        resolved.filter { it.id !in finished }.distinctBy { it.id }.take(HeroPicker.COUNT)
+    }
+
     fun toggleWatchlist(title: Title) { viewModelScope.launch { library.toggleWatchlist(title) } }
 
 
     private suspend fun load(feed: Feed): List<Title>? = runCatching { metadata.feed(feed) }.getOrNull()
+}
+
+/**
+ * Chooses the home carousel: films and series that have wide artwork, from the top of each list, a different set every
+ * day ([day] seeds the pick) and in a new order every time the app opens ([seed]). Pure, so it is tested directly.
+ */
+object HeroPicker {
+    const val COUNT = 7
+    private const val SERIES = 2
+
+    fun pick(movies: List<Title>, series: List<Title>, exclude: Set<String>, day: Long, seed: Long, count: Int = COUNT): List<Title> {
+        fun List<Title>.eligible(top: Int) = filter { it.background != null && it.id !in exclude }.distinctBy { it.id }.take(top)
+        val m = movies.eligible(30).shuffled(kotlin.random.Random(day))
+        val s = series.eligible(15).shuffled(kotlin.random.Random(day * 31 + 7))
+        val wantSeries = minOf(SERIES, s.size)
+        val chosen = (s.take(wantSeries) + m.take(count - wantSeries)).let { c ->
+            // Not enough films: fill from series (and the other way round).
+            c + (s.drop(wantSeries) + m.drop(count - wantSeries)).take((count - c.size).coerceAtLeast(0))
+        }.distinctBy { it.id }
+        return chosen.shuffled(kotlin.random.Random(seed))
+    }
 }

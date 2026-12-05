@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.8.0 (Phases 16–19: TV, Cast, Connect, Continuity sync)._
+_Last updated: v1.8.1 (player taps, age rating, episode files, carousel, colours)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 214, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 223, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,16 @@ _Last updated: v1.8.0 (Phases 16–19: TV, Cast, Connect, Continuity sync)._
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.8.1: fixes from use on a phone
+- **Double-tap to seek**: works whether or not the controls are showing (taps on buttons and the timeline still go to them; anywhere else a tap hides the controls). After a double-tap, every further tap on either side within 0.8 s seeks again at once (10 → 20 → 30 s), so taps no longer have to come in pairs and no stray tap pops the controls up. The double-tap window is 350 ms. Logic in `TapTracker` (pure, tested); hit-testing in `GestureLayer.onControl`.
+- **Age rating at the start**: appears once the first picture is actually on screen and the video is playing (not on "ready", which could be while the screen was still black). If the controls cover it, it comes back for the time it had left (at least 1.5 s) once they hide (`AgeSchedule`). If the player started without a rating (Watch tab, Continue watching, handoff) and none was remembered, it asks TMDB once in the background (needs a TMDB key) and remembers it.
+- **Warnings**: when the chosen board (India, then US, then UK) lists no reasons on TMDB, as US TV ratings usually don't, the content warnings another country gives for the same title are shown. If no country lists any, only the rating shows; nothing is made up.
+- **Episode files**: every episode row has a list button that opens the full file list for that episode (sizes, same TorBox/Real-Debrid order and limits). Tapping the row still plays at once; long-press still marks watched.
+- **Details top bar**: past the artwork a solid bar with the back button and the title appears, so the page no longer runs under the clock and the floating back button.
+- **Rating badges**: shrink together just enough to fit one line (down to 72%); only beyond that does the row scroll.
+- **Home carousel**: 7 titles, a different set every day and a new order every time the app opens, from the top 30 popular films, this year's new releases and the top 15 series (2 series per day). With a TMDB key, TMDB's trending-this-week lists come first (their IMDb ids are looked up so streams, logos and pages work). Films you've finished are left out. `HeroPicker` is pure and tested.
+- **Colours**: deeper backgrounds, crisper text, brighter secondary text and a richer gold accent in Obsidian (Midnight and Lumière lifted the same way); the artwork glow behind pages is lighter (0.34 → 0.20) so pages stay clean instead of hazy. The player's gold matches.
 
 ## v1.8.0: Phases 16–19, TV, Cast, Connect and sync
 Details and limits per device are in DEVICE_COMPATIBILITY.md.

@@ -15,7 +15,8 @@ import kotlin.math.hypot
  * tap shows the controls, double-tap left/right seeks, a sideways swipe scrubs, holding plays at 2×,
  * vertical swipes on the left/right half change brightness/volume, pinch zooms and pans the picture,
  * a two-finger tap pauses and a three-finger tap turns subtitles on or off. Each can be switched off in
- * Settings → Player. While the controls are showing, touches go to the controls as normal.
+ * Settings → Player. While the controls are showing, touches on a button or the timeline go to it as normal,
+ * and the rest of the screen still takes taps and double-taps (see [TapTracker]).
  */
 @SuppressLint("ViewConstructor")
 class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(context) {
@@ -66,13 +67,23 @@ class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(co
     private val startX = FloatArray(4)
     private val startY = FloatArray(4)
 
+    private val taps = TapTracker()
+    private val tapHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    // Posted [TapTracker.DOUBLE_MS] after a lone tap and cancelled by the next one, so firing means the wait is over.
+    private val confirmTap = Runnable { if (taps.confirmSingle(Long.MAX_VALUE)) cb.onTap() }
+
+    private fun onQuickTap(e: MotionEvent) {
+        if (cb.locked()) { taps.reset(); tapHandler.removeCallbacks(confirmTap); cb.onTap(); return }
+        when (val a = taps.onTap(e.eventTime, forward = e.x > width / 2f)) {
+            TapTracker.Action.Wait -> { tapHandler.removeCallbacks(confirmTap); tapHandler.postDelayed(confirmTap, TapTracker.DOUBLE_MS) }
+            is TapTracker.Action.Seek -> { tapHandler.removeCallbacks(confirmTap); cb.onDoubleTap(a.forward) }
+        }
+    }
+
     private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
-        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { cb.onTap(); return true }
-        override fun onDoubleTap(e: MotionEvent): Boolean {
-            if (!cb.locked()) cb.onDoubleTap(forward = e.x > width / 2f)
-            return true
-        }
+        // Taps are timed by [TapTracker], not by the detector's double-tap (which only counts pairs).
+        override fun onSingleTapUp(e: MotionEvent): Boolean { onQuickTap(e); return true }
         override fun onLongPress(e: MotionEvent) {
             if (cb.locked() || !config.holdBoost || maxPointers > 1 || mode != Mode.None) return
             holding = true
@@ -103,7 +114,7 @@ class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(co
             }
             return true
         }
-    })
+    }).apply { setOnDoubleTapListener(null) }
 
     private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
@@ -125,7 +136,10 @@ class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(co
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            intercepting = cb.locked() || !cb.controlsVisible()
+            // With the controls up, a touch on a button or the timeline is theirs; anywhere else is still a tap or double-tap.
+            intercepting = cb.locked() || !cb.controlsVisible() || !onControl(ev.x, ev.y)
+            // While seeking in a row, a long press must not start 2× playback between taps.
+            detector.setIsLongpressEnabled(config.holdBoost && !taps.streaking(ev.eventTime))
             maxPointers = 1; multiMoved = false; pinching = false; downAt = SystemClock.uptimeMillis()
         }
         if (!intercepting) return super.dispatchTouchEvent(ev)
@@ -162,6 +176,26 @@ class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(co
         }
         return true
     }
+
+    private val hitRect = android.graphics.Rect()
+
+    /** Whether ([x], [y]) is on something the user can press or drag in the controls: a button, an action or the timeline. */
+    private fun onControl(x: Float, y: Float): Boolean {
+        val big = width * height / 3
+        fun search(v: android.view.View): Boolean {
+            if (v.visibility != VISIBLE || v.alpha < 0.05f) return false
+            hitRect.set(0, 0, v.width, v.height)
+            if (v !== this) offsetDescendantRectToMyCoords(v, hitRect)
+            if (!hitRect.contains(x.toInt(), y.toInt())) return false
+            val pressable = v !== this && (v.isClickable || v.isLongClickable || v is androidx.media3.ui.TimeBar) && v.width * v.height < big
+            if (pressable) return true
+            if (v is android.view.ViewGroup) for (i in v.childCount - 1 downTo 0) if (search(v.getChildAt(i))) return true
+            return false
+        }
+        return search(this)
+    }
+
+    override fun onDetachedFromWindow() { tapHandler.removeCallbacks(confirmTap); super.onDetachedFromWindow() }
 
     private fun endSingle(commit: Boolean = false) {
         when (mode) {

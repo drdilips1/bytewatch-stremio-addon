@@ -116,7 +116,8 @@ fun AmbientGlow(tint: Color?, modifier: Modifier = Modifier, strength: Float = 1
             }
         }
     }
-    val alpha = (if (dark) 0.34f else 0.20f) * strength
+    // 1.8.1: lighter than before, so the page stays deep and clean and the artwork carries the colour.
+    val alpha = (if (dark) 0.20f else 0.14f) * strength
     Canvas(modifier.fillMaxSize()) {
         drawRect(bg)
         if (tint == null) return@Canvas

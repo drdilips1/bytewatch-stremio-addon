@@ -410,7 +410,12 @@ fun DetailsContent(
                         }
                     }
                     if (d.episodes.isNotEmpty()) item("episodes") {
-                        Episodes(d, state.watched, ex?.seasons.orEmpty(), { onPlay(StreamTarget.forEpisode(t, it, d.episodes).copy(rating = ex?.certification)) }, onToggleWatched)
+                        Episodes(
+                            d, state.watched, ex?.seasons.orEmpty(),
+                            { onPlay(StreamTarget.forEpisode(t, it, d.episodes).copy(rating = ex?.certification)) },
+                            onToggleWatched,
+                            onFiles = { onSources(StreamTarget.forEpisode(t, it, d.episodes).copy(rating = ex?.certification)) },
+                        )
                     }
                     ex?.collection?.takeIf { it.parts.size > 1 }?.let { col ->
                         item("collection") { TitleRow(col.name, col.parts, onOpen, "${col.parts.size} films") }
@@ -420,8 +425,20 @@ fun DetailsContent(
                 }
             }
         }
-        // Back button floats over the artwork, clear of the status bar.
-        IconButton(
+        // Past the artwork, a solid bar keeps the list from running under the clock and the back button.
+        val scrolled by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex >= 2 || (list.firstVisibleItemIndex == 1 && list.firstVisibleItemScrollOffset > 160) } }
+        androidx.compose.animation.AnimatedVisibility(scrolled, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+            Row(
+                Modifier.fillMaxWidth().background(c.background).statusBarsPadding().height(56.dp).padding(start = 8.dp, end = s.screen),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = c.onBackground) }
+                Spacer(Modifier.width(4.dp))
+                Text(d?.title?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        // Over the artwork, the back button floats, clear of the status bar.
+        if (!scrolled) IconButton(
             onClick = onBack,
             modifier = Modifier.statusBarsPadding().padding(start = 8.dp, top = 4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
@@ -477,20 +494,41 @@ private fun RatingBadges(scores: List<ExternalRating>, centre: Boolean = false) 
         if (scroll.value > 0) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = w), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
         if (scroll.value < scroll.maxValue) drawRect(Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - w, endX = size.width), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
     }
-    Row(fade.horizontalScroll(scroll).widthIn(min = maxWidth), horizontalArrangement = Arrangement.spacedBy(12.dp, if (centre) Alignment.CenterHorizontally else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
+    // Shrink everything together just enough to fit the line (down to 72%); only past that does it scroll.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
+    val valueStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val k = androidx.compose.runtime.remember(scores, maxWidth, labelStyle, valueStyle) {
+        with(density) {
+            val natural = scores.sumOf { r ->
+                (measurer.measure(ratingStyle(r).label, labelStyle).size.width + measurer.measure(r.display, valueStyle).size.width).toDouble() + (10 + 6).dp.toPx()
+            } + 12.dp.toPx() * (scores.size - 1).coerceAtLeast(0)
+            RatingFit.scale(natural.toFloat(), maxWidth.toPx())
+        }
+    }
+    Row(fade.horizontalScroll(scroll).widthIn(min = maxWidth), horizontalArrangement = Arrangement.spacedBy(12.dp * k, if (centre) Alignment.CenterHorizontally else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
         scores.forEach { r ->
             val (label, labelBg, labelInk, valueInk) = ratingStyle(r)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = labelInk,
-                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(labelBg).padding(horizontal = 5.dp, vertical = 1.dp),
+                    label, style = labelStyle.copy(fontSize = labelStyle.fontSize * k), color = labelInk, maxLines = 1, softWrap = false,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(labelBg).padding(horizontal = 5.dp * k, vertical = 1.dp),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(r.display, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = valueInk)
+                Spacer(Modifier.width(6.dp * k))
+                Text(r.display, style = valueStyle.copy(fontSize = valueStyle.fontSize * k), color = valueInk, maxLines = 1, softWrap = false)
             }
         }
     }
     }
+}
+
+/** How much the rating badges shrink to fit one line: never below [MIN], never above 1. */
+object RatingFit {
+    const val MIN = 0.72f
+    /** A few percent spare, for rounding and font hinting. */
+    fun scale(natural: Float, available: Float): Float =
+        if (natural <= 0f || natural * 1.03f <= available) 1f else (available / (natural * 1.03f)).coerceIn(MIN, 1f)
 }
 
 private data class RatingStyle(val label: String, val labelBg: Color, val labelInk: Color, val valueInk: Color)
@@ -580,7 +618,7 @@ private fun TitleRow(title: String, titles: List<Title>, onOpen: (Title) -> Unit
 }
 
 @Composable
-private fun Episodes(d: TitleDetails, watched: Set<Pair<Int, Int>>, seasonInfo: List<SeasonInfo>, onEpisode: (Episode) -> Unit, onToggleWatched: (Episode) -> Unit) {
+private fun Episodes(d: TitleDetails, watched: Set<Pair<Int, Int>>, seasonInfo: List<SeasonInfo>, onEpisode: (Episode) -> Unit, onToggleWatched: (Episode) -> Unit, onFiles: (Episode) -> Unit) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
     val seasons = d.seasons
@@ -614,16 +652,16 @@ private fun Episodes(d: TitleDetails, watched: Set<Pair<Int, Int>>, seasonInfo: 
         }
         Spacer(Modifier.height(s.lg))
         Text(
-            "Long-press an episode to mark it watched or unwatched.", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
+            "Tap to play · list button for all files · hold to mark watched.", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = s.screen, vertical = 2.dp),
         )
-        episodes.forEach { e -> EpisodeRow(e, (e.season to e.number) in watched, { onEpisode(e) }, { onToggleWatched(e) }) }
+        episodes.forEach { e -> EpisodeRow(e, (e.season to e.number) in watched, { onEpisode(e) }, { onToggleWatched(e) }, { onFiles(e) }) }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EpisodeRow(e: Episode, watched: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun EpisodeRow(e: Episode, watched: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onFiles: () -> Unit) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = s.screen, vertical = 8.dp)) {
@@ -644,6 +682,12 @@ private fun EpisodeRow(e: Episode, watched: Boolean, onClick: () -> Unit, onLong
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = if (watched) c.primary else c.onSurfaceVariant)
             if (!e.overview.isNullOrBlank()) Text(e.overview, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
+        // Every file for this episode, with sizes, instead of the one-tap pick.
+        Box(
+            Modifier.padding(start = 6.dp).align(Alignment.CenterVertically).size(40.dp).clip(CircleShape)
+                .background(c.surfaceVariant.copy(alpha = 0.7f)).clickable(onClickLabel = "Choose a file", onClick = onFiles),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.AutoMirrored.Filled.List, "Files for episode ${e.number}", Modifier.size(20.dp), tint = c.onBackground) }
     }
 }
 

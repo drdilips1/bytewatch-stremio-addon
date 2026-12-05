@@ -8,6 +8,7 @@ import androidx.media3.common.MimeTypes
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cinemora.app.core.player.GestureLayer
+import com.cinemora.app.core.player.TapTracker
 import com.cinemora.app.core.player.PlayerMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -68,12 +69,13 @@ class PlayerGestureTest {
         t += 16; ev(MotionEvent.ACTION_UP, x, toY, down); t += 400
     }
 
-    private fun settle() = ShadowLooper.idleMainLooper(ViewConfiguration.getDoubleTapTimeout() + 50L, java.util.concurrent.TimeUnit.MILLISECONDS)
+    private fun settle() = ShadowLooper.idleMainLooper(TapTracker.DOUBLE_MS + 50L, java.util.concurrent.TimeUnit.MILLISECONDS)
 
     @Test fun singleTapShowsControls() { tap(1000f, 500f); settle(); assertEquals(listOf("tap"), events) }
 
     @Test fun doubleTapSeeksBySide() {
         tap(1700f, 500f); tap(1700f, 500f); settle()
+        t += TapTracker.STREAK_MS  // let the seek streak end, or the next tap would seek at once
         tap(300f, 500f); tap(300f, 500f); settle()
         assertEquals(listOf("seek+", "seek-"), events)
     }
@@ -95,11 +97,12 @@ class PlayerGestureTest {
         assertTrue(events.none { it.startsWith("bright") || it.startsWith("vol") })
     }
 
-    @Test fun visibleControlsReceiveTouches() {
+    @Test fun visibleControlsBackgroundStillTakesTaps() {
+        // 1.8.1: with the controls up, only buttons and the timeline take touches; the rest is still a tap (hide) or double-tap.
         controls = true
         tap(1000f, 500f); settle()
-        assertTrue(events.isEmpty())
-        assertTrue(childTouches >= 2)
+        assertEquals(listOf("tap"), events)
+        assertEquals(0, childTouches)
     }
 
     @Test fun lockedBlocksGesturesButReportsTaps() {
