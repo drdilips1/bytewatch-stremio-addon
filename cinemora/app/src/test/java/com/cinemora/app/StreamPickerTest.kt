@@ -30,8 +30,26 @@ class StreamPickerTest {
             s("[TB⚡] 4K", "Film.2160p.WEB.mkv"),
         )))
         assertNull(StreamPicker.ideal(groups, null, true, false))
-        // English (or unmarked) 4K beats a Hindi-only 1080p, which beats nothing.
-        assertEquals("Film.2160p.WEB.mkv", StreamPicker.best(groups, null, true, false)!!.stream.description)
+        // English (or unmarked) beats Hindi-only; among those, a smooth 720p beats 4K on a phone.
+        assertEquals("Film.720p.mkv", StreamPicker.best(groups, null, true, false)!!.stream.description)
+    }
+
+    @Test fun avoidsRemuxAndHugeFilesForSmoothPlay() {
+        val groups = listOf(AddonStreams("A", false, listOf(
+            s("[TB⚡] 2160p", "Film.2160p.BDRemux.HEVC.HDR.TrueHD 💾 61.2 GB"),
+            s("[TB⚡] 1080p", "Film.1080p.BluRay.REMUX.AVC 💾 31 GB"),
+            s("[TB⚡] 1080p", "Film.1080p.BluRay.x264 💾 24.5 GB"),
+            s("[TB⚡] 1080p", "Film.1080p.WEB-DL.DDP5.1.x264 💾 6.8 GB"),
+        )))
+        val c = StreamPicker.ideal(groups, null, true, false)!!
+        assertEquals("Film.1080p.WEB-DL.DDP5.1.x264 💾 6.8 GB", c.stream.description)
+        assertEquals("1080p · WEB-DL · 6.8 GB · TorBox", StreamPicker.describe(c))
+        // Only heavy files: heavy 1080p still comes before any 4K.
+        val heavy = listOf(AddonStreams("A", false, groups.single().streams.take(3)))
+        assertNull(StreamPicker.ideal(heavy, null, true, false))
+        assertEquals("Film.1080p.BluRay.REMUX.AVC 💾 31 GB", StreamPicker.best(heavy, null, true, false)!!.stream.description)
+        assertEquals(6.8, StreamPicker.sizeGb("6.8 GB")!!, 0.001)
+        assertEquals(0.5, StreamPicker.sizeGb("512 MB")!!, 0.001)
     }
 
     @Test fun skipsCamsUncachedTorrentsAndDvOnly() {

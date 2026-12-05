@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v0.12.0 (device fixes: trailer removed, cast two to a row, ratings in one row; Phase 6: subtitle search, skip intro, Picked for you, Mood Cinema 2.0, subtitle polish)._
+_Last updated: v1.0.0 (Phase 7, the last phase: smaller and faster release build, accessibility, tests; fixes: background library sync, smooth 1080p pick, what's-playing line in the player)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 114, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 116, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,22 @@ _Last updated: v0.12.0 (device fixes: trailer removed, cast two to a row, rating
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.0.0: device fixes and Phase 7 (the last phase)
+**Fixes from device feedback**
+- **Library sync fully in the background**: Comet's "Sync debrid account library" no longer shows as a button or a message. It runs by itself when a title's streams load, at most every 30 minutes per add-on. The list is then fetched again and swapped in only once complete, so nothing on screen jumps.
+- **Play picks smooth 1080p**: one-tap Play now prefers a normal-sized 1080p file (not REMUX, at most 20 GB). The order is: smooth 1080p, then 720p, then heavy 1080p (REMUX or over 20 GB, 25–40 Mbps), then 4K, then heavy 4K. Before, the first 1080p in an add-on's list was taken even if it was a 30 GB REMUX, and 4K came before 720p. Either could stutter.
+- **You can always see what's playing**: under the title in the player, a champagne line shows the chosen stream ("1080p · WEB-DL · 6.8 GB · TorBox") and what the decoder is actually getting ("playing 1080p HEVC"). It stays visible whenever the controls are showing, not just for two seconds.
+- **Less stutter**: the player buffers up to 90 s ahead (default 50 s) and waits for 2 s of video before starting. Memory stays capped by the default byte limit.
+
+**Phase 7**
+- **Release build shrunk with R8**: the APK is 6.4 MB, down from 14.7 MB, and loads less code at start. Class names are kept (no obfuscation), so crash traces stay readable. Keep rules cover the libraries that use reflection (smbj, mbassador, BouncyCastle). The minified APK was checked for its activities, Room database and SMB classes, but not yet run on a phone.
+- **Accessibility**: accent swatches are one large target, read as radio buttons ("Champagne, selected"). Bottom tabs are announced as tabs. Round buttons on artwork are 48 dp and announce their action.
+- **Tests**: 116, including the background sync and the smooth-1080p pick.
+- **CI**: GitHub builds now keep the app's own version (no more 0.1.N downgrades) and sign with your release key when the repository secrets are set.
+- **Signing**: the APK sent in chat is signed with the build machine's key, as before, so it installs over the previous version. A permanent release key (repository secrets) would need one uninstall when you switch to it.
+
+**Not yet tested on a device**: the R8-shrunk build (needs a run through every screen), and the smooth-1080p pick on your connection.
 
 ## v0.12.0: device fixes and Phase 6
 **Fixes from device feedback**

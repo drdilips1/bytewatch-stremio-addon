@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -384,11 +385,16 @@ private fun ThemeTile(mode: ThemeMode, selected: Boolean, modifier: Modifier, on
 @Composable
 private fun Swatch(accent: Accent, selected: Boolean, onClick: () -> Unit) {
     val color = accent.on(com.cinemora.app.core.design.Cinemora.palette)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // The whole swatch and its label is one 48 dp+ target, read out as "Champagne, selected".
+    Column(
+        Modifier.clip(MaterialTheme.shapes.small)
+            .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(
             Modifier.size(36.dp).clip(CircleShape).background(color)
-                .border(BorderStroke(if (selected) 2.dp else 0.dp, MaterialTheme.colorScheme.onSurface), CircleShape)
-                .clickable(onClick = onClick),
+                .border(BorderStroke(if (selected) 2.dp else 0.dp, MaterialTheme.colorScheme.onSurface), CircleShape),
             contentAlignment = Alignment.Center,
         ) { if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(18.dp)) }
         Spacer(Modifier.height(4.dp))

@@ -1,0 +1,26 @@
+# Cinemora release rules. R8 removes unused code; names are kept (-dontobfuscate) so crash reports stay
+# readable and nothing found by reflection is renamed.
+-dontobfuscate
+
+# SMB (smbj) and its event bus and crypto are found reflectively (JCE providers, annotated handlers).
+-keep class com.hierynomus.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-keep class org.bouncycastle.** { *; }
+-dontwarn com.hierynomus.**
+-dontwarn net.engio.mbassy.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.slf4j.**
+-dontwarn javax.el.**
+-dontwarn org.ietf.jgss.**
+-dontwarn javax.naming.**
+-dontwarn javax.annotation.**
+
+# kotlinx.serialization is used through JsonElement only (no generated serializers), nothing to keep.
+-dontwarn kotlinx.serialization.**
+
+# OkHttp optional platforms.
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+
+# Keep line numbers in crash traces.
+-keepattributes SourceFile,LineNumberTable

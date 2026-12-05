@@ -362,7 +362,7 @@ class StreamsViewModel(
                         uri = url, title = target.title, key = target.videoId, origin = stream.addonName,
                         headers = stream.headers, subtitles = stream.subtitles.map { it.url to it.lang },
                         nextLabel = target.next()?.episode?.let { (s, e) -> "S$s E$e" },
-                        note = note ?: StreamInfo.parse(stream.name, stream.description, stream.filename).resolution,
+                        note = note ?: StreamPicker.describe(StreamInfo.parse(stream.name, stream.description, stream.filename), stream.addonName),
                         canSwitch = true,
                     )
                 )
@@ -412,15 +412,6 @@ fun StreamsContent(
                 }
             }
         }
-        if (state.syncing != null) {
-            item {
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = c.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text("${state.syncing}… in the background", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                }
-            }
-        }
         if (state.notice != null) {
             item { Text(state.notice, style = MaterialTheme.typography.bodySmall, color = c.primary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         }
@@ -458,18 +449,6 @@ fun StreamsContent(
                         g.loading -> Text("Searching…", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                         g.error != null -> Text(g.error, style = MaterialTheme.typography.labelSmall, color = c.error, maxLines = 1)
                         g.streams.isEmpty() -> Text("No streams", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                    }
-                }
-            }
-            val actions = g.streams.filter { it.isAction }
-            if (actions.isNotEmpty()) item(key = "a-" + g.addonName) {
-                FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    actions.forEach { a ->
-                        AssistChip(
-                            onClick = { onPick(a) },
-                            label = { Text(a.description?.lineSequence()?.firstOrNull()?.trim()?.trimEnd('.')?.ifEmpty { null } ?: a.label, maxLines = 1) },
-                            leadingIcon = { Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp)) },
-                        )
                     }
                 }
             }

@@ -16,8 +16,8 @@ android {
         applicationId = "com.cinemora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (setting("VERSION_CODE") ?: "15").toInt()
-        versionName = setting("VERSION_NAME") ?: "0.12.0"
+        versionCode = (setting("VERSION_CODE") ?: "16").toInt()
+        versionName = setting("VERSION_NAME") ?: "1.0.0"
     }
 
     val releaseStore = setting("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
@@ -32,7 +32,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Phase 7: R8 removes unused code and resources (smaller APK, faster start). Names are kept; see proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (releaseStore != null) "release" else "debug")
         }
     }

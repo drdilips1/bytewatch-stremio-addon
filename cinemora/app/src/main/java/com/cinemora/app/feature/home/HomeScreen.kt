@@ -311,7 +311,7 @@ private fun HeroPage(
 @Composable
 fun RoundIcon(icon: ImageVector, description: String, tint: Color = MaterialTheme.colorScheme.onBackground, onClick: () -> Unit) {
     Box(
-        Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)).clickable(onClickLabel = description, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Crossfade(icon, label = "icon") { Icon(it, description, tint = tint, modifier = Modifier.size(20.dp)) }

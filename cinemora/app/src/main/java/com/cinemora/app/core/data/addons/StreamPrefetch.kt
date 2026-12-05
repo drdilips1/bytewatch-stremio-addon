@@ -77,10 +77,40 @@ class StreamPrefetch(
         }
         checks.forEach { it.join() }
         flow.value = flow.value.copy(done = true)
+        syncQuietly(type, videoId, flow, svc)
+    }
+
+    /** When each add-on's library sync last ran, by add-on name. */
+    private val lastSync = HashMap<String, Long>()
+
+    /**
+     * Some add-ons (Comet) list "Sync debrid account library" as a stream. It runs here, out of sight, at most
+     * every half hour per add-on; the list is then fetched again and swapped in only once the new answer is
+     * complete, so nothing on screen jumps or empties.
+     */
+    private suspend fun syncQuietly(type: TitleType, videoId: String, flow: MutableStateFlow<Result>, svc: com.cinemora.app.core.data.debrid.DebridService?) {
+        val due = flow.value.groups.flatMap { it.streams }.filter { it.isAction }.distinctBy { it.addonName }.filter { a ->
+            synchronized(lastSync) {
+                val last = lastSync[a.addonName]
+                if (last != null && clock() - last < SYNC_EVERY_MS) false else { lastSync[a.addonName] = clock(); true }
+            }
+        }
+        if (due.isEmpty()) return
+        due.forEach { a -> runCatching { addons.triggerAction(a.url!!) } }
+        kotlinx.coroutines.delay(SYNC_SETTLE_MS) // the add-on needs a moment before its list reflects the sync
+        var latest: List<AddonStreams>? = null
+        runCatching { addons.streams(type, videoId).collect { latest = it } }
+        val groups = latest?.takeIf { g -> g.any { it.streams.isNotEmpty() } } ?: return
+        val known = flow.value.cached
+        val fresh = groups.flatMap { it.streams }.filter { it.url == null }.mapNotNull { it.infoHash?.lowercase() }.filter { known == null || it !in known }
+        val more = if (svc != null && fresh.isNotEmpty()) runCatching { svc.cachedHashes(fresh) }.getOrNull() else null
+        flow.value = flow.value.copy(groups = groups, cached = if (more != null) known.orEmpty() + more else known)
     }
 
     companion object {
         private const val TTL_MS = 10 * 60_000L
         private const val MAX = 6
+        private const val SYNC_EVERY_MS = 30 * 60_000L
+        private const val SYNC_SETTLE_MS = 4_000L
     }
 }

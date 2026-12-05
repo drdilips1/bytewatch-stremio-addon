@@ -442,7 +442,7 @@ private fun BottomBar(route: String?, nav: NavHostController) {
                 val tint by animateColorAsState(if (selected) c.primary else c.onSurfaceVariant, tween(180), label = "tab")
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (!selected) switchTab(nav, tab) }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = androidx.compose.ui.semantics.Role.Tab) { if (!selected) switchTab(nav, tab) }
                         .semantics { this.selected = selected },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {

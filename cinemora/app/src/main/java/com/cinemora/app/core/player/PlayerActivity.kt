@@ -111,6 +111,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val subtitleDelay = SubtitleDelay()
     private lateinit var nextButton: TextView
     private lateinit var skipButton: TextView
+    /** Under the title: what is playing ("1080p · WEB-DL · 4.2 GB · TorBox"), then what the decoder really gets. */
+    private lateinit var streamLine: TextView
     private var autoSubtitles = false
     /** The intro's start and end (ms) when the user's server marks it. */
     private var intro: LongRange? = null
@@ -236,6 +238,16 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
         }
+        streamLine = TextView(this).apply {
+            text = playable.note.orEmpty()
+            setTextColor(0xFFD6BD91.toInt())
+            textSize = 12f
+            uiFont?.let { typeface = it }
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            visibility = if (playable.note.isNullOrEmpty()) View.GONE else View.VISIBLE
+        }
+        titles.addView(streamLine)
         val back = iconButton(androidx.media3.ui.R.drawable.exo_ic_chevron_left, "Back") { finish() }.apply { background = null; setPadding(dp(8), dp(8), dp(8), dp(8)) }
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -376,6 +388,13 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             else DefaultDataSource.Factory(this, http)
         val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay))
             .setMediaSourceFactory(DefaultMediaSourceFactory(data))
+            // A deeper buffer than the default rides out slow patches on debrid and server streams. Memory stays
+            // capped by the default byte limit, so big REMUX files simply buffer fewer seconds.
+            .setLoadControl(
+                androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(30_000, 90_000, 2_000, 4_000)
+                    .build()
+            )
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000)
@@ -407,6 +426,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
             // A video track that no decoder can handle would otherwise play as sound only.
             override fun onTracksChanged(tracks: Tracks) {
+                showPlaying(tracks)
                 val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
                 if (video.isEmpty() || video.any { it.isSelected } || noPictureShown) return
                 noPictureShown = true
@@ -424,6 +444,27 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         if (opening.isNotEmpty()) flashNote(opening)
         handler.postDelayed(saveTick, 5000)
         handler.post(nextTick)
+    }
+
+    /** Adds what the player actually decodes ("playing 1080p HEVC") to the stream line, so the truth is always on screen. */
+    private fun showPlaying(tracks: Tracks) {
+        val g = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected } ?: return
+        val f = (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } ?: return
+        val res = when {
+            f.height <= 0 -> null
+            f.width >= 3200 || f.height >= 1800 -> "4K"
+            f.width >= 1800 || f.height >= 1000 -> "1080p"
+            f.width >= 1200 || f.height >= 700 -> "720p"
+            else -> "${f.height}p"
+        }
+        val codec = when (f.sampleMimeType) {
+            MimeTypes.VIDEO_H265 -> "HEVC"; MimeTypes.VIDEO_H264 -> "H.264"; MimeTypes.VIDEO_AV1 -> "AV1"
+            MimeTypes.VIDEO_VP9 -> "VP9"; MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"; else -> f.sampleMimeType?.substringAfter('/')?.uppercase()
+        }
+        val mbps = f.bitrate.takeIf { it > 0 }?.let { "%.0f Mbps".format(it / 1_000_000.0) }
+        val playing = "playing " + listOfNotNull(res, codec, mbps).joinToString(" ")
+        streamLine.text = listOfNotNull(playable.note?.takeIf { it.isNotEmpty() }, playing).joinToString("  ·  ")
+        streamLine.visibility = View.VISIBLE
     }
 
     /** A quiet line in the middle of the screen for two seconds, instead of a system toast. */
