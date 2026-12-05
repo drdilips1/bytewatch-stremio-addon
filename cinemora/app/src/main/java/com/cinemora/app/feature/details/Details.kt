@@ -47,6 +47,13 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import com.cinemora.app.R
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.cinemora.app.feature.home.RoundIcon
+import com.cinemora.app.core.design.components.sharedArt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -206,13 +213,14 @@ fun DetailsContent(
     onPerson: (Int) -> Unit = {},
     onOpen: (Title) -> Unit = {},
     onToggleWatched: (Episode) -> Unit = {},
+    sharedKey: String? = null,
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
     val d = state.details
     Box(Modifier.fillMaxSize().background(c.background)) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl)) {
-            item("backdrop") { Backdrop(d?.title) }
+            item("backdrop") { Backdrop(d?.title, sharedKey) }
             when {
                 state.error != null -> item { ErrorState(state.error, onRetry) }
                 d == null -> item { DetailsPlaceholder() }
@@ -221,15 +229,23 @@ fun DetailsContent(
                     item("head") {
                         Column(Modifier.padding(horizontal = s.screen)) {
                             HeroLogo(t)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(14.dp))
+                            val rating = t.rating ?: state.extras?.rating
                             val meta = listOfNotNull(
-                                if (t.type == TitleType.Series) "Series" else "Film", t.year, d.runtime,
-                                t.rating?.let { "★ %.1f".format(it) },
+                                t.year, d.runtime,
                                 if (t.type == TitleType.Series && d.seasons.isNotEmpty()) d.seasons.count { it > 0 }.let { "$it season" + if (it == 1) "" else "s" } else null,
+                                t.genres.take(2).joinToString(" / ").ifBlank { null },
                             ).joinToString("  ·  ")
-                            Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                            Spacer(Modifier.height(18.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (rating != null) {
+                                    Text("★ %.1f".format(rating), style = MaterialTheme.typography.labelLarge, color = c.primary)
+                                    if (meta.isNotEmpty()) Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                                }
+                                Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Spacer(Modifier.height(20.dp))
+                            val haptics = LocalHapticFeedback.current
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val up = state.nextUp
                                 val playTarget = when {
                                     t.type == TitleType.Movie -> StreamTarget.forMovie(t)
@@ -237,38 +253,35 @@ fun DetailsContent(
                                     else -> null
                                 }
                                 if (playTarget != null) {
-                                    Button(onClick = { onPlay(playTarget) }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
-                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onPlay(playTarget) },
+                                        modifier = Modifier.weight(1f, fill = false).height(46.dp),
+                                        contentPadding = PaddingValues(horizontal = 24.dp),
+                                    ) {
+                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                                         Text(
                                             when {
-                                                t.type == TitleType.Movie || up == null -> "Play"
+                                                t.type == TitleType.Movie || up == null -> "Watch now"
                                                 up.resume -> "Resume S${up.episode.season} E${up.episode.number}"
                                                 else -> "Play S${up.episode.season} E${up.episode.number}"
-                                            }
+                                            },
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
                                 val inList = state.entry?.watchlist == true
-                                Button(
-                                    onClick = onToggleWatchlist,
-                                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = c.surfaceVariant, contentColor = c.onSurface),
-                                ) {
-                                    Icon(if (inList) Icons.Filled.Check else Icons.Filled.Add, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp)); Text(if (inList) "In Watchlist" else "Add to Watchlist")
-                                }
+                                RoundIcon(
+                                    if (inList) Icons.Filled.Check else Icons.Filled.Add,
+                                    if (inList) "Remove from Watchlist" else "Add to Watchlist",
+                                    tint = if (inList) c.primary else c.onBackground,
+                                ) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggleWatchlist() }
                                 val fav = state.entry?.favourite == true
-                                FilledTonalIconButton(
-                                    onClick = onToggleFavourite,
-                                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surfaceVariant),
-                                ) {
-                                    Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (fav) "Remove from favourites" else "Add to favourites", tint = if (fav) c.primary else c.onSurface)
-                                }
-                                d.trailerYoutubeId?.let { yt ->
-                                    OutlinedButton(onClick = { onTrailer(yt) }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Trailer")
-                                    }
-                                }
+                                RoundIcon(
+                                    if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                    if (fav) "Remove from favourites" else "Add to favourites",
+                                    tint = if (fav) c.primary else c.onBackground,
+                                ) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggleFavourite() }
+                                d.trailerYoutubeId?.let { yt -> RoundIcon(ImageVector.vectorResource(R.drawable.ic_trailer), "Trailer") { onTrailer(yt) } }
                             }
                             if (!t.overview.isNullOrBlank()) {
                                 Spacer(Modifier.height(18.dp))
@@ -314,11 +327,11 @@ fun DetailsContent(
 }
 
 @Composable
-private fun Backdrop(title: Title?) {
+private fun Backdrop(title: Title?, sharedKey: String?) {
     val bg = MaterialTheme.colorScheme.background
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val h = if (maxWidth > 600.dp) (maxWidth * 0.45f).coerceAtMost(520.dp) else (maxWidth * 0.95f).coerceIn(320.dp, 460.dp)
-        Box(Modifier.fillMaxWidth().height(h)) {
+        Box(Modifier.fillMaxWidth().height(h).sharedArt(sharedKey)) {
             if (title != null) Artwork(title.background ?: title.poster, title.name, Modifier.fillMaxSize(), showFallbackText = false)
             else Shimmer(Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.25f to Color.Transparent, 0.7f to bg.copy(alpha = 0.6f), 1f to bg)))

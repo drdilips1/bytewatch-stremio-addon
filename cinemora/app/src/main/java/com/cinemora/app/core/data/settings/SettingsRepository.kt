@@ -8,7 +8,22 @@ import com.cinemora.app.core.design.Accent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class ThemeMode(val label: String) { System("System"), Dark("Dark"), Light("Light") }
+/** Obsidian (dark, default), Midnight (navy), Lumière (warm light), or follow the system (Obsidian/Lumière). */
+enum class ThemeMode(val label: String, val line: String) {
+    Obsidian("Obsidian", "Charcoal & champagne"),
+    Midnight("Midnight", "Navy & steel"),
+    Lumiere("Lumière", "Ivory & espresso"),
+    System("Auto", "Follows your phone");
+
+    companion object {
+        /** Older versions stored Dark/Light. */
+        fun parse(name: String?): ThemeMode = when (name) {
+            "Light" -> Lumiere
+            "Dark", null -> Obsidian
+            else -> entries.firstOrNull { it.name == name } ?: Obsidian
+        }
+    }
+}
 
 enum class SubtitleSize(val label: String, val longLabel: String, val scale: Float) {
     Small("S", "Small", 0.8f), Medium("M", "Medium", 1f), Large("L", "Large", 1.3f), Huge("XL", "Extra large", 1.6f)
@@ -23,8 +38,8 @@ data class SubtitleStyle(
 )
 
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.Dark,
-    val accent: Accent = Accent.Gold,
+    val themeMode: ThemeMode = ThemeMode.Obsidian,
+    val accent: Accent = Accent.Signature,
     val subtitles: SubtitleStyle = SubtitleStyle(),
     /** Which debrid service to use for torrents when more than one is connected ("rd" / "tb"). */
     val preferredDebrid: String? = null,
@@ -42,8 +57,8 @@ class SettingsRepository(private val context: Context) {
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
-            themeMode = ThemeMode.entries.firstOrNull { it.name == p[themeKey] } ?: ThemeMode.Dark,
-            accent = Accent.entries.firstOrNull { it.name == p[accentKey] } ?: Accent.Gold,
+            themeMode = ThemeMode.parse(p[themeKey]),
+            accent = Accent.parse(p[accentKey]),
             subtitles = SubtitleStyle(
                 size = SubtitleSize.entries.firstOrNull { it.name == p[subSizeKey] } ?: SubtitleSize.Medium,
                 color = SubtitleColor.entries.firstOrNull { it.name == p[subColorKey] } ?: SubtitleColor.White,

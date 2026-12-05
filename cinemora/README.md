@@ -15,7 +15,7 @@ Cinemora is a separate product from the ByteWatch addon in this repository and s
 
 ## Architecture
 
-- **Kotlin + Jetpack Compose + Material 3**, fully restyled through Cinemora's own design system
+- **Kotlin + Jetpack Compose + Material 3**, fully restyled through Cinemora's own design system (Obsidian, Midnight and Lumière themes; Manrope and DM Serif Display, bundled under the SIL Open Font License, texts in `app/src/main/assets/licenses/`)
 - **Single `app` module with feature packages** for now (`core/*`, `feature/*`). The suggested 16-module split would slow builds and add boilerplate before there is enough code to need it. Packages mirror the planned modules, so each can move to its own Gradle module once it grows (likely first: `core-player`, `feature-debrid`).
 - **Manual dependency injection** (`AppContainer`): about five singletons don't justify Hilt yet. Hilt can come with modularisation.
 - **Data**: Room (library, later watch history), DataStore (preferences), OkHttp with an HTTP cache, Coil 3 for images

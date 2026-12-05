@@ -1,5 +1,7 @@
 package com.cinemora.app.core.design
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -11,129 +13,190 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cinemora.app.R
 import com.cinemora.app.core.data.settings.ThemeMode
 
 // ---------- colour tokens ----------
 
-/** Accent colours the user can pick. Each has a tone for dark and for light backgrounds. */
-enum class Accent(val label: String, val dark: Color, val light: Color) {
-    Gold("Gold", Color(0xFFE8B65A), Color(0xFF9A6B12)),
-    Violet("Violet", Color(0xFF9D8CFF), Color(0xFF5B47D6)),
-    Teal("Teal", Color(0xFF5ED6C8), Color(0xFF0F7F73)),
-    Rose("Rose", Color(0xFFF58FB5), Color(0xFFB4336A)),
-}
-
-private object Palette {
-    val Ink = Color(0xFF0B0B0F)          // background, dark
-    val Charcoal = Color(0xFF15151C)     // surface
-    val Graphite = Color(0xFF1E1E27)     // raised surface
-    val Slate = Color(0xFF2A2A36)        // outline / dividers
-    val Snow = Color(0xFFF5F5F7)
-    val Mist = Color(0xFFA6A6B3)
-    val Paper = Color(0xFFF6F4EF)        // background, light
-    val White = Color(0xFFFFFFFF)
-    val Bone = Color(0xFFECE9E2)
-    val Stone = Color(0xFFD9D5CC)
-    val Night = Color(0xFF121216)
-    val Dusk = Color(0xFF5C5C68)
-    val Danger = Color(0xFFFF6B6B)
-}
-
-private fun darkScheme(accent: Accent) = darkColorScheme(
-    primary = accent.dark, onPrimary = Palette.Ink,
-    secondary = accent.dark, onSecondary = Palette.Ink,
-    background = Palette.Ink, onBackground = Palette.Snow,
-    surface = Palette.Charcoal, onSurface = Palette.Snow,
-    surfaceVariant = Palette.Graphite, onSurfaceVariant = Palette.Mist,
-    surfaceContainer = Palette.Charcoal, surfaceContainerHigh = Palette.Graphite,
-    outline = Palette.Slate, outlineVariant = Palette.Slate,
-    error = Palette.Danger,
+/** One complete palette. Champagne-style accents are used sparingly: main button, progress, selection. */
+@Immutable
+data class CinemaPalette(
+    val dark: Boolean,
+    val background: Color,
+    val surface: Color,
+    val elevated: Color,
+    val floating: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val text: Color,
+    val textSecondary: Color,
+    val mutedAccent: Color,
+    val divider: Color,
+    val error: Color,
+    val success: Color,
 )
 
-private fun lightScheme(accent: Accent) = lightColorScheme(
-    primary = accent.light, onPrimary = Palette.White,
-    secondary = accent.light, onSecondary = Palette.White,
-    background = Palette.Paper, onBackground = Palette.Night,
-    surface = Palette.White, onSurface = Palette.Night,
-    surfaceVariant = Palette.Bone, onSurfaceVariant = Palette.Dusk,
-    surfaceContainer = Palette.White, surfaceContainerHigh = Palette.Bone,
-    outline = Palette.Stone, outlineVariant = Palette.Stone,
-    error = Color(0xFFC62828),
-)
+object Palettes {
+    /** The signature theme: charcoal, champagne, warm ivory. */
+    val Obsidian = CinemaPalette(
+        dark = true, background = Color(0xFF101116), surface = Color(0xFF191B23), elevated = Color(0xFF232631), floating = Color(0xFF252B3A),
+        accent = Color(0xFFD6BD91), onAccent = Color(0xFF16130E), text = Color(0xFFF1EEE7), textSecondary = Color(0xFFA5A7B0),
+        mutedAccent = Color(0xFF806B50), divider = Color(0xFF353844), error = Color(0xFFD77C79), success = Color(0xFF8BAE96),
+    )
+
+    /** Deep navy, steel blue and silver. */
+    val Midnight = CinemaPalette(
+        dark = true, background = Color(0xFF0B1020), surface = Color(0xFF131A2C), elevated = Color(0xFF1C2539), floating = Color(0xFF243049),
+        accent = Color(0xFF9DB4CF), onAccent = Color(0xFF0B1020), text = Color(0xFFEEF2F8), textSecondary = Color(0xFF9AA6B8),
+        mutedAccent = Color(0xFF5D7390), divider = Color(0xFF2C3850), error = Color(0xFFE08A87), success = Color(0xFF8FB8A0),
+    )
+
+    /** Warm ivory, cream, espresso and muted burgundy. */
+    val Lumiere = CinemaPalette(
+        dark = false, background = Color(0xFFF6F3ED), surface = Color(0xFFFFFEFA), elevated = Color(0xFFEAE4D9), floating = Color(0xFFE2DACB),
+        accent = Color(0xFFAD8957), onAccent = Color(0xFF241C17), text = Color(0xFF332B27), textSecondary = Color(0xFF6B5B50),
+        mutedAccent = Color(0xFF825B61), divider = Color(0xFFDCD3C5), error = Color(0xFFB3403A), success = Color(0xFF4F7A5C),
+    )
+}
+
+/** Curated accents that sit well on every theme. "Signature" keeps each theme's own accent. */
+enum class Accent(val label: String, val dark: Color?, val light: Color?) {
+    Signature("Signature", null, null),
+    Rose("Rose", Color(0xFFD9A5A0), Color(0xFF9C5F5A)),
+    Sage("Sage", Color(0xFFA9C1A4), Color(0xFF5E7A5A)),
+    Steel("Steel", Color(0xFF9DB4CF), Color(0xFF4E6B8C)),
+    Burgundy("Burgundy", Color(0xFFC98B94), Color(0xFF825B61)),
+    Ivory("Ivory", Color(0xFFE9E3D6), Color(0xFF6B5B50));
+
+    fun on(p: CinemaPalette): Color = (if (p.dark) dark else light) ?: p.accent
+
+    companion object {
+        /** Older versions stored Gold/Violet/Teal; anything unknown falls back to the theme's own accent. */
+        fun parse(name: String?): Accent = entries.firstOrNull { it.name == name } ?: Signature
+    }
+}
+
+fun paletteFor(mode: ThemeMode, systemDark: Boolean): CinemaPalette = when (mode) {
+    ThemeMode.System -> if (systemDark) Palettes.Obsidian else Palettes.Lumiere
+    ThemeMode.Obsidian -> Palettes.Obsidian
+    ThemeMode.Midnight -> Palettes.Midnight
+    ThemeMode.Lumiere -> Palettes.Lumiere
+}
+
+private fun scheme(p: CinemaPalette, accent: Color): ColorScheme {
+    val onAccent = if (p.dark) p.background else p.onAccent
+    // Selected chips and toggles: a quiet wash of the accent, never Material's default lavender.
+    val tint = androidx.compose.ui.graphics.lerp(p.elevated, accent, if (p.dark) 0.28f else 0.22f)
+    return if (p.dark) darkColorScheme(
+        primary = accent, onPrimary = onAccent, secondary = accent, onSecondary = onAccent, tertiary = p.mutedAccent,
+        primaryContainer = tint, onPrimaryContainer = p.text, secondaryContainer = tint, onSecondaryContainer = p.text,
+        tertiaryContainer = tint, onTertiaryContainer = p.text, inversePrimary = accent,
+        background = p.background, onBackground = p.text, surface = p.surface, onSurface = p.text,
+        surfaceVariant = p.elevated, onSurfaceVariant = p.textSecondary,
+        surfaceContainerLowest = p.background, surfaceContainerLow = p.surface, surfaceContainer = p.surface,
+        surfaceContainerHigh = p.elevated, surfaceContainerHighest = p.floating,
+        outline = p.divider, outlineVariant = p.divider, error = p.error, onError = p.background,
+    ) else lightColorScheme(
+        primary = accent, onPrimary = onAccent, secondary = accent, onSecondary = onAccent, tertiary = p.mutedAccent,
+        primaryContainer = tint, onPrimaryContainer = p.text, secondaryContainer = tint, onSecondaryContainer = p.text,
+        tertiaryContainer = tint, onTertiaryContainer = p.text, inversePrimary = accent,
+        background = p.background, onBackground = p.text, surface = p.surface, onSurface = p.text,
+        surfaceVariant = p.elevated, onSurfaceVariant = p.textSecondary,
+        surfaceContainerLowest = p.surface, surfaceContainerLow = p.surface, surfaceContainer = p.surface,
+        surfaceContainerHigh = p.elevated, surfaceContainerHighest = p.floating,
+        outline = p.divider, outlineVariant = p.divider, error = p.error, onError = p.surface,
+    )
+}
 
 // ---------- typography ----------
 
-private val Sans = FontFamily.SansSerif
+/** Manrope for the interface (variable font, one file for every weight). */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val Manrope = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { w ->
+        Font(R.font.manrope, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+    }
+)
+
+/** DM Serif Display: hero titles and editorial moments only. */
+val SerifDisplay = FontFamily(Font(R.font.dm_serif_display, FontWeight.Normal))
+
 val CinemoraTypography = Typography(
-    displaySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.8).sp),
-    headlineMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.6).sp),
-    headlineSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
-    titleLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
-    titleMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
-    titleSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp),
-    bodyLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
-    labelMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp),
-    labelSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.2.sp),
+    displayMedium = TextStyle(fontFamily = SerifDisplay, fontSize = 42.sp, lineHeight = 46.sp, letterSpacing = (-0.5).sp),
+    displaySmall = TextStyle(fontFamily = SerifDisplay, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.3).sp),
+    headlineLarge = TextStyle(fontFamily = SerifDisplay, fontSize = 30.sp, lineHeight = 34.sp),
+    headlineMedium = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
+    headlineSmall = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
+    titleLarge = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
+    titleSmall = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp),
+    bodyLarge = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 23.sp),
+    bodyMedium = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 21.sp),
+    bodySmall = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 17.sp),
+    labelLarge = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
+    labelMedium = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp),
+    labelSmall = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp, letterSpacing = 0.8.sp),
 )
 
 // ---------- spacing & shape ----------
 
+/** 4 dp grid. */
 @Immutable
 data class Spacing(
     val xs: Dp = 4.dp, val sm: Dp = 8.dp, val md: Dp = 12.dp, val lg: Dp = 16.dp,
     val xl: Dp = 24.dp, val xxl: Dp = 32.dp,
     val screen: Dp = 20.dp,      // horizontal screen margin
-    val section: Dp = 28.dp,     // gap between home sections
-    val poster: Dp = 124.dp,     // poster card width
+    val section: Dp = 36.dp,     // gap between home sections
+    val poster: Dp = 120.dp,     // poster card width
 )
 
+/** small = posters (12), medium = cards (16), large = panels (22); buttons are pills. */
 val CinemoraShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }
+val LocalPalette = staticCompositionLocalOf { Palettes.Obsidian }
 
 /** Shorthand: `Cinemora.spacing.lg` */
 object Cinemora {
     val spacing: Spacing @Composable get() = LocalSpacing.current
     val colors: ColorScheme @Composable get() = MaterialTheme.colorScheme
+    val palette: CinemaPalette @Composable get() = LocalPalette.current
 }
 
 @Composable
 fun CinemoraTheme(
-    themeMode: ThemeMode = ThemeMode.Dark,
-    accent: Accent = Accent.Gold,
+    themeMode: ThemeMode = ThemeMode.Obsidian,
+    accent: Accent = Accent.Signature,
     wide: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (themeMode) {
-        ThemeMode.System -> isSystemInDarkTheme()
-        ThemeMode.Dark -> true
-        ThemeMode.Light -> false
-    }
-    val spacing = if (wide) Spacing(screen = 32.dp, poster = 156.dp, section = 36.dp) else Spacing()
-    CompositionLocalProvider(LocalSpacing provides spacing) {
-        MaterialTheme(
-            colorScheme = if (dark) darkScheme(accent) else lightScheme(accent),
-            typography = CinemoraTypography,
-            shapes = CinemoraShapes,
-            content = content,
-        )
+    val palette = paletteFor(themeMode, isSystemInDarkTheme())
+    val target = scheme(palette, accent.on(palette))
+    // Theme changes fade rather than snap.
+    val bg by animateColorAsState(target.background, tween(350), label = "bg")
+    val surface by animateColorAsState(target.surface, tween(350), label = "surface")
+    val primary by animateColorAsState(target.primary, tween(350), label = "primary")
+    val colors = target.copy(background = bg, surface = surface, primary = primary, secondary = primary)
+    val spacing = if (wide) Spacing(screen = 32.dp, poster = 150.dp, section = 40.dp) else Spacing()
+    CompositionLocalProvider(LocalSpacing provides spacing, LocalPalette provides palette) {
+        MaterialTheme(colorScheme = colors, typography = CinemoraTypography, shapes = CinemoraShapes, content = content)
     }
 }
 

@@ -75,7 +75,7 @@ class ScreenshotTest {
     private val series = (11..20).map { title(it, TitleType.Series) }
 
     private fun shot(name: String, dark: Boolean = true, content: @Composable () -> Unit) {
-        compose.setContent { CinemoraTheme(if (dark) ThemeMode.Dark else ThemeMode.Light, Accent.Gold) { content() } }
+        compose.setContent { CinemoraTheme(if (dark) ThemeMode.Obsidian else ThemeMode.Lumiere, Accent.Signature) { content() } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
@@ -102,7 +102,13 @@ class ScreenshotTest {
 
     @Test fun browse() = shot("browse") { BrowseContent("Something thrilling", BrowseState(items = movies + series), pad, {}, {}, {}, {}) }
 
-    @Test fun details() = shot("details") {
+    @Test fun details() = shot("details") { detailsSample() }
+
+    @Test fun detailsLight() = shot("details_light", dark = false) { detailsSample() }
+
+    @Test fun settingsLight() = shot("settings_light", dark = false) { SettingsContent(AppSettings(), "Cinemeta", "0.1.0", pad, {}, {}, {}) }
+
+    @Composable private fun detailsSample() {
         val t = series[0].copy(name = "Northern Lights")
         DetailsContent(
             DetailsState(
@@ -215,7 +221,11 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun streams() = shot("streams") {
+    @Test fun streams() = shot("streams") { streamsSample() }
+
+    @Test fun streamsLight() = shot("streams_light", dark = false) { streamsSample() }
+
+    @Composable private fun streamsSample() {
         page(
             StreamsState(
                 StreamTarget(TitleType.Series, "tt1:1:2", "Northern Lights · S1 E2 · The Signal", 1 to 2),

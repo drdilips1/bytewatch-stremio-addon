@@ -26,6 +26,7 @@ data class PlaybackEntry(
     val episode: Pair<Int, Int>? get() = key.split(':').takeIf { imdbId != null && it.size == 3 }
         ?.let { p -> p[1].toIntOrNull()?.let { s -> p[2].toIntOrNull()?.let { e -> s to e } } }
     val artwork: String? get() = imdbId?.let { "https://images.metahub.space/background/medium/$it/img" }
+    val poster: String? get() = imdbId?.let { "https://images.metahub.space/poster/medium/$it/img" }
     /** The show or film name, without the " · S1 E2 · Episode name" part added for episodes. */
     val displayName: String get() = title.substringBefore(" · ")
     val episodeLine: String? get() = title.substringAfter(" · ", "").ifEmpty { null }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -138,10 +139,12 @@ fun SettingsContent(
         item {
             SettingsCard("Appearance") {
                 Label("Theme")
-                Segmented(ThemeMode.entries, state.themeMode, { it.label }, onTheme, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { m -> ThemeTile(m, m == state.themeMode, Modifier.weight(1f)) { onTheme(m) } }
+                }
                 Divider()
                 Label("Accent")
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Accent.entries.forEach { a -> Swatch(a, a == state.accent) { onAccent(a) } }
                 }
             }
@@ -308,16 +311,36 @@ private fun Label(text: String) {
 @Composable
 private fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
 
+/** A small preview of a theme: its background, a card and its accent. */
+@Composable
+private fun ThemeTile(mode: ThemeMode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val p = com.cinemora.app.core.design.paletteFor(mode, androidx.compose.foundation.isSystemInDarkTheme())
+    Column(modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.small)
+                .then(if (mode == ThemeMode.System) Modifier.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(com.cinemora.app.core.design.Palettes.Obsidian.background, com.cinemora.app.core.design.Palettes.Lumiere.background))) else Modifier.background(p.background))
+                .border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outline), MaterialTheme.shapes.small)
+                .padding(8.dp),
+        ) {
+            Box(Modifier.align(Alignment.TopStart).size(22.dp, 30.dp).clip(RoundedCornerShape(4.dp)).background(p.elevated))
+            Box(Modifier.align(Alignment.BottomEnd).size(26.dp, 8.dp).clip(CircleShape).background(p.accent))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(mode.label, style = MaterialTheme.typography.labelLarge, color = if (selected) c.onSurface else c.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun Swatch(accent: Accent, selected: Boolean, onClick: () -> Unit) {
-    val color = if (MaterialTheme.colorScheme.isDark) accent.dark else accent.light
+    val color = accent.on(com.cinemora.app.core.design.Cinemora.palette)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(color)
-                .border(BorderStroke(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface), CircleShape)
+            Modifier.size(36.dp).clip(CircleShape).background(color)
+                .border(BorderStroke(if (selected) 2.dp else 0.dp, MaterialTheme.colorScheme.onSurface), CircleShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(20.dp)) }
+        ) { if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(18.dp)) }
         Spacer(Modifier.height(4.dp))
         Text(accent.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

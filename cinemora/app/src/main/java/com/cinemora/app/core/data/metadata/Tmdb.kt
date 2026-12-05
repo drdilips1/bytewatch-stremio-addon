@@ -42,6 +42,7 @@ data class TmdbExtras(
     val similar: List<Title> = emptyList(),
     val collection: TitleCollection? = null,
     val seasons: List<SeasonInfo> = emptyList(),
+    val rating: Double? = null,
 )
 
 data class PersonDetails(
@@ -74,6 +75,7 @@ class Tmdb(
     val connected: StateFlow<Boolean> = _connected
     val isConnected: Boolean get() = _connected.value
     private val imdbCache = HashMap<String, Int>()
+    private val ratingCache = HashMap<String, Double?>()
 
     /** Checks the key with TMDB before saving it. */
     suspend fun connect(key: String) {
@@ -91,10 +93,22 @@ class Tmdb(
         synchronized(imdbCache) { imdbCache["$type:$imdbId"] }?.let { return it }
         val root = get("find/$imdbId", "external_source" to "imdb_id")
         val list = root.arr(if (type == TitleType.Movie) "movie_results" else "tv_results")
-        val id = (list.firstOrNull() as? JsonObject)?.int("id") ?: return null
+        val first = list.firstOrNull() as? JsonObject
+        synchronized(imdbCache) { ratingCache["$type:$imdbId"] = first?.ratingOrNull() }
+        val id = first?.int("id") ?: return null
         synchronized(imdbCache) { imdbCache["$type:$imdbId"] = id }
         return id
     }
+
+    /** TMDB's audience score (0–10) for an IMDb id, for cards Cinemeta left without a rating. */
+    suspend fun rating(type: TitleType, imdbId: String): Double? {
+        synchronized(imdbCache) { if (ratingCache.containsKey("$type:$imdbId")) return ratingCache["$type:$imdbId"] }
+        findByImdb(type, imdbId)
+        return synchronized(imdbCache) { ratingCache["$type:$imdbId"] }
+    }
+
+    /** Ignore scores based on a handful of votes. */
+    private fun JsonObject.ratingOrNull(): Double? = dbl("vote_average")?.takeIf { it > 0 && (int("vote_count") ?: 0) >= 10 }
 
     /** The IMDb id for a TMDB title, or null when TMDB has none. */
     suspend fun imdbId(type: TitleType, tmdbId: Int): String? =
@@ -117,6 +131,7 @@ class Tmdb(
             recommendations = root.obj("recommendations")?.arr("results").orEmpty().mapNotNull { (it as? JsonObject)?.toTitle(type) },
             similar = root.obj("similar")?.arr("results").orEmpty().mapNotNull { (it as? JsonObject)?.toTitle(type) },
             collection = collection,
+            rating = root.ratingOrNull(),
             seasons = root.arr("seasons").mapNotNull { it as? JsonObject }.map { s ->
                 SeasonInfo(
                     number = s.int("season_number") ?: 0, name = s.str("name") ?: "Season", poster = img(s.str("poster_path"), "w342"),

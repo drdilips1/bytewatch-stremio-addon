@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.cinemora.app.core.design.Cinemora
 import com.cinemora.app.core.model.Title
 
@@ -52,8 +54,9 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier {
 
 @Composable
 fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp? = null) {
+    val instance = rememberCardInstance()
     Column(
-        (if (width != null) modifier.width(width) else modifier.fillMaxWidth()).pressable(onClick),
+        (if (width != null) modifier.width(width) else modifier.fillMaxWidth()).pressable { SharedArt.tapped = instance; onClick() },
     ) {
         Artwork(
             url = title.poster,
@@ -61,7 +64,8 @@ fun PosterCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(MaterialTheme.shapes.medium),
+                .sharedArt(SharedArt.key(title.id), enabled = SharedArt.tapped == instance)
+                .clip(MaterialTheme.shapes.small),
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -138,9 +142,13 @@ fun BackdropCard(title: Title, label: String?, onClick: () -> Unit, modifier: Mo
                 .background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f))),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-            if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            Text(title.name, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = listOfNotNull(title.year, title.genres.take(2).joinToString(" · ").ifEmpty { null }).joinToString("  ·  ")
+            if (label != null) Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp), color = Color(0xFFD6BD91))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                title.name, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = com.cinemora.app.core.design.SerifDisplay, fontWeight = FontWeight.Normal),
+                color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            val meta = listOfNotNull(title.year, title.genres.take(2).joinToString(" · ").ifEmpty { null }, title.rating?.let { "★ %.1f".format(it) }).joinToString("  ·  ")
             if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
         }
     }

@@ -79,38 +79,52 @@ fun remainingLabel(ms: Long): String {
 }
 
 /** Cover card for the Continue Watching row: artwork, progress along the bottom, what's left underneath. */
+/**
+ * Continue Watching / Continue Series card: a poster the same size as the other rows, with a corner tag,
+ * a thin progress line and one line of detail underneath.
+ */
 @Composable
-fun ContinueCard(entry: PlaybackEntry, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+fun ProgressPosterCard(
+    poster: String?,
+    name: String,
+    tag: String?,
+    progress: Float?,
+    detail: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: androidx.compose.ui.unit.Dp = com.cinemora.app.core.design.Cinemora.spacing.poster,
+) {
     val c = MaterialTheme.colorScheme
-    Column(modifier.width(260.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).pressable(onPlay)) {
-            Artwork(entry.artwork, entry.displayName, Modifier.fillMaxSize(), showFallbackText = entry.artwork == null)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
-            Box(
-                Modifier.align(Alignment.Center).size(46.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.PlayArrow, "Resume", tint = Color.White) }
-            entry.episode?.let { (season, ep) ->
+    Column(modifier.width(width).pressable(onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)) {
+            Artwork(poster, name, Modifier.fillMaxSize())
+            if (tag != null) {
                 Text(
-                    "S$season E$ep", style = MaterialTheme.typography.labelMedium, color = Color.White,
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    tag, style = MaterialTheme.typography.labelMedium, color = Color.White,
+                    modifier = Modifier.align(Alignment.TopStart).padding(7.dp).clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 7.dp, vertical = 2.dp),
                 )
             }
-            if (entry.durationMs > 0) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.25f))) {
-                    Box(Modifier.fillMaxWidth(entry.progress).fillMaxHeight().background(c.primary))
+            if (progress != null) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))).padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 8.dp)) {
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f))) {
+                        Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(c.primary))
+                    }
                 }
             }
         }
-        Text(
-            entry.displayName, style = MaterialTheme.typography.titleSmall, color = c.onBackground,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
-        )
-        val sub = listOfNotNull(
-            entry.episodeLine?.substringAfter(" · ", "")?.ifEmpty { null },
-            if (entry.durationMs > 0) remainingLabel(entry.remainingMs) else entry.origin,
-        ).joinToString("  ·  ")
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, style = MaterialTheme.typography.titleSmall, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+@Composable
+fun ContinueCard(entry: PlaybackEntry, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+    ProgressPosterCard(
+        poster = entry.poster, name = entry.displayName,
+        tag = entry.episode?.let { (s, e) -> "S$s E$e" },
+        progress = if (entry.durationMs > 0) entry.progress else null,
+        detail = if (entry.durationMs > 0) remainingLabel(entry.remainingMs) else entry.origin,
+        onClick = onPlay, modifier = modifier,
+    )
 }

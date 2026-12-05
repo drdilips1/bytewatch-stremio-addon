@@ -1,6 +1,43 @@
 package com.cinemora.app.navigation
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import com.cinemora.app.core.design.components.LocalNavScope
+import com.cinemora.app.core.design.components.LocalSharedScope
+import com.cinemora.app.core.design.components.SharedArt
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -78,12 +115,12 @@ import com.cinemora.app.feature.watch.toPlayable
 import com.cinemora.app.core.player.Playable
 import com.cinemora.app.core.player.PlayerActivity
 
-enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    Home("home", "Home", Icons.Filled.Home),
-    Discover("discover", "Discover", Icons.Filled.Search),
-    Watch("watch", "Watch", Icons.Filled.PlayArrow),
-    Library("library", "Library", Icons.AutoMirrored.Filled.List),
-    Settings("settings", "Settings", Icons.Filled.Settings),
+enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
+    Home("home", "Home", Icons.Outlined.Home, Icons.Filled.Home),
+    Discover("discover", "Discover", Icons.Outlined.Search, Icons.Filled.Search),
+    Watch("watch", "Watch", Icons.Outlined.PlayArrow, Icons.Filled.PlayArrow),
+    Library("library", "Library", Icons.AutoMirrored.Outlined.List, Icons.AutoMirrored.Filled.List),
+    Settings("settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
 }
 
 private fun detailsRoute(t: Title) = "details/${t.type.key}/${Uri.encode(t.id)}"
@@ -92,6 +129,7 @@ private fun browseRoute(b: BrowseSpec) = "browse/${b.type.key}/${b.kind}/${Uri.e
 /** Screens with full-bleed artwork at the top, which need light status-bar icons whatever the theme. */
 fun isArtworkScreen(route: String?) = route == Tab.Home.route || route?.startsWith("details/") == true || route == "streams"
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
     val nav = rememberNavController()
@@ -112,12 +150,14 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
         bottomBar = { if (showBar) BottomBar(route, nav) },
     ) { scaffoldPadding ->
         val padding = if (showBar) scaffoldPadding else WindowInsets.navigationBars.asPaddingValues()
+        SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedScope provides this) {
         NavHost(
             nav, startDestination = Tab.Home.route,
-            enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(160)) },
-            popEnterTransition = { fadeIn(tween(220)) }, popExitTransition = { fadeOut(tween(160)) },
+            enterTransition = { fadeIn(tween(320, easing = FastOutSlowInEasing)) }, exitTransition = { fadeOut(tween(200)) },
+            popEnterTransition = { fadeIn(tween(320, easing = FastOutSlowInEasing)) }, popExitTransition = { fadeOut(tween(200)) },
         ) {
-            composable(Tab.Home.route) {
+            screen(Tab.Home.route) {
                 val vm = viewModel { HomeViewModel(container.metadata, container.library, container.playback, container.addons, container.tmdb) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Owned by this entry so the stream page (pushed on top) shares it, as from a title page.
@@ -125,25 +165,26 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 HomeContent(
                     state, padding, open, vm::toggleWatchlist, vm::refresh, onPlay = { play(it.toPlayable()) },
                     onUpNext = { streamsVm.open(it.target); nav.navigate("streams") },
+                    onWatch = { streamsVm.open(com.cinemora.app.feature.streams.StreamTarget.forMovie(it)); nav.navigate("streams") },
                 )
             }
-            composable(Tab.Discover.route) {
+            screen(Tab.Discover.route) {
                 val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val catalogs by container.addons.catalogs.collectAsStateWithLifecycle(emptyList())
                 DiscoverContent(state, vm.genres, padding, vm::setQuery, vm::setType, browse, open, catalogs, onPerson = { nav.navigate("person/$it") })
             }
-            composable(Tab.Watch.route) {
+            screen(Tab.Watch.route) {
                 val vm = viewModel { WatchViewModel(container.playback) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 WatchContent(state, padding, play, vm::remove) { switchTab(nav, Tab.Discover) }
             }
-            composable(Tab.Library.route) {
+            screen(Tab.Library.route) {
                 val vm = viewModel { LibraryViewModel(container.library) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 LibraryContent(state, padding, vm::setShelf, vm::setFilter, open) { switchTab(nav, Tab.Discover) }
             }
-            composable(Tab.Settings.route) {
+            screen(Tab.Settings.route) {
                 val vm = viewModel { SettingsViewModel(container.settings, container.library, container.playback, container.http) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val diagnostic by vm.diagnostic.collectAsStateWithLifecycle()
@@ -173,7 +214,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onTmdb = { nav.navigate("tmdb") },
                 )
             }
-            composable("details/{type}/{id}") { e ->
+            screen("details/{type}/{id}") { e ->
                 val type = TitleType.from(e.arguments?.getString("type").orEmpty())
                 val id = e.arguments?.getString("id").orEmpty()
                 val vm = viewModel { DetailsViewModel(container.metadata, container.library, type, id, container.addons, container.tmdb, container.playback) }
@@ -189,22 +230,23 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onPerson = { nav.navigate("person/$it") },
                     onOpen = open,
                     onToggleWatched = vm::toggleWatched,
+                    sharedKey = SharedArt.key(id),
                 )
             }
-            composable("person/{id}") { e ->
+            screen("person/{id}") { e ->
                 val pid = e.arguments?.getString("id")?.toIntOrNull() ?: 0
                 val vm = viewModel { PersonViewModel(container.tmdb, pid) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 PersonContent(state, padding, { nav.popBackStack() }, vm::load, open)
             }
-            composable("tmdb") {
+            screen("tmdb") {
                 val vm = viewModel { TmdbViewModel(container.tmdb) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 TmdbContent(state, padding, { nav.popBackStack() }, vm::connect, vm::test, vm::remove)
             }
-            composable("streams") { e ->
+            screen("streams") { e ->
                 val owner = remember(e) { nav.previousBackStackEntry }
-                if (owner == null) { LaunchedEffect(Unit) { nav.popBackStack() }; return@composable }
+                if (owner == null) { LaunchedEffect(Unit) { nav.popBackStack() }; return@screen }
                 val streamsVm = viewModel(owner) { StreamsViewModel(container.addons, container.debrid, container.settings) }
                 val streams by streamsVm.state.collectAsStateWithLifecycle()
                 // "Next episode" in the player comes back here and opens that episode's streams (the user still picks one).
@@ -229,12 +271,12 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     deviceSupportsDolbyVision = DolbyVisionFallbackRenderer.deviceSupportsDolbyVision,
                 )
             }
-            composable("addons") {
+            screen("addons") {
                 val vm = viewModel { AddonsViewModel(container.addons) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 AddonsContent(state, padding, { nav.popBackStack() }, vm::install, vm::remove, vm::setEnabled, vm::move)
             }
-            composable("debrid") {
+            screen("debrid") {
                 val vm = viewModel { RealDebridViewModel(container.realDebrid) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val clipboard = LocalClipboardManager.current
@@ -245,12 +287,12 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onUseToken = vm::useToken, onSignOut = vm::signOut,
                 )
             }
-            composable("torbox") {
+            screen("torbox") {
                 val vm = viewModel { TorBoxViewModel(container.torBox) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 TorBoxContent(state, padding, { nav.popBackStack() }, vm::connect, vm::signOut)
             }
-            composable("browse/{type}/{kind}/{value}") { e ->
+            screen("browse/{type}/{kind}/{value}") { e ->
                 val spec = BrowseSpec(
                     TitleType.from(e.arguments?.getString("type").orEmpty()),
                     e.arguments?.getString("kind").orEmpty(),
@@ -261,8 +303,14 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 BrowseContent(spec.title, state, padding, { nav.popBackStack() }, open, vm::loadMore, vm::loadMore)
             }
         }
+        }
+        }
     }
 }
+
+/** A destination that hands its transition scope to shared artwork. */
+private fun NavGraphBuilder.screen(route: String, content: @Composable (NavBackStackEntry) -> Unit) =
+    composable(route) { entry -> CompositionLocalProvider(LocalNavScope provides this) { content(entry) } }
 
 private fun switchTab(nav: NavHostController, tab: Tab) {
     nav.navigate(tab.route) {
@@ -272,22 +320,28 @@ private fun switchTab(nav: NavHostController, tab: Tab) {
     }
 }
 
+/** Solid, quiet tab bar: line icons, accent for the selected tab and a small marker under it. */
 @Composable
 private fun BottomBar(route: String?, nav: NavHostController) {
     val c = MaterialTheme.colorScheme
-    NavigationBar(containerColor = c.surface.copy(alpha = 0.97f), tonalElevation = 0.dp) {
-        Tab.entries.forEach { tab ->
-            NavigationBarItem(
-                selected = route == tab.route,
-                onClick = { if (route != tab.route) switchTab(nav, tab) },
-                icon = { Icon(tab.icon, null) },
-                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = c.primary, selectedTextColor = c.primary,
-                    indicatorColor = c.primary.copy(alpha = 0.14f),
-                    unselectedIconColor = c.onSurfaceVariant, unselectedTextColor = c.onSurfaceVariant,
-                ),
-            )
+    Column(Modifier.fillMaxWidth().background(c.background)) {
+        HorizontalDivider(color = c.outline.copy(alpha = 0.45f), thickness = 0.5.dp)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tab.entries.forEach { tab ->
+                val selected = route == tab.route
+                val tint by animateColorAsState(if (selected) c.primary else c.onSurfaceVariant, tween(180), label = "tab")
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (!selected) switchTab(nav, tab) }
+                        .semantics { this.selected = selected },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = tint, modifier = Modifier.size(23.dp))
+                    Text(tab.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp), color = tint, modifier = Modifier.padding(top = 3.dp))
+                    val w by animateDpAsState(if (selected) 14.dp else 0.dp, tween(220), label = "marker")
+                    Box(Modifier.padding(top = 4.dp).size(w, 2.dp).clip(CircleShape).background(c.primary))
+                }
+            }
         }
     }
 }

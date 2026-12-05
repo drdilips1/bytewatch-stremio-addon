@@ -1,22 +1,36 @@
 # Development status
 
-_Last updated: v0.7.0 (Phase 3: TMDB, next episode, watched marks, audio tracks, subtitle delay)._
+_Last updated: v0.8.0 (redesign, part A: themes, type, Home, title page, streams page, transitions)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 84, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 87, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
-- **Design system**: colour tokens (dark + light, 4 accents), typography scale, spacing, shapes, adaptive phone/tablet spacing, components (Artwork with graceful fallback, PosterCard, BackdropCard, PosterRow, Pill, Segmented, EmptyState, ErrorState, Shimmer, SettingsCard)
+- **Design system**: Obsidian Cinema tokens (three themes plus Auto, six accents), typography scale, spacing, shapes, adaptive phone/tablet spacing, components (Artwork with graceful fallback, PosterCard, BackdropCard, PosterRow, Pill, Segmented, EmptyState, ErrorState, Shimmer, SettingsCard)
 - **Edge-to-edge** done properly: artwork goes under the status bar; text and controls respect system bar insets; status-bar icon colour follows the theme and screen
 - **Bottom navigation**: Home, Discover, Watch, Library, Settings, with state kept per tab
 - **Home**: auto-advancing cinematic hero (logo artwork, meta, Details, Watchlist), Tonight's Pick (rotates daily from top-rated titles), Your Watchlist, Trending Movies, Trending Series, New This Year, All-Time Greats; loading skeletons and an offline error state with retry
 - **Discover**: debounced search (movies and series), Movies/Series switch, Mood Cinema (6 moods mapped to genre blends), Popular / Top Rated / New, genres, decades. Every entry opens a paginated grid.
 - **Details**: backdrop, logo, meta, overview, genres (tap to browse), director, writers and cast, trailer (opens YouTube), watchlist and favourite toggles, seasons and episodes with thumbnails and air dates
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
-- **Settings**: theme (System/Dark/Light) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
+- **Settings**: theme (Obsidian/Midnight/Lumière/Auto, shown as preview tiles) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## v0.8.0: redesign, part A
+- **Themes**: Obsidian (default, warm charcoal with champagne accent), Midnight (deep blue-black, steel accent), Lumière (warm ivory light theme), and Auto (Obsidian or Lumière following the system). Old Dark/Light settings migrate to Obsidian/Lumière. Accents: Signature (the theme's own), Rose, Sage, Steel, Burgundy, Ivory. Material's container colours are mapped to the palette, so selected chips use an accent wash instead of the default lavender.
+- **Type**: Manrope (variable, interface text) and DM Serif Display (titles), bundled under the SIL Open Font License; licence texts in `assets/licenses/`.
+- **Shapes**: 8/12/16/22/28 dp; posters 12 dp; pill buttons.
+- **Home**: hero with an ambient glow taken from the artwork's colour; "Watch now" (films, opens sources) or "Episodes" (series), with round Watchlist (haptic) and Info buttons. Continue Watching and Continue Series are now poster cards with a thin progress line, the same size as the other rows. Order: Continue Watching, Continue Series, Tonight's Pick, Because you watched, Watchlist, Trending, add-on rows.
+- **Ratings**: with a TMDB key, titles Cinemeta leaves unrated get TMDB's score (only when at least 10 votes), looked up six at a time and cached. The title page falls back to TMDB's rating as well.
+- **Bottom bar**: solid background with a hairline divider; nothing shows through it.
+- **Title page**: serif title, one meta line (★ in the accent, year, runtime, seasons, genres), a single row of actions: "Watch now"/"Resume S1 E3"/"Play S1 E3", then round Watchlist, Favourite and Trailer buttons (haptic on toggles).
+- **Streams page**: calmer badges (tinted fill, no outline; accent for resolution and cached, soft hues for Dolby Vision and HDR, neutral for the rest); skeleton cards while an add-on is still answering.
+- **Transitions**: the tapped poster expands into the title page backdrop (shared element), and goes back on return; other screens fade. Only the card that was tapped animates, even when a title appears in several rows. The system's animation-scale setting applies.
+- **Tonight's Pick**: serif title, rating in the meta line.
+- Tests: 3 new screenshots (title page, streams and settings in Lumière). 87 tests.
+- Not done in this part (planned for part B): player redesign, Discover/Library/Settings polish.
 
 ## v0.7.0: Phase 3 (TMDB) and viewing flow
 - **TMDB with the user's own key** (Settings → Metadata → TMDB). Accepts a v3 API key (sent as a query parameter) or a v4 read access token (sent as a Bearer header). The key is checked with TMDB before saving, stored Keystore-encrypted, and never logged or put in error messages. There's a "Test key" button and a "Remove key" button. Without a key, everything stays on Cinemeta.

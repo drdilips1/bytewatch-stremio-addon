@@ -29,6 +29,8 @@ import com.cinemora.app.core.model.Episode
 import com.cinemora.app.core.model.TitleDetails
 import com.cinemora.app.feature.streams.StreamTarget
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 data class HomeFeeds(
     val loading: Boolean = true,
@@ -73,14 +75,22 @@ class HomeViewModel(
     private val upNext = MutableStateFlow<List<UpNext>>(emptyList())
     private val because = MutableStateFlow<List<BecauseRow>>(emptyList())
     private val showCache = HashMap<String, TitleDetails>()
+    /** TMDB scores for titles Cinemeta left unrated (only with a TMDB key). */
+    private val ratings = MutableStateFlow<Map<String, Double>>(emptyMap())
 
     val state: StateFlow<HomeUiState> = combine(
         combine(feeds, library.watchlist, playback.continueWatching, addonRows) { f, w, c, a -> HomeUiState(f, w, c, a) },
-        upNext, because,
-    ) { s, u, b -> s.copy(upNext = u, because = b) }
+        upNext, because, ratings,
+    ) { s, u, b, r -> s.copy(upNext = u, because = b).withRatings(r) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
+        // Fill in missing ratings whenever rows change (and once a TMDB key is added).
+        viewModelScope.launch {
+            combine(feeds, library.watchlist, addonRows, tmdb?.connected ?: kotlinx.coroutines.flow.flowOf(false)) { f, w, a, c ->
+                if (!c) emptyList() else f.featured + listOfNotNull(f.tonightsPick) + f.trendingMovies + f.trendingSeries + f.newReleases + f.topRated + w + a.flatMap { it.items }
+            }.collect { fillRatings(it) }
+        }
         // Continue Series: for each show with history, the next unwatched episode (part-watched ones are in Continue Watching).
         viewModelScope.launch {
             playback.episodes.distinctUntilChanged().collectLatest { entries ->
@@ -111,6 +121,35 @@ class HomeViewModel(
                         because.value = rows.filterNotNull().map { r -> r.copy(items = r.items.filter { seen.add(it.id) }) }.filter { it.items.size >= 4 }
                     }
             }
+        }
+    }
+
+    private fun HomeUiState.withRatings(r: Map<String, Double>): HomeUiState {
+        if (r.isEmpty()) return this
+        fun List<Title>.fill() = map { t -> if (t.rating == null) r[t.id]?.let { t.copy(rating = it) } ?: t else t }
+        val f = feeds
+        return copy(
+            feeds = f.copy(
+                featured = f.featured.fill(), tonightsPick = f.tonightsPick?.let { listOf(it).fill().first() },
+                trendingMovies = f.trendingMovies.fill(), trendingSeries = f.trendingSeries.fill(),
+                newReleases = f.newReleases.fill(), topRated = f.topRated.fill(),
+            ),
+            watchlist = watchlist.fill(),
+            addonRows = addonRows.map { it.copy(items = it.items.fill()) },
+        )
+    }
+
+    /** Looks up TMDB scores for unrated IMDb titles on screen, a few at a time. */
+    private fun fillRatings(titles: List<Title>) {
+        val api = tmdb?.takeIf { it.isConnected } ?: return
+        val missing = titles.filter { it.rating == null && it.id.startsWith("tt") && it.id !in ratings.value }.distinctBy { it.id }.take(80)
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            val gate = Semaphore(6)
+            val found = coroutineScope {
+                missing.map { t -> async { gate.withPermit { runCatching { api.rating(t.type, t.id) }.getOrNull()?.let { t.id to it } } } }.awaitAll()
+            }.filterNotNull()
+            if (found.isNotEmpty()) ratings.value = ratings.value + found
         }
     }
 

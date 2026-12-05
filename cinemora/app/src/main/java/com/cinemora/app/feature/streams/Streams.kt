@@ -45,6 +45,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import com.cinemora.app.core.design.components.Shimmer
+import com.cinemora.app.core.design.Cinemora
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -342,7 +344,7 @@ fun StreamsContent(
                 Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(g.addonName, style = MaterialTheme.typography.titleMedium, color = c.onBackground, modifier = Modifier.weight(1f))
                     when {
-                        g.loading -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        g.loading -> Text("Searching…", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                         g.error != null -> Text(g.error, style = MaterialTheme.typography.labelSmall, color = c.error, maxLines = 1)
                         g.streams.isEmpty() -> Text("No streams", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                     }
@@ -361,6 +363,7 @@ fun StreamsContent(
                 }
             }
             items(g.streams.filter { !it.isAction }) { s -> StreamCard(s, state, deviceSupportsDolbyVision) { onPick(s) } }
+            if (g.loading && g.streams.isEmpty()) items(2, key = { "sk-" + g.addonName + it }) { StreamSkeleton() }
         }
     }
     ResolveDialogs(state, onCancelResolve, onConnectDebrid)
@@ -414,13 +417,13 @@ private fun StreamCard(s: AddonStream, state: StreamsState, deviceSupportsDolbyV
     val c = MaterialTheme.colorScheme
     val info = remember(s) { StreamInfo.parse(s.name, s.description, s.filename) }
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.large)
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
             .background(c.surface).clickable(onClick = onClick).padding(16.dp),
     ) {
         Text(heading(s, info, state), style = MaterialTheme.typography.titleMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val details = s.description?.trim()?.ifEmpty { null } ?: s.name?.replace('\n', ' ')
         if (details != null) {
-            Text(details, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text(details, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
         val badges = info.badges(deviceSupportsDolbyVision)
         if (badges.isNotEmpty()) {
@@ -434,23 +437,34 @@ private fun StreamCard(s: AddonStream, state: StreamsState, deviceSupportsDolbyV
 
 @Composable
 private fun BadgeChip(b: Badge) {
+    val p = Cinemora.palette
+    // Calm, tinted chips: the accent marks what matters most, a few soft hues mark picture formats, the rest stay neutral.
     val color = when (b.kind) {
-        BadgeKind.Resolution -> Color(0xFFE8B04B)
-        BadgeKind.DolbyVision -> Color(0xFFB98BFF)
-        BadgeKind.Hdr -> Color(0xFFFF9F43)
-        BadgeKind.Codec -> Color(0xFF6BD968)
-        BadgeKind.Audio -> Color(0xFF5BB8FF)
-        BadgeKind.Source -> Color(0xFF4FD1C5)
-        BadgeKind.Service -> Color(0xFFFF6B6B)
-        BadgeKind.Cached -> Color(0xFFFFD84D)
-        BadgeKind.Warning -> Color(0xFFFF5C5C)
-        BadgeKind.Info -> Color(0xFF9AA4B2)
-        BadgeKind.Size -> MaterialTheme.colorScheme.onSurfaceVariant
+        BadgeKind.Resolution, BadgeKind.Cached -> p.accent
+        BadgeKind.DolbyVision -> if (p.dark) Color(0xFFC3A9E8) else Color(0xFF7653A8)
+        BadgeKind.Hdr -> if (p.dark) Color(0xFFE2B07A) else Color(0xFF9A6326)
+        BadgeKind.Warning -> p.error
+        BadgeKind.Service -> p.success
+        else -> p.textSecondary
     }
     Text(
         if (b.kind == BadgeKind.Resolution) b.text else b.text.uppercase(), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1,
-        modifier = Modifier.border(1.2.dp, color.copy(alpha = 0.85f), RoundedCornerShape(7.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = if (p.dark) 0.13f else 0.11f)).padding(horizontal = 7.dp, vertical = 3.dp),
     )
+}
+
+/** Stand-in cards while an add-on is still answering. */
+@Composable
+private fun StreamSkeleton() {
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surface).padding(16.dp),
+    ) {
+        Shimmer(Modifier.size(180.dp, 16.dp)); Spacer(Modifier.height(10.dp))
+        Shimmer(Modifier.fillMaxWidth().height(12.dp)); Spacer(Modifier.height(6.dp))
+        Shimmer(Modifier.fillMaxWidth(0.7f).height(12.dp)); Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(4) { Shimmer(Modifier.size(44.dp, 18.dp)) } }
+    }
 }
 
 @Composable

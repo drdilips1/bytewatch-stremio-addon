@@ -1,6 +1,21 @@
 package com.cinemora.app.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.sp
+import com.cinemora.app.core.design.components.ProgressPosterCard
+import com.cinemora.app.core.design.components.rememberArtworkTint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,17 +96,26 @@ fun HomeContent(
     onRetry: () -> Unit,
     onPlay: (PlaybackEntry) -> Unit = {},
     onUpNext: (UpNext) -> Unit = {},
+    /** Films: open the stream page straight away. */
+    onWatch: (Title) -> Unit = onOpen,
 ) {
     val s = Cinemora.spacing
     val f = state.feeds
+    val c = MaterialTheme.colorScheme
     PrefetchArtwork(f)
+    // Soft glow in the colour of the banner artwork, fading into the page.
+    var heroArt by remember { mutableStateOf<String?>(null) }
+    val tint = rememberArtworkTint(heroArt)
+    val glow by animateColorAsState(tint?.let { lerp(c.background, it, if (Cinemora.palette.dark) 0.16f else 0.10f) } ?: c.background, tween(700), label = "glow")
     LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        Modifier.fillMaxSize().background(c.background).drawBehind {
+            drawRect(Brush.verticalGradient(0f to glow, 0.55f to glow, 1f to c.background, endY = size.height.coerceAtMost(1400.dp.toPx())))
+        },
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
     ) {
         item("hero") {
             when {
-                f.featured.isNotEmpty() -> Hero(f.featured, state.watchlistIds, onOpen, onToggleWatchlist)
+                f.featured.isNotEmpty() -> Hero(f.featured, state.watchlistIds, glow, onOpen, onWatch, onToggleWatchlist) { heroArt = it }
                 f.loading -> HeroPlaceholder()
                 else -> Spacer(Modifier.statusBarsPadding().height(s.xl))
             }
@@ -102,7 +126,7 @@ fun HomeContent(
         }
         if (state.continueWatching.isNotEmpty()) {
             item("continue") {
-                Column(Modifier.padding(top = s.section)) {
+                Column(Modifier.padding(top = s.xl)) {
                     SectionHeader("Continue Watching")
                     LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
                         items(state.continueWatching, key = { it.key }) { e -> ContinueCard(e, { onPlay(e) }) }
@@ -113,9 +137,14 @@ fun HomeContent(
         if (state.upNext.isNotEmpty()) {
             item("upnext") {
                 Column(Modifier.padding(top = s.section)) {
-                    SectionHeader("Continue Series", subtitle = "Next episodes")
+                    SectionHeader("Continue Series")
                     LazyRow(contentPadding = PaddingValues(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                        items(state.upNext, key = { it.target.videoId }) { u -> UpNextCard(u) { onUpNext(u) } }
+                        items(state.upNext, key = { it.target.videoId }) { u ->
+                            ProgressPosterCard(
+                                u.show.poster, u.show.name, "Next · S${u.episode.season} E${u.episode.number}", null,
+                                u.episode.name, { onUpNext(u) },
+                            )
+                        }
                     }
                 }
             }
@@ -127,8 +156,8 @@ fun HomeContent(
                 }
             }
         }
-        if (state.watchlist.isNotEmpty()) row("watchlist", "Your Watchlist", state.watchlist, onOpen, s.section)
         state.because.forEach { b -> row("because-" + b.seed, "Because you watched ${b.seed}", b.items, onOpen, s.section) }
+        if (state.watchlist.isNotEmpty()) row("watchlist", "Your Watchlist", state.watchlist, onOpen, s.section)
         if (f.loading) {
             repeat(3) { i -> item("ph$i") { Column(Modifier.padding(top = s.section)) { Shimmer(Modifier.padding(horizontal = s.screen).size(160.dp, 20.dp)); Spacer(Modifier.height(s.md)); PosterRowPlaceholder() } } }
         }
@@ -169,41 +198,48 @@ private fun PrefetchArtwork(f: HomeFeeds) {
 }
 
 @Composable
-private fun Hero(featured: List<Title>, watchlistIds: Set<String>, onOpen: (Title) -> Unit, onToggleWatchlist: (Title) -> Unit) {
+private fun Hero(
+    featured: List<Title>,
+    watchlistIds: Set<String>,
+    fadeTo: Color,
+    onOpen: (Title) -> Unit,
+    onWatch: (Title) -> Unit,
+    onToggleWatchlist: (Title) -> Unit,
+    onArtwork: (String?) -> Unit,
+) {
     val pager = rememberPagerState { featured.size }
     // Auto-advance only from a settled page, and never while a finger is on the pager: restarting the
     // animation mid-drag is what left the carousel stuck between two slides.
     val dragging by pager.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(pager.settledPage, featured.size, dragging) {
         if (featured.size > 1 && !dragging) {
-            delay(7000)
+            delay(8000)
             if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.settledPage + 1) % featured.size)
         }
     }
+    LaunchedEffect(pager.settledPage, featured) { onArtwork(featured.getOrNull(pager.settledPage)?.background) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth > 600.dp
-        val height = if (wide) (maxWidth * 0.5f).coerceIn(380.dp, 560.dp) else (maxWidth * 1.3f).coerceIn(440.dp, 600.dp)
+        val height = if (wide) (maxWidth * 0.5f).coerceIn(380.dp, 560.dp) else (maxWidth * 1.28f).coerceIn(440.dp, 600.dp)
         Box(Modifier.fillMaxWidth().height(height)) {
             HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { featured[it].id }) { page ->
-                HeroPage(featured[page], featured[page].id in watchlistIds, wide, onOpen, onToggleWatchlist)
+                HeroPage(featured[page], featured[page].id in watchlistIds, wide, fadeTo, onOpen, onWatch, onToggleWatchlist)
             }
             // Brand mark, kept clear of the status bar.
             Text(
                 "CINEMORA",
-                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 3),
-                color = Color.White.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 4.sp),
+                color = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.statusBarsPadding().padding(start = Cinemora.spacing.screen, top = 12.dp),
             )
             if (featured.size > 1) {
-                Row(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                Row(Modifier.align(Alignment.BottomStart).padding(start = Cinemora.spacing.screen, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(featured.size) { i ->
                         val active = i == pager.currentPage
+                        val w by animateDpAsState(if (active) 16.dp else 5.dp, tween(250), label = "dot")
                         Box(
-                            Modifier.height(6.dp).size(if (active) 18.dp else 6.dp, 6.dp).clip(CircleShape)
-                                .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)),
+                            Modifier.size(w, 3.dp).clip(CircleShape)
+                                .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f)),
                         )
                     }
                 }
@@ -213,50 +249,62 @@ private fun Hero(featured: List<Title>, watchlistIds: Set<String>, onOpen: (Titl
 }
 
 @Composable
-private fun HeroPage(title: Title, inWatchlist: Boolean, wide: Boolean, onOpen: (Title) -> Unit, onToggleWatchlist: (Title) -> Unit) {
-    val bg = MaterialTheme.colorScheme.background
+private fun HeroPage(
+    title: Title, inWatchlist: Boolean, wide: Boolean, fadeTo: Color,
+    onOpen: (Title) -> Unit, onWatch: (Title) -> Unit, onToggleWatchlist: (Title) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
     val s = Cinemora.spacing
+    val haptics = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
         Artwork(title.background, title.name, Modifier.fillMaxSize(), showFallbackText = false)
-        // Top scrim keeps status-bar icons legible; bottom gradient melts the artwork into the page.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.22f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 0.78f to bg.copy(alpha = 0.85f), 1f to bg)))
+        // Top scrim keeps status-bar icons legible; the bottom fade melts the artwork into the glowing page.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.2f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.38f to Color.Transparent, 0.74f to fadeTo.copy(alpha = 0.82f), 1f to fadeTo)))
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = s.screen, end = s.screen, bottom = 28.dp)
+            Modifier.align(Alignment.BottomStart).padding(start = s.screen, end = s.screen, bottom = 26.dp)
                 .then(if (wide) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth()),
         ) {
             HeroLogo(title)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             val meta = listOfNotNull(
-                if (title.type == TitleType.Series) "Series" else "Film",
                 title.year,
-                title.genres.take(3).joinToString(", ").ifEmpty { null },
+                title.genres.take(2).joinToString(" · ").ifEmpty { null },
+                if (title.type == TitleType.Series) "Series" else null,
                 title.rating?.let { "★ %.1f".format(it) },
-            ).joinToString("  ·  ")
-            Text(meta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ).joinToString("   ·   ")
+            Text(meta, style = MaterialTheme.typography.labelMedium, color = c.onBackground.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (wide && title.overview != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(title.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(title.overview, style = MaterialTheme.typography.bodyMedium, color = c.onBackground.copy(alpha = 0.85f), maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val movie = title.type == TitleType.Movie
                 Button(
-                    onClick = { onOpen(title) },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onBackground, contentColor = bg),
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+                    onClick = { if (movie) onWatch(title) else onOpen(title) },
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 13.dp),
                 ) {
-                    Icon(Icons.Filled.Info, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Details")
+                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp)); Spacer(Modifier.size(6.dp))
+                    Text(if (movie) "Watch now" else "Episodes", style = MaterialTheme.typography.labelLarge)
                 }
-                FilledTonalButton(
-                    onClick = { onToggleWatchlist(title) },
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = MaterialTheme.colorScheme.onBackground),
-                ) {
-                    Icon(if (inWatchlist) Icons.Filled.Check else Icons.Filled.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp)); Text(if (inWatchlist) "In Watchlist" else "Watchlist")
+                RoundIcon(if (inWatchlist) Icons.Filled.Check else Icons.Filled.Add, if (inWatchlist) "Remove from watchlist" else "Add to watchlist") {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggleWatchlist(title)
                 }
+                RoundIcon(Icons.Outlined.Info, "Details") { onOpen(title) }
             }
         }
+    }
+}
+
+/** Quiet circular button on artwork: translucent, no border. */
+@Composable
+fun RoundIcon(icon: ImageVector, description: String, tint: Color = MaterialTheme.colorScheme.onBackground, onClick: () -> Unit) {
+    Box(
+        Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Crossfade(icon, label = "icon") { Icon(it, description, tint = tint, modifier = Modifier.size(20.dp)) }
     }
 }
 
@@ -310,25 +358,6 @@ object LogoContrast {
     fun needsTint(logo: Float, background: Float): Boolean {
         val hi = maxOf(logo, background) + 0.05f; val lo = minOf(logo, background) + 0.05f
         return hi / lo < 2.5f
-    }
-}
-
-@Composable
-private fun UpNextCard(u: UpNext, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Column(Modifier.width(260.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).pressable(onClick)) {
-            val art = u.episode.thumbnail ?: u.show.background
-            Artwork(art, u.show.name, Modifier.fillMaxSize(), showFallbackText = art == null)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
-            Text(
-                "Next · S${u.episode.season} E${u.episode.number}", style = MaterialTheme.typography.labelMedium, color = Color.White,
-                modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
-        Text(u.show.name, style = MaterialTheme.typography.titleSmall, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(u.episode.name, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
