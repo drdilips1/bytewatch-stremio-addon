@@ -476,6 +476,16 @@ button, a, .b-cont, .b-job-text { touch-action: manipulation; -webkit-tap-highli
 .b-grid .b-tile > small.b-tile-det { margin-top: 4px; color: var(--b-acc); font-weight: 600; font-size: 10.5px; }
 :root[data-mode='dark'] .b-grid .b-tile { border-color: color-mix(in srgb, var(--b-acc) 28%, transparent); box-shadow: 0 0 14px -6px color-mix(in srgb, var(--b-acc) 45%, transparent); background: color-mix(in srgb, var(--b-acc) 4%, transparent); }
 html.ios .b-grid .b-tile { box-shadow: none; }
+/* The rows (Ready to play now…): the same boxes, a little room below so their shadow isn't cut. */
+.b-row { align-items: stretch; padding-top: 2px; padding-bottom: 14px; }
+.b-row-item { display: flex; flex-direction: column; justify-content: flex-start; padding: 5px 5px 9px; border-radius: 15px; border: 1px solid color-mix(in srgb, var(--b-acc) 22%, var(--b-line)); background: color-mix(in srgb, var(--b-card) 80%, transparent); box-shadow: 0 8px 18px -14px var(--b-shade); }
+.b-row-item .b-cover { border-radius: 11px; box-shadow: none; }
+.b-row-item .b-tile-wait { border-radius: 11px; }
+.b-row-item > span, .b-row-item > small { padding: 0 4px; }
+:root[data-mode='dark'] .b-row-item { border-color: color-mix(in srgb, var(--b-acc) 28%, transparent); box-shadow: 0 0 14px -6px color-mix(in srgb, var(--b-acc) 45%, transparent); background: color-mix(in srgb, var(--b-acc) 4%, transparent); }
+html.ios .b-row-item { box-shadow: none; }
+/* Opening a book: the player straight away (cover, title, what's happening). */
+.b-opening .b-p-ch { display: flex; align-items: center; justify-content: center; gap: 10px; }
 
 /* Scrolled: a fade in the page's own colour under the status bar. */
 .b-topfade { position: fixed; z-index: 35; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 18px); pointer-events: none; background: linear-gradient(180deg, var(--b-bg) 0%, var(--b-bg) 55%, color-mix(in srgb, var(--b-bg) 0%, transparent) 100%); opacity: 0; transition: opacity 0.2s; }

@@ -320,6 +320,15 @@
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
   Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 0.
+- DONE 5 Dec (committed + pushed, NOT built; user's screenshot): (1) "Ready to play now" row boxed like
+  the library (.b-row-item, same frame). (2) A tap on a Ready book was slow: it was kept as a bare
+  catalogue book, so play() searched every source again. findReadyNow now keeps up to 3 ready
+  copies per book (`copies`), resume() plays with them (falls back to the usual search if none
+  opens); lists saved without copies are scanned again once. (3) playIt opens the player at once:
+  books.js `opening` { book, status } → player.jsx Opening view (cover, title, spinner + status from
+  prepare's onStatus) until playBook takes over; on error it closes (if nothing else plays) + toast.
+  What's new EDITION 6. Checked in the browser (seeded Ready list): boxes OK, tap → player at once,
+  "Opening on TorBox…" → "Adding to TorBox…" (no search).
 - v1.0.26 + iPhone 1.0.16 / build 16 RELEASED (5 Dec, runs #26 / #16 OK; public APK + IPA checked 200; SideStore source 1.0.16 / build 16).
 - DONE 5 Dec: boxed library tiles, user picked sample C
   (handoff/samples/brisk-covers-*.png): brisk.css `.b-grid .b-tile` frame (light line + shadow,

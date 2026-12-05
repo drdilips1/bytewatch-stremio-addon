@@ -16,6 +16,7 @@ import * as player from '../src/lib/player.js';
 import { useCoverColor } from '../src/components/player-ui.jsx';
 import { backAfterInterruption } from './logic.js';
 import { seenNow } from '../src/lib/seen.js';
+import * as bk from './books.js';
 
 // 5 seconds back after a call or a notification sound took the audio, even a short one, once.
 // (The shared player already does it after longer breaks; this never doubles it.)
@@ -127,6 +128,28 @@ function Sheet({ title, close, children }) {
   );
 }
 
+/** A tapped book on its way: the player at once, with what's happening, until it plays. */
+function Opening({ o }) {
+  return (
+    <div class="b-player b-opening">
+      <div class="b-p-top">
+        <button class="b-grab" aria-label="Close player" onClick={() => nav.closeOverlay()}>
+          <Icon name="down" size={22} />
+        </button>
+        <small />
+        <span class="b-grab-pad" />
+      </div>
+      <Cover book={o.book} class="b-player-cover" />
+      <h2>{o.book.title}</h2>
+      <p class="b-p-author">{String(o.book.author || '').split(',')[0]}</p>
+      <p class="b-p-ch">
+        <span class="b-spin small" />
+        {o.status || 'Opening the book…'}
+      </p>
+    </div>
+  );
+}
+
 export function FullPlayer() {
   const s = usePlayer();
   const color = useCoverColor(s.book);
@@ -135,6 +158,8 @@ export function FullPlayer() {
   const dream = useStore(dreamOn) && !!(s.sleepUntil || s.sleepEndOfTrack);
   const [drag, setDrag] = useState(null);
   const [tab, setTab] = useState('chapters');
+  const o = useStore(bk.opening);
+  if (o) return <Opening o={o} />;
   if (!s.book) return null;
   const ch = chapterNow(s);
   const all = player.chapters();

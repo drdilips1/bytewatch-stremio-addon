@@ -328,7 +328,7 @@ export async function prepare(book, onStatus, copies = null) {
       } catch {}
     }
   }
-  onStatus?.('Looking for the audiobook…');
+  onStatus?.(copies ? `Opening on ${nameOf(provider())}…` : 'Looking for the audiobook…');
   const list = copies || (await findCopies(book));
   if (!list.length) throw new Error('No audio copy found for this book');
   // Look inside the copies TorBox already has: playable audio first, archives (RAR / ZIP) never.
@@ -598,8 +598,16 @@ export const offline = (all = downloads.get()) =>
     .map((d) => ({ ...d.book, dl: d }));
 
 /** Resume a book from Continue / Offline (its own debrid or phone copy). */
-export async function resume(b) {
-  if (/^au:/.test(b.uid || '') || b.free) return play(b); // a catalogue book: its copy is found first
+export async function resume(b, onStatus) {
+  // A Ready-to-play-now book: the ready copies found earlier, at once; if none opens, the usual search.
+  if (/^au:/.test(b.uid || '') && b.copies?.length > 1) {
+    try {
+      return await play(b, onStatus, b.copies);
+    } catch (e) {
+      if (e.pending || e.needKey) throw e;
+    }
+  }
+  if (/^au:/.test(b.uid || '') || b.free) return play(b, onStatus); // a catalogue book: its copy is found first
   const d = b.dl?.status === 'done' ? b.dl.book : await warmed({ uid: b.uid, source: b.source, title: b.title, author: b.author, cover: b.cover });
   // The same book under a new Real-Debrid / TorBox id: its place and speed come along.
   const was = earlierPlace(progress.get(), b, d.uid || b.uid, sameBook);
@@ -693,6 +701,13 @@ const tried = new Set();
 const waiting = [];
 let filling = false;
 export const busy = { now: 0 }; // > 0 while a book is opening: covers wait
+// The book being opened from a tap ({ book, status } or null): the player shows it at once —
+// cover, title and what's happening — instead of a spinner on the cover (user, 5 Dec).
+export const opening = (() => {
+  let v = null;
+  const subs = new Set();
+  return { get: () => v, set: (x) => ((v = x), subs.forEach((f) => f(v))), subscribe: (f) => (subs.add(f), () => subs.delete(f)) };
+})();
 // Books looked for already (and when): each is tried again after a day, never more often.
 const coverTried = persisted('briskCoverTried', {}, { delay: 3000 });
 export function fillCovers(books) {
@@ -790,7 +805,8 @@ let scanning = false;
 export async function findReadyNow({ force = false } = {}) {
   const service = provider();
   const r = readyNow.get();
-  if (scanning || !service || (!force && r.service === service && Date.now() - r.at < 864e5)) return;
+  // (A list saved before its copies were kept: found again once, so taps are instant.)
+  if (scanning || !service || (!force && r.service === service && Date.now() - r.at < 864e5 && r.books.every((b) => b.copies?.length))) return;
   scanning = true;
   try {
     const have = new Set([...Object.keys(links.get()), ...Object.keys(progress.get())]);
@@ -800,7 +816,9 @@ export async function findReadyNow({ force = false } = {}) {
       while (busy.now > 0) await new Promise((res) => setTimeout(res, 3000));
       const copies = await findCopies(b).catch(() => []);
       if (copies.some((c) => c.cache?.any)) {
-        found.push({ uid: b.uid, source: b.source, title: b.title, author: b.author || '', narrator: b.narrator || '', cover: b.cover || '', duration: b.duration || 0, series: b.series || '' });
+        // Its ready copies come along, so a tap opens one at once instead of searching again.
+        const ready = copies.filter((c) => c.cache?.any).slice(0, 3);
+        found.push({ uid: b.uid, source: b.source, title: b.title, author: b.author || '', narrator: b.narrator || '', cover: b.cover || '', duration: b.duration || 0, series: b.series || '', copies: ready.length > 1 ? ready : [...ready, ...copies.filter((c) => !c.cache?.any).slice(0, 1)] });
         readyNow.set({ at: Date.now(), service, books: [...found] });
         if (found.length >= 8) break;
       }

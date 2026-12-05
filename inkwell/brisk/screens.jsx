@@ -396,10 +396,21 @@ const playIt = (b) => {
   if (player.getState().book?.uid === b.uid) return nav.openOverlay('player');
   setOpening(b.uid);
   bk.busy.now++;
+  // The player opens at once and says what's happening; it plays as soon as the copy is ready.
+  const mine = { book: b, status: '' };
+  const still = () => bk.opening.get()?.book === b;
+  bk.opening.set(mine);
+  nav.openOverlay('player');
   return bk
-    .resume(b)
-    .then(() => nav.openOverlay('player'))
-    .catch((e) => toast(e.message))
+    .resume(b, (status) => typeof status === 'string' && still() && bk.opening.set({ book: b, status }))
+    .then(() => still() && bk.opening.set(null))
+    .catch((e) => {
+      if (still()) {
+        bk.opening.set(null);
+        if (!player.getState().book) nav.closeOverlay();
+      }
+      toast(e.message);
+    })
     .finally(() => (bk.busy.now--, setOpening('')));
 };
 
