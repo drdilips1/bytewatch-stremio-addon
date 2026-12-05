@@ -111,7 +111,12 @@ data class AddonStream(
     val ytId: String?,
     val headers: Map<String, String>,
     val subtitles: List<StreamSubtitle>,
+    /** File size in bytes from behaviorHints.videoSize, when the add-on sends it. */
+    val videoSize: Long? = null,
 ) {
+    /** Facts read from the add-on's text, with the exact size from [videoSize] when there is one. */
+    fun info(): StreamInfo = StreamInfo.parse(name, description, filename, addonName, videoSize)
+
     val label: String get() = name?.replace('\n', ' ')?.trim().orEmpty().ifEmpty { addonName }
 
     /**
@@ -286,8 +291,14 @@ class AddonRepository(private val dao: AddonDao, private val http: OkHttpClient)
         )
     }
 
-    fun parseStreams(addonName: String, text: String): List<AddonStream> {
-        val root = json.parseToJsonElement(text).jsonObject
+    fun parseStreams(addonName: String, text: String): List<AddonStream> = parseStreamsForTest(addonName, text)
+
+    companion object {
+        private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        /** Parses an add-on's stream response (also used directly by tests). */
+        fun parseStreamsForTest(addonName: String, text: String): List<AddonStream> {
+        val root = lenient.parseToJsonElement(text).jsonObject
         return (root["streams"] as? JsonArray).orEmpty().mapNotNull { el ->
             val s = el as? JsonObject ?: return@mapNotNull null
             val hints = s["behaviorHints"] as? JsonObject
@@ -301,6 +312,7 @@ class AddonRepository(private val dao: AddonDao, private val http: OkHttpClient)
                 infoHash = s.str("infoHash")?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{40}")) },
                 fileIdx = (s["fileIdx"] as? JsonPrimitive)?.intOrNull,
                 filename = hints?.str("filename"),
+                videoSize = (hints?.get("videoSize") as? JsonPrimitive)?.contentOrNull?.toLongOrNull()?.takeIf { it > 0 },
                 externalUrl = s.str("externalUrl"),
                 ytId = s.str("ytId"),
                 headers = headers,
@@ -309,6 +321,7 @@ class AddonRepository(private val dao: AddonDao, private val http: OkHttpClient)
                 },
             )
             stream.takeIf { it.url != null || it.infoHash != null || it.externalUrl != null || it.ytId != null }
+        }
         }
     }
 

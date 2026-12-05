@@ -77,6 +77,7 @@ class CinemoraRenderersFactory(
     context: Context,
     private val subtitleDelay: SubtitleDelay = SubtitleDelay(),
     preferSoftware: Boolean = false,
+    private val sound: SoundSettings? = null,
 ) : DefaultRenderersFactory(context) {
     init {
         setEnableDecoderFallback(true)
@@ -89,6 +90,15 @@ class CinemoraRenderersFactory(
         val softwareFirst = MediaCodecSelector { mime, secure, tunneling ->
             MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling).sortedBy { if (it.softwareOnly) 0 else 1 }
         }
+    }
+
+    /** Media3's audio output with Cinemora's [SoundProcessor] first in the chain (downmix, Dialogue Focus, night mode). */
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? {
+        val b = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+        sound?.let { b.setAudioProcessors(arrayOf(SoundProcessor(it))) }
+        return b.build()
     }
 
     override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper, extensionRendererMode: Int, out: ArrayList<Renderer>) {

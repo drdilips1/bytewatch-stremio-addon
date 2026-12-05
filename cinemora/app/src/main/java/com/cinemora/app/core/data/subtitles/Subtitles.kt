@@ -166,18 +166,41 @@ class SubtitleFinder(private val addons: AddonRepository, private val os: OpenSu
     suspend fun available(): Boolean = os.isConnected || addons.hasSubtitleAddons()
 
     /** Results in the preferred languages first (in that order), then the rest; most downloaded first within a language. */
-    suspend fun find(q: SubtitleQuery, languages: List<String>): List<SubtitleResult> = coroutineScope {
+    suspend fun find(q: SubtitleQuery, languages: List<String>, release: String? = null): List<SubtitleResult> = coroutineScope {
         val fromAddons = async { runCatching { addons.subtitles(q.type, q.videoId) }.getOrDefault(emptyList()) }
         val fromOs = async { if (os.isConnected) runCatching { os.search(q, languages) }.getOrDefault(emptyList()) else emptyList() }
-        rank(fromAddons.await() + fromOs.await(), languages)
+        rank(fromAddons.await() + fromOs.await(), languages, release)
     }
 
     suspend fun resolve(r: SubtitleResult): String = r.url ?: r.fileId?.let { os.link(it) } ?: throw SubtitleException("No download for this subtitle")
 
     companion object {
-        fun rank(list: List<SubtitleResult>, languages: List<String>): List<SubtitleResult> {
+        /**
+         * Preferred languages first; within a language, subtitles made for the same release as the playing file
+         * (same group, source and resolution: these are usually in sync), then the most downloaded.
+         */
+        fun rank(list: List<SubtitleResult>, languages: List<String>, release: String? = null): List<SubtitleResult> {
             val pref = languages.map { SubLang.norm(it) }
-            return list.sortedWith(compareBy<SubtitleResult>({ pref.indexOf(it.lang).let { i -> if (i < 0) pref.size else i } }, { -it.downloads }))
+            return list.sortedWith(compareBy<SubtitleResult>(
+                { pref.indexOf(it.lang).let { i -> if (i < 0) pref.size else i } },
+                { -releaseMatch(it.label, release) },
+                { -it.downloads },
+            ))
+        }
+
+        private val SOURCES = listOf("remux", "bluray|blu-ray|bdrip|brrip", "web-dl|webdl", "webrip|web-rip", "hdtv", "dvdrip")
+        private val RES = listOf("2160p", "1080p", "720p", "480p")
+
+        /** How closely a subtitle's name matches the playing release: group 3, source 2, resolution 1. */
+        fun releaseMatch(label: String, release: String?): Int {
+            if (release.isNullOrBlank()) return 0
+            val a = label.lowercase(); val b = release.lowercase()
+            var score = 0
+            val group = Regex("-([a-z0-9]{2,12})(?:\\.[a-z0-9]{2,4})?$").find(b.substringBefore('\n').trim())?.groupValues?.get(1)
+            if (group != null && Regex("(?<![a-z0-9])$group(?![a-z0-9])").containsMatchIn(a)) score += 3
+            SOURCES.firstOrNull { Regex(it).containsMatchIn(b) }?.let { if (Regex(it).containsMatchIn(a)) score += 2 }
+            RES.firstOrNull { it in b }?.let { if (it in a) score += 1 }
+            return score
         }
     }
 }

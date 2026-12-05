@@ -29,14 +29,57 @@ enum class ThemeMode(val label: String, val line: String) {
 enum class SubtitleSize(val label: String, val longLabel: String, val scale: Float) {
     Small("S", "Small", 0.8f), Medium("M", "Medium", 1f), Large("L", "Large", 1.3f), Huge("XL", "Extra large", 1.6f)
 }
-enum class SubtitleColor(val label: String, val argb: Int) { White("White", 0xFFFFFFFF.toInt()), Yellow("Yellow", 0xFFFFE14D.toInt()) }
-enum class SubtitleEdge(val label: String) { Shadow("Shadow"), Outline("Outline"), Box("Box") }
+enum class SubtitleColor(val label: String, val argb: Int) {
+    White("White", 0xFFFFFFFF.toInt()), Yellow("Yellow", 0xFFFFE14D.toInt()), Cream("Cream", 0xFFF3E6C8.toInt()), Cyan("Cyan", 0xFF8FE3F0.toInt()),
+}
+enum class SubtitleEdge(val label: String) { Shadow("Shadow"), Outline("Outline"), Box("Box"), Raised("Raised"), None("None") }
+enum class SubtitleFont(val label: String) { Sans("Sans"), Rounded("Rounded"), Serif("Serif"), Condensed("Narrow") }
 
 data class SubtitleStyle(
     val size: SubtitleSize = SubtitleSize.Medium,
     val color: SubtitleColor = SubtitleColor.White,
     val edge: SubtitleEdge = SubtitleEdge.Shadow,
+    val font: SubtitleFont = SubtitleFont.Sans,
+    /** Darkness of the box behind the text, 0–100 %, when the edge is Box. */
+    val boxOpacity: Int = 60,
+    /** Height above the bottom edge, 0–30 % of the picture. */
+    val position: Int = 8,
+) {
+    companion object { const val MAX_POSITION = 30 }
+}
+
+/** Sound settings (Settings → Sound, and Sound in the player's Cinema Tools). */
+enum class EqPreset(val label: String, val line: String) {
+    Flat("Flat", "As mixed"), Movie("Movie", "Fuller sound, clearer voices"), Music("Music", "Warm lows, bright highs"), Voice("Voice", "Speech forward"),
+}
+
+data class AudioPrefs(
+    val eq: EqPreset = EqPreset.Flat,
+    /** Extra bass, 0–100. */
+    val bass: Int = 0,
+    /** Loudness boost, 0–100 (up to +10 dB), limited so it doesn't distort. */
+    val boost: Int = 0,
+    /** Evens out loud and quiet parts. */
+    val night: Boolean = false,
+    /** Lifts voices over music and effects. */
+    val dialogue: Boolean = false,
+    /** Mixes 5.1 and 7.1 down to stereo with the dialogue channel kept clear. */
+    val downmix: Boolean = true,
+    val skipSilence: Boolean = false,
+    /** Keep each series' audio and subtitle choice. */
+    val rememberTracks: Boolean = true,
 )
+
+/** The audio language and subtitle choice kept for one series or film. [text] is a language, or null for off. */
+data class TrackChoice(val audio: String?, val text: String?, val textOn: Boolean) {
+    fun encode() = "${audio.orEmpty()}|${if (textOn) text ?: "*" else "-"}"
+    companion object {
+        fun decode(s: String?): TrackChoice? {
+            val parts = s?.split('|')?.takeIf { it.size == 2 } ?: return null
+            return TrackChoice(parts[0].ifEmpty { null }, parts[1].takeIf { it != "-" && it != "*" }, parts[1] != "-")
+        }
+    }
+}
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.Obsidian,
@@ -51,6 +94,7 @@ data class AppSettings(
     /** Turn on subtitles in the preferred languages when a video has them. */
     val autoSubtitles: Boolean = false,
     val player: PlayerPrefs = PlayerPrefs(),
+    val audio: AudioPrefs = AudioPrefs(),
 )
 
 /** Player behaviour the user can change (Settings → Player). */
@@ -81,6 +125,19 @@ class SettingsRepository(private val context: Context) {
     private val subSizeKey = stringPreferencesKey("sub_size")
     private val subColorKey = stringPreferencesKey("sub_color")
     private val subEdgeKey = stringPreferencesKey("sub_edge")
+    private val subFontKey = stringPreferencesKey("sub_font")
+    private val subBoxKey = androidx.datastore.preferences.core.intPreferencesKey("sub_box_opacity")
+    private val subPosKey = androidx.datastore.preferences.core.intPreferencesKey("sub_position")
+    private val eqKey = stringPreferencesKey("audio_eq")
+    private val bassKey = androidx.datastore.preferences.core.intPreferencesKey("audio_bass")
+    private val boostKey = androidx.datastore.preferences.core.intPreferencesKey("audio_boost")
+    private val nightKey = androidx.datastore.preferences.core.booleanPreferencesKey("audio_night")
+    private val dialogueKey = androidx.datastore.preferences.core.booleanPreferencesKey("audio_dialogue")
+    private val downmixKey = androidx.datastore.preferences.core.booleanPreferencesKey("audio_downmix")
+    private val skipSilenceKey = androidx.datastore.preferences.core.booleanPreferencesKey("audio_skip_silence")
+    private val rememberTracksKey = androidx.datastore.preferences.core.booleanPreferencesKey("audio_remember_tracks")
+    private fun tracksKey(show: String) = stringPreferencesKey("tracks_" + show.trim().lowercase().hashCode())
+    private fun fileDelayKey(file: String) = androidx.datastore.preferences.core.longPreferencesKey("sub_delay_file_" + file.hashCode())
     private val debridKey = stringPreferencesKey("debrid_pref")
     private val regionKey = stringPreferencesKey("watch_region")
     private val langKey = stringPreferencesKey("audio_languages")
@@ -107,6 +164,19 @@ class SettingsRepository(private val context: Context) {
                 size = SubtitleSize.entries.firstOrNull { it.name == p[subSizeKey] } ?: SubtitleSize.Medium,
                 color = SubtitleColor.entries.firstOrNull { it.name == p[subColorKey] } ?: SubtitleColor.White,
                 edge = SubtitleEdge.entries.firstOrNull { it.name == p[subEdgeKey] } ?: SubtitleEdge.Shadow,
+                font = SubtitleFont.entries.firstOrNull { it.name == p[subFontKey] } ?: SubtitleFont.Sans,
+                boxOpacity = (p[subBoxKey] ?: 60).coerceIn(0, 100),
+                position = (p[subPosKey] ?: 8).coerceIn(0, SubtitleStyle.MAX_POSITION),
+            ),
+            audio = AudioPrefs(
+                eq = EqPreset.entries.firstOrNull { it.name == p[eqKey] } ?: EqPreset.Flat,
+                bass = (p[bassKey] ?: 0).coerceIn(0, 100),
+                boost = (p[boostKey] ?: 0).coerceIn(0, 100),
+                night = p[nightKey] ?: false,
+                dialogue = p[dialogueKey] ?: false,
+                downmix = p[downmixKey] ?: true,
+                skipSilence = p[skipSilenceKey] ?: false,
+                rememberTracks = p[rememberTracksKey] ?: true,
             ),
             preferredDebrid = p[debridKey],
             watchRegion = p[regionKey],
@@ -157,6 +227,26 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAccent(accent: Accent) { context.dataStore.edit { it[accentKey] = accent.name } }
     suspend fun setPreferredDebrid(id: String) { context.dataStore.edit { it[debridKey] = id } }
     suspend fun setSubtitleStyle(s: SubtitleStyle) {
-        context.dataStore.edit { it[subSizeKey] = s.size.name; it[subColorKey] = s.color.name; it[subEdgeKey] = s.edge.name }
+        context.dataStore.edit {
+            it[subSizeKey] = s.size.name; it[subColorKey] = s.color.name; it[subEdgeKey] = s.edge.name
+            it[subFontKey] = s.font.name; it[subBoxKey] = s.boxOpacity; it[subPosKey] = s.position
+        }
+    }
+
+    suspend fun setAudio(a: AudioPrefs) {
+        context.dataStore.edit {
+            it[eqKey] = a.eq.name; it[bassKey] = a.bass; it[boostKey] = a.boost; it[nightKey] = a.night; it[dialogueKey] = a.dialogue
+            it[downmixKey] = a.downmix; it[skipSilenceKey] = a.skipSilence; it[rememberTracksKey] = a.rememberTracks
+        }
+    }
+
+    /** Audio and subtitle choice kept for a series or film. */
+    suspend fun tracks(show: String): TrackChoice? = TrackChoice.decode(context.dataStore.data.first()[tracksKey(show)])
+    suspend fun setTracks(show: String, choice: TrackChoice) { context.dataStore.edit { it[tracksKey(show)] = choice.encode() } }
+
+    /** A subtitle delay set for one file only; null when none (then the series' delay applies). */
+    suspend fun fileSubtitleDelay(file: String): Long? = context.dataStore.data.first()[fileDelayKey(file)]
+    suspend fun setFileSubtitleDelay(file: String, ms: Long?) {
+        context.dataStore.edit { if (ms == null) it.remove(fileDelayKey(file)) else it[fileDelayKey(file)] = ms }
     }
 }

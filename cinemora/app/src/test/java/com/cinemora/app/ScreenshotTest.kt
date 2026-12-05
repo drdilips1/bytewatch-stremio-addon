@@ -310,13 +310,19 @@ class ScreenshotTest {
     }
 
     @Test fun settingsPlayer() = shot("settings_player") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3200.dp).offset(y = (-1180).dp)) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3600.dp).offset(y = (-1900).dp)) {
             SettingsContent(AppSettings(), "Cinemeta", "1.2.0", pad, {}, {}, {})
         }
     }
 
+    @Test fun settingsSound() = shot("settings_sound") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3600.dp).offset(y = (-1290).dp)) {
+            SettingsContent(AppSettings(audio = com.cinemora.app.core.data.settings.AudioPrefs(dialogue = true, eq = com.cinemora.app.core.data.settings.EqPreset.Movie, bass = 40)), "Cinemeta", "1.3.0", pad, {}, {}, {})
+        }
+    }
+
     @Test fun settingsSubtitles() = shot("settings_subtitles") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-640).dp)) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3200.dp).offset(y = (-560).dp)) {
             SettingsContent(
                 AppSettings(subtitles = com.cinemora.app.core.data.settings.SubtitleStyle(
                     com.cinemora.app.core.data.settings.SubtitleSize.Large, com.cinemora.app.core.data.settings.SubtitleColor.Yellow,

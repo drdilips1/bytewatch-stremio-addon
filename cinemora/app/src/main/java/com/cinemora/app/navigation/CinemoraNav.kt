@@ -252,6 +252,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     openSubtitlesConnected = osConnected,
                     onOpenSubtitles = { nav.navigate("opensubtitles") },
                     onPlayer = vm::setPlayer,
+                    onAudio = vm::setAudio,
                     traktUser = traktUser,
                     onTrakt = { nav.navigate("trakt") },
                     onBackup = { uri, include -> vm.backupTo(resolver, uri, include) },

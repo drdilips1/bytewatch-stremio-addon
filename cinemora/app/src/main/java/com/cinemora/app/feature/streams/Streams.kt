@@ -194,8 +194,9 @@ class StreamsViewModel(
         autoJob = viewModelScope.launch {
             val flow = prefetch.get(target.type, target.videoId)
             val dv = deviceSupportsDolbyVision
-            fun ideal(r: com.cinemora.app.core.data.addons.StreamPrefetch.Result) = StreamPicker.ideal(r.groups, r.cached, r.debridConnected, dv)
-            fun best(r: com.cinemora.app.core.data.addons.StreamPrefetch.Result) = StreamPicker.best(r.groups, r.cached, r.debridConnected, dv)
+            fun tag(r: com.cinemora.app.core.data.addons.StreamPrefetch.Result) = when (r.debridName) { "TorBox" -> "TB"; "Real-Debrid" -> "RD"; else -> null }
+            fun ideal(r: com.cinemora.app.core.data.addons.StreamPrefetch.Result) = StreamPicker.ideal(r.groups, r.cached, r.debridConnected, dv, tag(r))
+            fun best(r: com.cinemora.app.core.data.addons.StreamPrefetch.Result) = StreamPicker.best(r.groups, r.cached, r.debridConnected, dv, tag(r))
             var choice = kotlinx.coroutines.withTimeoutOrNull(IDEAL_WAIT_MS) { flow.first { ideal(it) != null || it.done }.let(::ideal) }
             if (choice == null) choice = best(flow.value)
             if (choice == null) {
@@ -208,7 +209,7 @@ class StreamsViewModel(
                     !r.hasStreamAddons -> null
                     r.groups.all { it.streams.isEmpty() } -> "No streams were found for this title."
                     !r.debridConnected && r.groups.any { g -> g.streams.any { it.infoHash != null } } -> "These streams need a debrid account. Connect one in Settings → Streaming."
-                    else -> "Nothing here can start straight away. Pick a stream."
+                    else -> "No TorBox or Real-Debrid stream in 1080p or 720p under 10 GB. Pick one from the list."
                 }
                 _state.value = _state.value.copy(starting = null, notice = why)
                 _events.send(StreamEvent.ShowList)
@@ -390,9 +391,10 @@ class StreamsViewModel(
                         uri = url, title = target.title, key = target.videoId, origin = stream.addonName,
                         headers = stream.headers, subtitles = stream.subtitles.map { it.url to it.lang },
                         nextLabel = target.next()?.episode?.let { (s, e) -> "S$s E$e" },
-                        note = note ?: StreamPicker.describe(StreamInfo.parse(stream.name, stream.description, stream.filename), stream.addonName),
+                        note = note ?: StreamPicker.describe(stream.info(), stream.addonName),
                         canSwitch = true,
                         startMs = start,
+                        release = stream.filename ?: stream.description?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim(),
                     )
                 )
             )
@@ -421,6 +423,18 @@ fun StreamsContent(
     val c = MaterialTheme.colorScheme
     val target = state.target ?: return
     val groups = state.groups.filter { state.filter == null || it.addonName == state.filter }
+    val blocked = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<AddonStream?>(null) }
+    // Real-Debrid refuses WEB releases: say so before trying one.
+    val pick: (AddonStream) -> Unit = { st -> if (st.info().blockedOnRealDebrid) blocked.value = st else onPick(st) }
+    blocked.value?.let { st ->
+        AlertDialog(
+            onDismissRequest = { blocked.value = null },
+            title = { Text("Blocked on Real-Debrid") },
+            text = { Text("Real-Debrid usually refuses WEB releases, so this one will probably not play. A BluRay file, or the same title on TorBox, will.") },
+            confirmButton = { TextButton(onClick = { blocked.value = null; onPick(st) }) { Text("Try anyway") } },
+            dismissButton = { TextButton(onClick = { blocked.value = null }) { Text("Cancel") } },
+        )
+    }
     LazyColumn(
         Modifier.fillMaxSize().background(c.background),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp),
@@ -483,9 +497,9 @@ fun StreamsContent(
             }
             val ordered = g.streams.filter { !it.isAction }.let { list ->
                 if (state.languages.isEmpty()) list
-                else list.sortedBy { StreamInfo.parse(it.name, it.description, it.filename).languageRank(state.languages) }
+                else list.sortedBy { it.info().languageRank(state.languages) }
             }
-            items(ordered) { s -> StreamCard(s, state, deviceSupportsDolbyVision) { onPick(s) } }
+            items(ordered) { s -> StreamCard(s, state, deviceSupportsDolbyVision) { pick(s) } }
             if (g.loading && g.streams.isEmpty()) items(2, key = { "sk-" + g.addonName + it }) { StreamSkeleton() }
         }
     }
@@ -538,7 +552,7 @@ private fun heading(s: AddonStream, info: StreamInfo, state: StreamsState): Stri
 @Composable
 private fun StreamCard(s: AddonStream, state: StreamsState, deviceSupportsDolbyVision: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val info = remember(s) { StreamInfo.parse(s.name, s.description, s.filename) }
+    val info = remember(s) { s.info() }
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
             .background(c.surface).clickable(onClick = onClick).padding(16.dp),
@@ -564,6 +578,8 @@ private fun BadgeChip(b: Badge) {
     // Calm, tinted chips: the accent marks what matters most, a few soft hues mark picture formats, the rest stay neutral.
     val color = when (b.kind) {
         BadgeKind.Resolution, BadgeKind.Cached -> p.accent
+        BadgeKind.Size -> p.text
+        BadgeKind.SizeLarge -> p.textSecondary.copy(alpha = 0.6f)
         BadgeKind.DolbyVision -> if (p.dark) Color(0xFFC3A9E8) else Color(0xFF7653A8)
         BadgeKind.Hdr -> if (p.dark) Color(0xFFE2B07A) else Color(0xFF9A6326)
         BadgeKind.Warning -> p.error

@@ -48,7 +48,7 @@ class AppContainer(context: Context) {
     val torBox = TorBox(http, secrets)
     val allDebrid = com.cinemora.app.core.data.debrid.AllDebrid(http, secrets)
     val premiumize = com.cinemora.app.core.data.debrid.Premiumize(http, secrets)
-    val debrid = DebridRegistry(listOf(realDebrid, torBox, allDebrid, premiumize))
+    val debrid = DebridRegistry(listOf(torBox, realDebrid, allDebrid, premiumize)) // TorBox first when several are connected
     /** Optional: only used once the user adds their own TMDB key. */
     val tmdb = Tmdb(http, secrets)
     val mdbList = com.cinemora.app.core.data.metadata.MdbList(http, secrets, dir = context.cacheDir.resolve("ratings"))

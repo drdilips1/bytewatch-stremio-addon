@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.2.0 (Phase 9: player everyday control; Phases 10–12 planned)._
+_Last updated: v1.3.0 (one-tap Play order and sizes, Cinema panel; Phase 10: subtitle and sound studio; Phases 11–12 planned)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 140, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 151, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,42 @@ _Last updated: v1.2.0 (Phase 9: player everyday control; Phases 10–12 planned)
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.3.0: one-tap Play fixes, Cinema panel, Phase 10
+**One-tap Play (the user's order)**
+1. TorBox, 1080p, 10 GB or less
+2. TorBox, 720p (10 GB or less)
+3. Real-Debrid, 1080p, 10 GB or less, not WEB / WEB-DL / WEBRip (Real-Debrid blocks them)
+4. Real-Debrid, 720p, not WEB
+- Never: REMUX, over 10 GB, 4K. If nothing fits, the stream list opens with a note.
+- Only a TorBox 1080p starts the moment it arrives; anything lower waits the short 2.5 s in case TorBox answers.
+- Torrent streams go to TorBox first when both services are connected (the Settings choice still wins).
+- TorBox's own add-on is recognised by name (it doesn't tag streams with [TB]).
+
+**Sizes**
+- The exact size from the add-on's `behaviorHints.videoSize` is read, so TorBox streams now show their size. Every stream card has a size badge; over 10 GB is shown quieter.
+- Real-Debrid WEB releases carry a "Blocked on Real-Debrid" badge, and tapping one asks first.
+
+**Player look**
+- Cinema panel: the grey Android dialogs and pop-up menus in the player are replaced by a dark glass panel that slides in from the side, with pages (Tools → Sound) and a back arrow. The video stays visible and keeps playing. Error messages use it too.
+- The Sources (three-line) button is gone: it closed the player.
+- Subtitles move above the time bar and buttons while the controls show.
+- Subtitle track choice is in the Subtitles panel again (it was lost with the old controller in 1.2.0).
+
+**Phase 10: subtitles**
+- Style: size, font (Sans, Rounded, Serif, Narrow), colour (White, Yellow, Cream, Cyan), edge (Shadow, Outline, Box, Raised, None), box darkness, height. A sample line shows on the video while styling. Also in Settings → Subtitles with a preview.
+- Timing: kept for the whole series or for one file only.
+- Repeat last line (Subtitle Time Machine): goes back to where the last line started; again within 4 s goes one more line back. In the Subtitles panel and Cinema Tools, or hold the Subtitles button.
+- Online results: subtitles made for the same release as the playing file (group, source, resolution) come first and are marked "same release".
+
+**Phase 10: sound** (Settings → Sound, and Sound in the player)
+- Dialogue Focus, Night mode, surround-to-stereo with the centre channel kept at full level, and a soft limiter: Cinemora's own audio processor, in software, the same on every phone.
+- Equaliser presets (Flat, Movie, Music, Voice), Bass and Loudness boost (up to +10 dB) through Android's audio effects. A phone that doesn't offer an equaliser says so in the Sound page.
+- Skip silence.
+- Remember tracks: each series keeps its audio language and subtitle choice (on by default).
+- Not included: audio delay (lip-sync). Media3 has no reliable way to shift audio alone; it stays out rather than half-work.
+
+**Not yet tested on a device**: all of the above. Tested in Robolectric/JVM: the picking order with TorBox and Real-Debrid streams, the 10 GB and REMUX rules, Real-Debrid WEB blocking, `videoSize` parsing and size badges, downmix and Dialogue Focus levels, night-mode compression and the limiter, equaliser curves, track memory, subtitle release matching, and the panel's look. Not covered: the effects on a real phone's audio, subtitle styling over real video.
 
 ## v1.2.0: Phase 9, player everyday control
 **Cinema Mode layout**
@@ -89,9 +125,8 @@ _Last updated: v1.2.0 (Phase 9: player everyday control; Phases 10–12 planned)
 
 **Not yet tested on a device**: Trakt with a real account (needs your app keys), and backup/restore through the phone's file picker.
 
-## Player phases 10–12 (planned, not started)
+## Player phases 11–12 (planned, not started)
 See the README roadmap. The plan is capability-aware: an option shows only where the phone and the stream support it.
-- **Phase 10**: subtitle and audio studio.
 - **Phase 11**: navigation and tools.
 - **Phase 12**: expert tools and diagnostics.
 

@@ -86,6 +86,8 @@ data class Playable(
     val canSwitch: Boolean = false,
     /** Exact place to start (a refetched link resumes where the old one stopped); null uses saved progress. */
     val startMs: Long? = null,
+    /** The file's release name, so online subtitles made for the same release come first. */
+    val release: String? = null,
 )
 
 /**
@@ -122,6 +124,25 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     /** Shows and episodes share a delay: "Show · S1 E2" → "Show". */
     private val delayKey by lazy { playable.title.substringBefore(" · ").trim() }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
+
+    // ---------- Phase 10: subtitle and sound studio ----------
+    private lateinit var panel: CinemaPanel
+    private val sound = SoundSettings()
+    private val effects = SoundEffects()
+    private var audioPrefs = com.cinemora.app.core.data.settings.AudioPrefs()
+    private var savedTracks: com.cinemora.app.core.data.settings.TrackChoice? = null
+    /** Delay belongs to this file only (else to the whole series). */
+    private var delayForFile = false
+    /** When recent subtitle lines started, for "Repeat last line". */
+    private val cueStarts = ArrayDeque<Long>()
+    private var lastRepeatAt = 0L
+    private var repeatDepth = 0
+    private var samplePreview = false
+    private var onlineResults: List<com.cinemora.app.core.data.subtitles.SubtitleResult>? = null
+    private var onlineJob: kotlinx.coroutines.Job? = null
+    private val panelBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { panel.back() }
+    }
 
     // ---------- Phase 9: everyday control ----------
     private var prefs = com.cinemora.app.core.data.settings.PlayerPrefs()
@@ -196,6 +217,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             note = intent.getStringExtra(EXTRA_NOTE),
             canSwitch = intent.getBooleanExtra(EXTRA_SWITCH, false),
             startMs = intent.getLongExtra(EXTRA_START, -1).takeIf { it >= 0 },
+            release = intent.getStringExtra(EXTRA_RELEASE),
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -204,6 +226,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         onBackPressedDispatcher.addCallback(this, lockedBack)
+        onBackPressedDispatcher.addCallback(this, panelBack)
         setContentView(buildViews())
 
         // Follow the saved subtitle style live, so changes apply to the video that is playing.
@@ -212,6 +235,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         lifecycleScope.launch {
             container.settings.settings.map { it.player }.distinctUntilChanged().collect { applyPlayerPrefs(it) }
+        }
+        lifecycleScope.launch {
+            container.settings.settings.map { it.audio }.distinctUntilChanged().collect { applySound(it) }
         }
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
         lifecycleScope.launch {
@@ -224,7 +250,12 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             // Custom framing belongs to one video; a new one starts from Fit.
             picture = PictureMode.parse(prefs.player.pictureMode).takeIf { it != PictureMode.Custom } ?: PictureMode.Fit
             speed = if (prefs.player.rememberSpeed) container.settings.speed(delayKey) else 1f
-            subtitleDelay.us = container.settings.subtitleDelay(delayKey) * 1000
+            audioPrefs = prefs.audio
+            sound.apply(prefs.audio)
+            if (prefs.audio.rememberTracks) savedTracks = container.settings.tracks(delayKey)
+            val fileDelay = container.settings.fileSubtitleDelay(playable.key)
+            delayForFile = fileDelay != null
+            subtitleDelay.us = (fileDelay ?: container.settings.subtitleDelay(delayKey)) * 1000
             val saved = container.playback.get(playable.key)
             val start = playable.startMs ?: saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
             startPlayback(start)
@@ -294,7 +325,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setPadding(dp(8), dp(10), dp(16), dp(28))
             addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
             addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
-            if (playable.canSwitch) addView(iconButton(R.drawable.ic_sources, "Sources") { openSources() }, roundSlot(this))
         }
         // Keep the top bar clear of the camera cutout and status bar area.
         ViewCompat.setOnApplyWindowInsetsListener(topBar) { v, insets ->
@@ -307,6 +337,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             topBar.visibility = if (isLocked) View.GONE else v
             handler.removeCallbacks(progressTick)
             if (controlsShowing) handler.post(progressTick)
+            updateSubtitlePosition()
         })
         gestures = GestureLayer(this, this).apply {
             addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -356,30 +387,57 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             })
             addView(indicator, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             addView(unlockButton, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(32) })
+        }.also { root ->
+            panel = CinemaPanel(this, root).apply {
+                onClosed = {
+                    panelBack.isEnabled = false
+                    if (samplePreview) { samplePreview = false; if (player?.currentCues?.cues.isNullOrEmpty()) playerView.subtitleView?.setCues(emptyList()) }
+                }
+            }
         }
     }
 
     private fun applySubtitleStyle(st: SubtitleStyle) {
+        if (!::playerView.isInitialized) return
         playerView.subtitleView?.apply {
             // The user's choice wins over colours and sizes written into the subtitle file.
             setApplyEmbeddedStyles(false)
             setApplyEmbeddedFontSizes(false)
             setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * st.size.scale)
+            val face = when (st.font) {
+                com.cinemora.app.core.data.settings.SubtitleFont.Sans -> Typeface.DEFAULT_BOLD
+                com.cinemora.app.core.data.settings.SubtitleFont.Rounded -> uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+                com.cinemora.app.core.data.settings.SubtitleFont.Serif -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                com.cinemora.app.core.data.settings.SubtitleFont.Condensed -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            }
+            val box = (st.boxOpacity.coerceIn(0, 100) * 255 / 100) shl 24
             setStyle(
                 CaptionStyleCompat(
                     st.color.argb,
-                    if (st.edge == SubtitleEdge.Box) 0x99000000.toInt() else Color.TRANSPARENT,
+                    if (st.edge == SubtitleEdge.Box) box else Color.TRANSPARENT,
                     Color.TRANSPARENT,
                     when (st.edge) {
                         SubtitleEdge.Shadow -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
                         SubtitleEdge.Outline -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
-                        SubtitleEdge.Box -> CaptionStyleCompat.EDGE_TYPE_NONE
+                        SubtitleEdge.Raised -> CaptionStyleCompat.EDGE_TYPE_RAISED
+                        SubtitleEdge.Box, SubtitleEdge.None -> CaptionStyleCompat.EDGE_TYPE_NONE
                     },
                     Color.BLACK,
-                    Typeface.DEFAULT_BOLD,
+                    face,
                 )
             )
         }
+        updateSubtitlePosition()
+    }
+
+    /** The chosen height, raised above the time bar and buttons while they show, so lines never sit behind them. */
+    private fun updateSubtitlePosition() {
+        if (!::playerView.isInitialized) return
+        val view = playerView.subtitleView ?: return
+        val base = subtitleStyle.position / 100f
+        val bar = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_bottom_bar)
+        val lift = if (controlsShowing && !isLocked && bar != null && playerView.height > 0) (bar.height + dp(6)).toFloat() / playerView.height else 0f
+        view.setBottomPaddingFraction(maxOf(base, lift))
     }
 
     private fun buildItem(): MediaItem {
@@ -417,7 +475,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         val data: androidx.media3.datasource.DataSource.Factory =
             if (playable.uri.startsWith("smb://")) com.cinemora.app.core.data.sources.SmbDataSource.Factory(container.smb)
             else DefaultDataSource.Factory(this, http)
-        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay, softwareDecoder))
+        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay, softwareDecoder, sound))
             .setMediaSourceFactory(DefaultMediaSourceFactory(data))
             // A deeper buffer than the default rides out slow patches on debrid and server streams. Memory stays
             // capped by the default byte limit, so big REMUX files simply buffer fewer seconds.
@@ -443,10 +501,32 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .build()
         }
+        // This series' own choice (e.g. English audio, subtitles off) wins over the general preference.
+        savedTracks?.let { t ->
+            val b = exo.trackSelectionParameters.buildUpon()
+            t.audio?.let { b.setPreferredAudioLanguages(*(listOf(it) + audioLanguages).distinct().toTypedArray()) }
+            if (!t.textOn) b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            else {
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                t.text?.let { b.setPreferredTextLanguage(it) }
+            }
+            exo.trackSelectionParameters = b.build()
+        }
         player = exo
         playerView.player = exo
         exo.setPlaybackSpeed(speed)
+        exo.skipSilenceEnabled = audioPrefs.skipSilence
+        effects.attach(exo.audioSessionId, audioPrefs)
+        cueStarts.clear()
         exo.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { effects.attach(audioSessionId, audioPrefs) }
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                if (cueGroup.cues.isEmpty()) return
+                val pos = exo.currentPosition
+                // Seeking back drops lines after the new position; a new line is one that starts at least 0.4 s later.
+                while (cueStarts.isNotEmpty() && cueStarts.last() > pos + 500) cueStarts.removeLast()
+                if (cueStarts.isEmpty() || pos - cueStarts.last() > 400) { cueStarts.addLast(pos); while (cueStarts.size > 40) cueStarts.removeFirst() }
+            }
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { handler.post { applyPicture() } }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY && retries > 0) { retries = 0; flashNote("Back on") }
@@ -527,60 +607,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         finish()
     }
 
-    /** Lists the file's audio tracks (language, format, channels) and switches between them. */
-    private fun showAudioMenu(anchor: View) {
-        val exo = player ?: return
-        val groups = exo.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-        val options = groups.flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
-        if (options.isEmpty()) { toast("No audio tracks to choose from"); return }
-        val menu = PopupMenu(this, anchor)
-        options.forEachIndexed { i, (g, t) ->
-            menu.menu.add(0, i, i, PlayerMath.audioLabel(g.getTrackFormat(t), i)).isChecked = g.isTrackSelected(t)
-        }
-        menu.menu.setGroupCheckable(0, true, true)
-        menu.setOnMenuItemClickListener { item ->
-            val (g, t) = options[item.itemId]
-            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-                .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, t))
-                .build()
-            true
-        }
-        menu.show()
-    }
-
-    private fun showDelayDialog() {
-        val label = TextView(this).apply { textSize = 22f; gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) }
-        val hint = TextView(this).apply { textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.GRAY) }
-        fun refresh() {
-            val ms = subtitleDelay.us / 1000
-            label.text = if (ms == 0L) "0.0 s" else "%+.1f s".format(ms / 1000.0)
-            hint.text = when { ms > 0 -> "Subtitles appear later"; ms < 0 -> "Subtitles appear earlier"; else -> "In sync with the file" }
-        }
-        fun change(stepMs: Long?) {
-            subtitleDelay.us = if (stepMs == null) 0 else (subtitleDelay.us + stepMs * 1000).coerceIn(-30_000_000, 30_000_000)
-            refresh()
-            player?.let { it.seekTo(it.currentPosition) } // re-pick cues with the new offset
-            val ms = subtitleDelay.us / 1000
-            container.appScope.launch { container.settings.setSubtitleDelay(delayKey, ms) }
-        }
-        val buttons = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            listOf("−1 s" to -1000L, "−0.1" to -100L, "+0.1" to 100L, "+1 s" to 1000L).forEach { (t, step) ->
-                addView(android.widget.Button(this@PlayerActivity).apply { text = t; isAllCaps = false; setOnClickListener { change(step) } })
-            }
-        }
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), 0)
-            addView(label); addView(hint); addView(buttons)
-        }
-        refresh()
-        AlertDialog.Builder(this).setTitle("Subtitle delay").setView(body)
-            .setPositiveButton("Done", null)
-            .setNeutralButton("Reset") { _, _ -> change(null) }
-            .show()
-    }
-
     /** Adds a subtitle file picked from the device and switches to it, keeping the current position. */
     private fun addSubtitleFile(uri: Uri) {
         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -611,81 +637,341 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         exo.playWhenReady = wasPlaying
     }
 
-    /** Searches subtitle add-ons and (with the user's key) OpenSubtitles for this title, then loads the chosen one. */
-    private fun findSubtitlesOnline() {
-        val q = com.cinemora.app.core.data.subtitles.SubtitleQuery.fromKey(playable.key) ?: return
-        val finder = container.subtitleFinder
-        val progress = AlertDialog.Builder(this).setTitle("Finding subtitles…")
-            .setView(android.widget.ProgressBar(this).apply { setPadding(0, dp(16), 0, dp(16)) })
-            .setNegativeButton("Cancel", null).create()
-        val job = lifecycleScope.launch {
-            if (!finder.available()) {
-                progress.dismiss()
-                AlertDialog.Builder(this@PlayerActivity).setTitle("No subtitle sources")
-                    .setMessage("Install a subtitles add-on (Settings → Add-ons), or add your own OpenSubtitles API key in Settings → Subtitles.")
-                    .setPositiveButton("OK", null).show()
-                return@launch
-            }
-            val found = finder.find(q, audioLanguages.ifEmpty { listOf("en") }).take(60)
-            progress.dismiss()
-            if (found.isEmpty()) { flashNote("No subtitles found for this title"); return@launch }
-            val labels = found.map { r -> "${com.cinemora.app.core.data.subtitles.SubLang.name(r.lang)} · ${r.source}\n${r.label}" }.toTypedArray()
-            AlertDialog.Builder(this@PlayerActivity).setTitle("Subtitles online")
-                .setItems(labels) { _, i -> loadOnline(found[i], finder) }
-                .setNegativeButton("Cancel", null).show()
-        }
-        progress.setOnDismissListener { if (job.isActive) job.cancel() }
-        progress.show()
+    // ---------- Cinema panel pages ----------
+
+    private fun openPanel(page: CinemaPanel.Page) {
+        playerView.hideController()
+        panelBack.isEnabled = true
+        panel.open(page)
     }
 
-    private fun loadOnline(r: com.cinemora.app.core.data.subtitles.SubtitleResult, finder: com.cinemora.app.core.data.subtitles.SubtitleFinder) {
+    /** Refreshes the panel shortly after a track change, once the player reports the new selection. */
+    private fun refreshPanelSoon() { handler.postDelayed({ panel.refresh() }, 350) }
+
+    private fun toolsPage() = CinemaPanel.Page("Cinema Tools") {
+        val history = seekHistory.positions
+        row("Speed", Speed.label(speed), R.drawable.ic_speed) { panel.push(speedPage()) }
+        row("Picture", picture.label, R.drawable.ic_fit) { panel.push(picturePage()) }
+        row("Sound", soundSummary(), R.drawable.ic_equalizer) { panel.push(soundPage()) }
+        row("Subtitle style", subtitleStyle.let { "${it.size.longLabel} · ${it.color.label}" }, R.drawable.ic_style) { panel.push(subtitleStylePage()) }
+        row("Repeat last line", null, R.drawable.ic_repeat_line, chevron = false) { panel.close(); repeatLine() }
+        row("Seek history", if (history.isEmpty()) "None yet" else "${history.size}", R.drawable.ic_history) { panel.push(historyPage()) }
+        row("Decoder", if (softwareDecoder) "Software" else "Hardware", R.drawable.ic_chip) { panel.push(decoderPage()) }
+        note("Gestures and the seek step are in Settings → Player.")
+    }
+
+    private fun speedPage() = CinemaPanel.Page("Speed") {
+        big(Speed.label(speed))
+        chips(Speed.presets.map { Speed.label(it).removeSuffix("×") }, Speed.presets.indexOfFirst { kotlin.math.abs(it - speed) < 0.001f }) { setSpeed(Speed.presets[it]) }
+        slider("Fine", speed, Speed.MIN, Speed.MAX, Speed.STEP, { Speed.label(it) }) { setSpeedQuietly(it) }
+        chips(listOf("− 0.05", "Normal", "+ 0.05"), -1) { i -> setSpeed(when (i) { 0 -> speed - Speed.STEP; 2 -> speed + Speed.STEP; else -> 1f }) }
+        note(if (prefs.rememberSpeed) "Kept for ${delayKey.ifEmpty { "this video" }}. The pitch stays natural." else "This video only (Settings → Player → Remember speed).")
+    }
+
+    /** While dragging the slider: change the speed without rebuilding the page under the finger. */
+    private fun setSpeedQuietly(value: Float) {
+        speed = Speed.clamp(value)
+        boostFrom = -1f
+        player?.setPlaybackSpeed(speed)
+        speedLabel.text = Speed.label(speed)
+        if (::panel.isInitialized) panel.refresh()
+        if (prefs.rememberSpeed) { val k = delayKey; val sp = speed; container.appScope.launch { container.settings.setSpeed(k, sp) } }
+    }
+
+    private fun picturePage() = CinemaPanel.Page("Picture") {
+        PictureMode.entries.filter { it != PictureMode.Custom || picture == PictureMode.Custom }.forEach { m ->
+            choice(m.label, m.line, m == picture) { setPicture(m); panel.refresh() }
+        }
+        note("Pinch the video to zoom and drag with two fingers to frame it.")
+    }
+
+    private fun historyPage() = CinemaPanel.Page("Seek history") {
+        val list = seekHistory.positions
+        if (list.isEmpty()) note("Jumps of 15 seconds or more are listed here, so you can go back.")
+        list.forEach { pos ->
+            row(formatTime(pos), null, R.drawable.ic_history, chevron = false) {
+                player?.let { p -> seekHistory.record(p.currentPosition, pos); p.seekTo(pos) }
+                panel.close()
+            }
+        }
+    }
+
+    private fun decoderPage() = CinemaPanel.Page("Decoder") {
+        choice("Hardware", "Smooth and light on battery (recommended)", !softwareDecoder) { if (softwareDecoder) { panel.close(); switchDecoder(false) } }
+        choice("Software", "For files the hardware decoder shows wrongly", softwareDecoder) { if (!softwareDecoder) { panel.close(); switchDecoder(true) } }
+        note("TrueHD, DTS and other sound formats the phone lacks play through Cinemora's built-in FFmpeg decoder either way.")
+    }
+
+    // ----- Audio -----
+
+    private fun audioPage() = CinemaPanel.Page("Audio") {
+        val exo = player
+        val groups = exo?.currentTracks?.groups?.filter { it.type == C.TRACK_TYPE_AUDIO }.orEmpty()
+        val options = groups.flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        section("Track")
+        if (options.isEmpty()) note("No audio tracks to choose from yet.")
+        options.forEachIndexed { i, (g, t) ->
+            choice(PlayerMath.audioLabel(g.getTrackFormat(t), i), null, g.isTrackSelected(t)) {
+                val p = player ?: return@choice
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, t)).build()
+                rememberTracks(audio = g.getTrackFormat(t).language)
+                refreshPanelSoon()
+            }
+        }
+        section("Sound")
+        row("Sound", soundSummary(), R.drawable.ic_equalizer) { panel.push(soundPage()) }
+        if (audioPrefs.rememberTracks) note("Your choice is kept for ${delayKey.ifEmpty { "this video" }}.")
+    }
+
+    private fun soundSummary(): String {
+        val a = audioPrefs
+        val parts = listOfNotNull(
+            a.eq.label.takeIf { a.eq != com.cinemora.app.core.data.settings.EqPreset.Flat },
+            "Dialogue".takeIf { a.dialogue }, "Night".takeIf { a.night }, "Boost".takeIf { a.boost > 0 }, "Bass".takeIf { a.bass > 0 },
+        )
+        return if (parts.isEmpty()) "Standard" else parts.take(2).joinToString(" · ") + if (parts.size > 2) " +${parts.size - 2}" else ""
+    }
+
+    private fun changeSound(change: (com.cinemora.app.core.data.settings.AudioPrefs) -> com.cinemora.app.core.data.settings.AudioPrefs) {
+        val before = audioPrefs
+        val next = change(before)
+        applySound(next)
+        container.appScope.launch { container.settings.setAudio(next) }
+        // Downmixing is set up when a track starts: restart at the same place.
+        if (next.downmix != before.downmix) restartPlayer()
+    }
+
+    private fun applySound(a: com.cinemora.app.core.data.settings.AudioPrefs) {
+        audioPrefs = a
+        sound.dialogue = a.dialogue
+        sound.night = a.night
+        sound.downmix = a.downmix // read when a track starts
+        player?.skipSilenceEnabled = a.skipSilence
+        effects.apply(a)
+    }
+
+    private fun soundPage() = CinemaPanel.Page("Sound") {
+        val a = audioPrefs
+        toggle("Dialogue Focus", "Voices lifted over music and effects", a.dialogue) { on -> changeSound { it.copy(dialogue = on) }; panel.refresh() }
+        toggle("Night mode", "Loud scenes softer, whispers clearer", a.night) { on -> changeSound { it.copy(night = on) }; panel.refresh() }
+        section("Equaliser")
+        val presets = com.cinemora.app.core.data.settings.EqPreset.entries
+        chips(presets.map { it.label }, presets.indexOf(a.eq)) { i -> changeSound { it.copy(eq = presets[i]) }; panel.refresh() }
+        note(a.eq.line)
+        slider("Bass", a.bass.toFloat(), 0f, 100f, 5f, { if (it == 0f) "Off" else "+${(it * 0.08f).roundToInt()} dB" }) { v -> changeSound { it.copy(bass = v.roundToInt()) } }
+        slider("Loudness boost", a.boost.toFloat(), 0f, 100f, 5f, { if (it == 0f) "Off" else "+${(it / 10).roundToInt()} dB" }) { v -> changeSound { it.copy(boost = v.roundToInt()) } }
+        if (!effects.available) note("This phone doesn't offer an equaliser to apps, so Equaliser and Bass have no effect here. Dialogue Focus, Night mode and boost still work.")
+        section("More")
+        toggle("Surround to stereo", "5.1 and 7.1 mixed for headphones with dialogue kept clear", a.downmix) { on -> changeSound { it.copy(downmix = on) }; panel.refresh() }
+        toggle("Skip silence", "Jumps over long quiet stretches", a.skipSilence) { on -> changeSound { it.copy(skipSilence = on) }; panel.refresh() }
+        toggle("Remember tracks", "Keep this series' audio and subtitle choice", a.rememberTracks) { on -> changeSound { it.copy(rememberTracks = on) }; panel.refresh() }
+    }
+
+    // ----- Subtitles -----
+
+    private fun textTracks(): List<Pair<androidx.media3.common.Tracks.Group, Int>> =
+        player?.currentTracks?.groups?.filter { it.type == C.TRACK_TYPE_TEXT }.orEmpty()
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+
+    private fun subtitleLabel(f: androidx.media3.common.Format, i: Int): String {
+        val lang = f.language?.takeIf { it != "und" }?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.ENGLISH).ifEmpty { it } }
+        return listOfNotNull(f.label?.takeIf { it.isNotBlank() && it != lang }, lang).joinToString(" · ").ifEmpty { "Subtitles ${i + 1}" } +
+            if (f.selectionFlags and C.SELECTION_FLAG_FORCED != 0) " (forced)" else ""
+    }
+
+    private fun subtitlesPage() = CinemaPanel.Page("Subtitles") {
+        val exo = player
+        val tracks = textTracks()
+        val off = exo == null || exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || tracks.none { (g, t) -> g.isTrackSelected(t) }
+        row("Repeat last line", null, R.drawable.ic_repeat_line, chevron = false) { panel.close(); repeatLine() }
+        section("Track")
+        choice("Off", null, off) {
+            val p = player ?: return@choice
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            rememberTracks(textOn = false)
+            refreshPanelSoon()
+        }
+        tracks.forEachIndexed { i, (g, t) ->
+            choice(subtitleLabel(g.getTrackFormat(t), i), null, !off && g.isTrackSelected(t)) {
+                val p = player ?: return@choice
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, t)).build()
+                rememberTracks(textOn = true, text = g.getTrackFormat(t).language)
+                refreshPanelSoon()
+            }
+        }
+        section("Add")
+        if (com.cinemora.app.core.data.subtitles.SubtitleQuery.fromKey(playable.key) != null) {
+            row("Find online", null, R.drawable.ic_search) { panel.push(onlinePage()); searchOnline() }
+        }
+        row("Load a file", null, R.drawable.ic_file, chevron = false) { panel.close(); pickSubtitle.launch(arrayOf("*/*")) }
+        section("Adjust")
+        val ms = subtitleDelay.us / 1000
+        row("Timing", if (ms == 0L) "In sync" else "%+.1f s".format(ms / 1000.0), R.drawable.ic_timer) { panel.push(delayPage()) }
+        row("Style", "${subtitleStyle.size.longLabel} · ${subtitleStyle.font.label}", R.drawable.ic_style) { panel.push(subtitleStylePage()) }
+        note("Tip: hold the Subtitles button to repeat the last line.")
+    }
+
+    private fun delayPage() = CinemaPanel.Page("Subtitle timing") {
+        val ms = subtitleDelay.us / 1000
+        big(if (ms == 0L) "0.0 s" else "%+.1f s".format(ms / 1000.0))
+        note(when { ms > 0 -> "Subtitles appear later"; ms < 0 -> "Subtitles appear earlier"; else -> "In sync with the file" })
+        chips(listOf("−1 s", "−0.1", "+0.1", "+1 s"), -1) { i -> changeDelay(listOf(-1000L, -100L, 100L, 1000L)[i]) }
+        section("Applies to")
+        choice("The whole series", "Every episode of ${delayKey.ifEmpty { "this title" }}", !delayForFile) { setDelayScope(file = false) }
+        choice("This video only", "For one file that's out of step", delayForFile) { setDelayScope(file = true) }
+        row("Reset to the file's timing", null, R.drawable.ic_replay, chevron = false) { changeDelay(null) }
+    }
+
+    private fun changeDelay(stepMs: Long?) {
+        subtitleDelay.us = if (stepMs == null) 0 else (subtitleDelay.us + stepMs * 1000).coerceIn(-30_000_000, 30_000_000)
+        player?.let { it.seekTo(it.currentPosition) } // re-pick cues with the new offset
+        saveDelay()
+        panel.refresh()
+    }
+
+    private fun setDelayScope(file: Boolean) {
+        delayForFile = file
+        saveDelay()
+        panel.refresh()
+    }
+
+    private fun saveDelay() {
+        val ms = subtitleDelay.us / 1000
+        val show = delayKey
+        val file = playable.key
+        val forFile = delayForFile
+        container.appScope.launch {
+            if (forFile) container.settings.setFileSubtitleDelay(file, ms)
+            else { container.settings.setFileSubtitleDelay(file, null); container.settings.setSubtitleDelay(show, ms) }
+        }
+    }
+
+    private fun subtitleStylePage() = CinemaPanel.Page("Subtitle style") {
+        showSampleLine()
+        val st = subtitleStyle
+        fun set(next: SubtitleStyle) {
+            subtitleStyle = next
+            applySubtitleStyle(next)
+            container.appScope.launch { container.settings.setSubtitleStyle(next) }
+            panel.refresh()
+        }
+        section("Size")
+        chips(SubtitleSize.entries.map { it.label }, SubtitleSize.entries.indexOf(st.size)) { set(st.copy(size = SubtitleSize.entries[it])) }
+        section("Font")
+        val fonts = com.cinemora.app.core.data.settings.SubtitleFont.entries
+        chips(fonts.map { it.label }, fonts.indexOf(st.font)) { set(st.copy(font = fonts[it])) }
+        section("Colour")
+        chips(SubtitleColor.entries.map { it.label }, SubtitleColor.entries.indexOf(st.color)) { set(st.copy(color = SubtitleColor.entries[it])) }
+        section("Edge")
+        chips(SubtitleEdge.entries.map { it.label }, SubtitleEdge.entries.indexOf(st.edge)) { set(st.copy(edge = SubtitleEdge.entries[it])) }
+        if (st.edge == SubtitleEdge.Box) {
+            slider("Box darkness", st.boxOpacity.toFloat(), 10f, 100f, 5f, { "${it.roundToInt()}%" }) { v ->
+                subtitleStyle = subtitleStyle.copy(boxOpacity = v.roundToInt()); applySubtitleStyle(subtitleStyle)
+                val s2 = subtitleStyle; container.appScope.launch { container.settings.setSubtitleStyle(s2) }
+            }
+        }
+        slider("Height", st.position.toFloat(), 0f, SubtitleStyle.MAX_POSITION.toFloat(), 1f, { if (it == 0f) "Bottom" else "${it.roundToInt()}%" }) { v ->
+            subtitleStyle = subtitleStyle.copy(position = v.roundToInt()); applySubtitleStyle(subtitleStyle)
+            val s2 = subtitleStyle; container.appScope.launch { container.settings.setSubtitleStyle(s2) }
+        }
+        note("Changes show on the video straight away and are kept for everything you watch. Lines move above the controls while they show.")
+    }
+
+    /** A sample line on the video while styling, when no real line is on screen. */
+    private fun showSampleLine() {
+        val p = player
+        if (p == null || p.currentCues.cues.isEmpty()) {
+            samplePreview = true
+            playerView.subtitleView?.setCues(listOf(androidx.media3.common.text.Cue.Builder().setText("The signal came from the north.").build()))
+        }
+    }
+
+    private fun onlinePage() = CinemaPanel.Page("Subtitles online") {
+        val results = onlineResults
+        when {
+            results == null -> spinner("Searching your subtitle sources…")
+            results.isEmpty() -> note("Nothing found for this title. Install a subtitles add-on (Settings → Add-ons), or add your own OpenSubtitles key in Settings → Subtitles.")
+            else -> {
+                note("Made for the same release as this file comes first: those are usually in sync.")
+                results.forEach { r ->
+                    val lang = com.cinemora.app.core.data.subtitles.SubLang.name(r.lang)
+                    val match = com.cinemora.app.core.data.subtitles.SubtitleFinder.releaseMatch(r.label, playable.release ?: playable.note)
+                    choice("$lang · ${r.source}" + if (match >= 3) " · same release" else "", r.label, false) { panel.close(); loadOnline(r) }
+                }
+            }
+        }
+    }
+
+    private fun searchOnline() {
+        val q = com.cinemora.app.core.data.subtitles.SubtitleQuery.fromKey(playable.key) ?: return
+        val finder = container.subtitleFinder
+        onlineResults = null
+        onlineJob?.cancel()
+        onlineJob = lifecycleScope.launch {
+            onlineResults = if (!finder.available()) emptyList()
+            else finder.find(q, audioLanguages.ifEmpty { listOf("en") }, playable.release ?: playable.note).take(60)
+            panel.refresh()
+        }
+    }
+
+    private fun loadOnline(r: com.cinemora.app.core.data.subtitles.SubtitleResult) {
+        val finder = container.subtitleFinder
         lifecycleScope.launch {
             try {
                 val url = finder.resolve(r)
                 val mime = PlayerMath.subtitleMime(Uri.parse(url).path.orEmpty()) ?: PlayerMath.subtitleMime(r.label) ?: MimeTypes.APPLICATION_SUBRIP
                 addSubtitle(Uri.parse(url), "${com.cinemora.app.core.data.subtitles.SubLang.name(r.lang)} · ${r.source}", mime, r.lang)
                 flashNote("Subtitles: ${com.cinemora.app.core.data.subtitles.SubLang.name(r.lang)}")
+                rememberTracks(textOn = true, text = r.lang)
             } catch (e: Exception) {
-                toast(e.message ?: "Couldn't load that subtitle")
+                flashNote(e.message ?: "Couldn't load that subtitle")
             }
         }
     }
 
-    /** Load a file, or change the subtitle style without leaving the video (saved for next time too). */
-    private fun showSubtitleMenu(anchor: View) {
-        val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, 1, 0, "Load subtitle file…")
-        val online = com.cinemora.app.core.data.subtitles.SubtitleQuery.fromKey(playable.key) != null
-        if (online) menu.menu.add(0, 6, 0, "Find subtitles online…")
-        val delayMs = subtitleDelay.us / 1000
-        menu.menu.add(0, 5, 4, "Delay…" + if (delayMs != 0L) "  (%+.1f s)".format(delayMs / 1000.0) else "")
-        val size = menu.menu.addSubMenu(0, 2, 1, "Size")
-        SubtitleSize.entries.forEachIndexed { i, v -> size.add(1, 100 + i, i, v.longLabel).isChecked = v == subtitleStyle.size }
-        size.setGroupCheckable(1, true, true)
-        val color = menu.menu.addSubMenu(0, 3, 2, "Colour")
-        SubtitleColor.entries.forEachIndexed { i, v -> color.add(2, 200 + i, i, v.label).isChecked = v == subtitleStyle.color }
-        color.setGroupCheckable(2, true, true)
-        val edge = menu.menu.addSubMenu(0, 4, 3, "Background")
-        SubtitleEdge.entries.forEachIndexed { i, v -> edge.add(3, 300 + i, i, v.label).isChecked = v == subtitleStyle.edge }
-        edge.setGroupCheckable(3, true, true)
-        menu.setOnMenuItemClickListener { item ->
-            val next = when (item.itemId) {
-                1 -> { pickSubtitle.launch(arrayOf("*/*")); null }
-                5 -> { showDelayDialog(); null }
-                6 -> { findSubtitlesOnline(); null }
-                in 100..199 -> subtitleStyle.copy(size = SubtitleSize.entries[item.itemId - 100])
-                in 200..299 -> subtitleStyle.copy(color = SubtitleColor.entries[item.itemId - 200])
-                in 300..399 -> subtitleStyle.copy(edge = SubtitleEdge.entries[item.itemId - 300])
-                else -> null
-            }
-            if (next != null) {
-                subtitleStyle = next
-                applySubtitleStyle(next)
-                container.appScope.launch { container.settings.setSubtitleStyle(next) }
-            }
-            next != null || item.itemId in listOf(1, 5, 6)
+    /**
+     * Subtitle Time Machine: back to where the last line started, so a missed line plays again with its text.
+     * Pressing again within a few seconds goes one more line back.
+     */
+    private fun repeatLine() {
+        val p = player ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        repeatDepth = if (now - lastRepeatAt < 4000) repeatDepth + 1 else 0
+        lastRepeatAt = now
+        val pos = p.currentPosition
+        val starts = cueStarts.filter { it <= pos - 300 }
+        val target = starts.getOrNull(starts.size - 1 - repeatDepth)
+        val textOff = p.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || textTracks().none { (g, t) -> g.isTrackSelected(t) }
+        if (target == null) {
+            p.seekTo((pos - 5_000).coerceAtLeast(0))
+            showIndicator(if (textOff) "Back 5 s · subtitles are off" else "Back 5 s")
+        } else {
+            p.seekTo((target - 250).coerceAtLeast(0))
+            showIndicator(if (repeatDepth == 0) "Repeating the last line" else "One more line back")
         }
-        menu.show()
+    }
+
+    /** Keeps this series' audio language and subtitle choice, when Remember tracks is on. */
+    private fun rememberTracks(audio: String? = null, textOn: Boolean? = null, text: String? = null) {
+        if (!audioPrefs.rememberTracks) return
+        val cur = savedTracks ?: currentTrackChoice()
+        val next = com.cinemora.app.core.data.settings.TrackChoice(
+            audio = audio ?: cur.audio,
+            text = if (textOn == true) text ?: cur.text else cur.text,
+            textOn = textOn ?: cur.textOn,
+        )
+        savedTracks = next
+        val k = delayKey
+        container.appScope.launch { container.settings.setTracks(k, next) }
+    }
+
+    private fun currentTrackChoice(): com.cinemora.app.core.data.settings.TrackChoice {
+        val groups = player?.currentTracks?.groups.orEmpty()
+        fun selectedLang(type: Int) = groups.filter { it.type == type }.firstNotNullOfOrNull { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it).language } }
+        val textOn = player?.trackSelectionParameters?.disabledTrackTypes?.contains(C.TRACK_TYPE_TEXT) != true && groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
+        return com.cinemora.app.core.data.settings.TrackChoice(selectedLang(C.TRACK_TYPE_AUDIO), selectedLang(C.TRACK_TYPE_TEXT), textOn)
     }
 
     // ---------- gestures ----------
@@ -805,6 +1091,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         exo.trackSelectionParameters = b.build()
         showIndicator(if (on) "Subtitles off" else "Subtitles on")
+        rememberTracks(textOn = !on)
     }
 
     // ---------- Cinema Mode controls ----------
@@ -833,16 +1120,17 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         remaining = v.findViewById(R.id.cin_remaining)
         action(R.id.cin_rew) { seekBy(-seekStepMs) }
         action(R.id.cin_ffwd) { seekBy(seekStepMs) }
-        action(R.id.cin_speed) { showSpeedDialog() }
-        action(R.id.cin_subs) { showSubtitleMenu(it) }
-        action(R.id.cin_audio) { showAudioMenu(it) }
+        action(R.id.cin_speed) { openPanel(speedPage()) }
+        action(R.id.cin_subs) { openPanel(subtitlesPage()) }
+        v.findViewById<View>(R.id.cin_subs).setOnLongClickListener { repeatLine(); true }
+        action(R.id.cin_audio) { openPanel(audioPage()) }
         action(R.id.cin_fit) { setPicture(PictureMode.cycle[(PictureMode.cycle.indexOf(picture) + 1) % PictureMode.cycle.size]) }
-        v.findViewById<View>(R.id.cin_fit).setOnLongClickListener { showPictureDialog(); true }
+        v.findViewById<View>(R.id.cin_fit).setOnLongClickListener { openPanel(picturePage()); true }
         val pip = packageManager.hasSystemFeature("android.software.picture_in_picture")
         v.findViewById<View>(R.id.cin_pip).visibility = if (pip) View.VISIBLE else View.GONE
         action(R.id.cin_pip) { runCatching { enterPictureInPictureMode(pipParams()) } }
         action(R.id.cin_lock) { lock() }
-        action(R.id.cin_tools) { showTools() }
+        action(R.id.cin_tools) { openPanel(toolsPage()) }
         remaining.setOnClickListener { showTotal = !showTotal; updateTimes() }
         v.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
             override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubFrom = player?.currentPosition ?: -1 }
@@ -879,55 +1167,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         if (prefs.rememberSpeed) { val k = delayKey; val sp = speed; container.appScope.launch { container.settings.setSpeed(k, sp) } }
     }
 
-    /** Presets for the usual speeds, and a fine slider in 0.05× steps; the pitch stays natural. */
-    private fun showSpeedDialog() {
-        val label = TextView(this).apply { textSize = 26f; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(4)) }
-        val steps = ((Speed.MAX - Speed.MIN) / Speed.STEP).roundToInt()
-        val bar = android.widget.SeekBar(this).apply { max = steps }
-        fun show() { label.text = Speed.label(speed); bar.progress = ((speed - Speed.MIN) / Speed.STEP).roundToInt() }
-        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) { setSpeed(Speed.MIN + progress * Speed.STEP); label.text = Speed.label(speed) }
-            }
-            override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
-            override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
-        })
-        val presets = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            Speed.presets.forEach { sp ->
-                addView(TextView(this@PlayerActivity).apply {
-                    text = Speed.label(sp).removeSuffix("×")
-                    textSize = 14f
-                    gravity = Gravity.CENTER
-                    setPadding(dp(10), dp(10), dp(10), dp(10))
-                    background = context.getDrawable(R.drawable.player_pill)?.mutate()?.apply { setTint(0x22808080) }
-                    contentDescription = "Speed ${Speed.label(sp)}"
-                    setOnClickListener { setSpeed(sp); show() }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(2); marginEnd = dp(2) })
-            }
-        }
-        val fine = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(android.widget.Button(this@PlayerActivity).apply { text = "−"; contentDescription = "Slower"; setOnClickListener { setSpeed(speed - Speed.STEP); show() } })
-            addView(bar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(android.widget.Button(this@PlayerActivity).apply { text = "+"; contentDescription = "Faster"; setOnClickListener { setSpeed(speed + Speed.STEP); show() } })
-        }
-        val hint = TextView(this).apply {
-            textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.GRAY); setPadding(0, dp(6), 0, 0)
-            text = if (prefs.rememberSpeed) "Kept for ${delayKey.ifEmpty { "this video" }}" else "This video only (Settings → Player → Remember speed)"
-        }
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(4), dp(16), 0)
-            addView(label); addView(presets); addView(fine); addView(hint)
-        }
-        show()
-        AlertDialog.Builder(this).setTitle("Speed").setView(body)
-            .setPositiveButton("Done", null)
-            .setNeutralButton("Normal") { _, _ -> setSpeed(1f) }
-            .show()
-    }
-
     private fun updateFitLabel() { if (::fitLabel.isInitialized) fitLabel.text = picture.label.substringBefore(" size") }
 
     private fun setPicture(mode: PictureMode, announce: Boolean = true) {
@@ -937,14 +1176,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         updateFitLabel()
         if (announce) showIndicator(mode.label)
         if (mode != PictureMode.Custom) container.appScope.launch { container.settings.setPictureMode(mode.name) }
-    }
-
-    private fun showPictureDialog() {
-        val modes = PictureMode.entries.filter { it != PictureMode.Custom || picture == PictureMode.Custom }
-        AlertDialog.Builder(this).setTitle("Picture")
-            .setSingleChoiceItems(modes.map { "${it.label}  ·  ${it.line}" }.toTypedArray(), modes.indexOf(picture)) { d, i -> setPicture(modes[i]); d.dismiss() }
-            .setNegativeButton("Close", null)
-            .show()
     }
 
     /** Lays the picture out for [picture]: resize mode, a forced shape, and scale/position for zooms. */
@@ -981,51 +1212,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
     }
 
-    /** One tap from the controls: speed, picture, the places visited in this video, and the decoder. */
-    private fun showTools() {
-        val history = seekHistory.positions
-        val items = listOf(
-            "Speed  ·  ${Speed.label(speed)}",
-            "Picture  ·  ${picture.label}",
-            "Seek history  ·  " + if (history.isEmpty()) "nothing yet" else "${history.size} place${if (history.size == 1) "" else "s"}",
-            "Decoder  ·  " + if (softwareDecoder) "Software" else "Hardware (recommended)",
-        )
-        AlertDialog.Builder(this).setTitle("Cinema Tools")
-            .setItems(items.toTypedArray()) { _, i ->
-                when (i) {
-                    0 -> showSpeedDialog()
-                    1 -> showPictureDialog()
-                    2 -> showSeekHistory()
-                    3 -> showDecoderDialog()
-                }
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
-    private fun showSeekHistory() {
-        val list = seekHistory.positions
-        if (list.isEmpty()) { flashNote("Jumps of 15 seconds or more are listed here"); return }
-        AlertDialog.Builder(this).setTitle("Go back to")
-            .setItems(list.map { formatTime(it) }.toTypedArray()) { _, i ->
-                player?.let { p -> seekHistory.record(p.currentPosition, list[i]); p.seekTo(list[i]) }
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
-    private fun showDecoderDialog() {
-        val options = arrayOf("Hardware  ·  smooth and light on battery", "Software  ·  for files the hardware shows wrongly")
-        AlertDialog.Builder(this).setTitle("Decoder")
-            .setSingleChoiceItems(options, if (softwareDecoder) 1 else 0) { d, i ->
-                d.dismiss()
-                val sw = i == 1
-                if (sw != softwareDecoder) switchDecoder(sw)
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
     /** Rebuilds the player with the other decoder order, at the same position. */
     private fun switchDecoder(software: Boolean) {
         softwareDecoder = software
@@ -1056,6 +1242,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     // ---------- lock ----------
 
     private fun lock() {
+        if (::panel.isInitialized) panel.close()
         isLocked = true
         playerView.hideController()
         playerView.useController = false
@@ -1150,33 +1337,25 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private fun showProblem(problem: PlaybackProblem) {
         val decoder = problem.title.startsWith("This phone can't decode")
-        val b = AlertDialog.Builder(this)
-            .setTitle(problem.title)
-            .setMessage(problem.message)
-            .setNegativeButton("Close") { _, _ -> finish() }
-            .setCancelable(false)
-        when {
-            decoder -> b.setPositiveButton(if (softwareDecoder) "Hardware decoder" else "Software decoder") { _, _ -> switchDecoder(!softwareDecoder) }
-            else -> b.setPositiveButton("Try again") { _, _ -> retries = 0; player?.prepare() }
-        }
-        if (playable.canSwitch) b.setNeutralButton("Other source") { _, _ -> openSources() }
-        else b.setNeutralButton("Other player") { _, _ -> openExternally() }
-        b.show()
+        openPanel(CinemaPanel.Page(problem.title) {
+            note(problem.message)
+            if (decoder) row(if (softwareDecoder) "Use the hardware decoder" else "Try the software decoder", icon = R.drawable.ic_chip) { panel.close(); switchDecoder(!softwareDecoder) }
+            else row("Try again", icon = R.drawable.ic_replay) { panel.close(); retries = 0; player?.prepare() }
+            if (playable.canSwitch) row("Choose another source", icon = R.drawable.ic_sources) { openSources() }
+            row("Open in another player", icon = R.drawable.ic_pip) { openExternally() }
+            row("Close the player", icon = R.drawable.ic_close, chevron = false) { finish() }
+        })
     }
 
     private fun showNoPicture(format: String) {
         if (isFinishing) return
-        AlertDialog.Builder(this)
-            .setTitle("This phone can’t show the picture")
-            .setMessage(
-                "There's no decoder on this phone for this video ($format), so only the sound would play.\n\n" +
-                    "Try another version of the stream (WEB-DL or HDR10 usually work), or open it in another player."
-            )
-            .setPositiveButton("Close") { _, _ -> finish() }
-            .setNeutralButton("Other player") { _, _ -> openExternally() }
-            .setNegativeButton("Sound only") { _, _ -> player?.play() }
-            .setCancelable(false)
-            .show()
+        openPanel(CinemaPanel.Page("No picture on this phone") {
+            note("There's no decoder on this phone for this video ($format), so only the sound would play. Another version of the stream (WEB-DL or HDR10) usually works.")
+            if (playable.canSwitch) row("Choose another source", icon = R.drawable.ic_sources) { openSources() }
+            row("Open in another player", icon = R.drawable.ic_pip) { openExternally() }
+            row("Play the sound only", icon = R.drawable.ic_audio) { panel.close(); player?.play() }
+            row("Close the player", icon = R.drawable.ic_close, chevron = false) { finish() }
+        })
     }
 
     /** Hands the stream to another installed player (VLC, MX Player, Just Player…). */
@@ -1213,6 +1392,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         playerView.useController = !isInPip && !isLocked
+        if (isInPip && ::panel.isInitialized) panel.close()
         if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextButton.visibility = View.GONE; skipButton.visibility = View.GONE }
     }
 
@@ -1225,6 +1405,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        effects.release()
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(network) }
         save()
         if (reportedStart) report(com.cinemora.app.core.data.sources.PlaybackEvent.Stop)
@@ -1244,6 +1425,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         private const val EXTRA_NOTE = "note"
         private const val EXTRA_SWITCH = "switch"
         private const val EXTRA_START = "start"
+        private const val EXTRA_RELEASE = "release"
         /** Result when the link stopped working: the app fetches a fresh one and resumes at [EXTRA_POSITION]. */
         const val RESULT_RELINK = 4
         const val EXTRA_POSITION = "position"
@@ -1262,6 +1444,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                     .putExtra(EXTRA_NEXT, p.nextLabel)
                     .putExtra(EXTRA_NOTE, p.note).putExtra(EXTRA_SWITCH, p.canSwitch)
                     .apply { p.startMs?.let { putExtra(EXTRA_START, it) } }
+                    .putExtra(EXTRA_RELEASE, p.release)
 
         fun formatTime(ms: Long): String {
             val s = ms / 1000

@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,6 +131,7 @@ class SettingsViewModel(
     fun setSubtitles(st: SubtitleStyle) { viewModelScope.launch { settings.setSubtitleStyle(st) } }
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
     fun setPlayer(pp: com.cinemora.app.core.data.settings.PlayerPrefs) { viewModelScope.launch { settings.setPlayer(pp) } }
+    fun setAudio(a: com.cinemora.app.core.data.settings.AudioPrefs) { viewModelScope.launch { settings.setAudio(a) } }
 }
 
 @Composable
@@ -172,6 +176,7 @@ fun SettingsContent(
     openSubtitlesConnected: Boolean = false,
     onOpenSubtitles: () -> Unit = {},
     onPlayer: (com.cinemora.app.core.data.settings.PlayerPrefs) -> Unit = {},
+    onAudio: (com.cinemora.app.core.data.settings.AudioPrefs) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -250,8 +255,16 @@ fun SettingsContent(
                 Segmented(SubtitleSize.entries, st.size, { it.label }, { onSubtitles(st.copy(size = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
                 Label("Colour")
                 Segmented(SubtitleColor.entries, st.color, { it.label }, { onSubtitles(st.copy(color = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
-                Label("Background")
+                Label("Font")
+                Segmented(com.cinemora.app.core.data.settings.SubtitleFont.entries, st.font, { it.label }, { onSubtitles(st.copy(font = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                Label("Edge")
                 Segmented(SubtitleEdge.entries, st.edge, { it.label }, { onSubtitles(st.copy(edge = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                if (st.edge == SubtitleEdge.Box) {
+                    SliderRow("Box darkness", st.boxOpacity.toFloat(), 10f..100f, 17, "${st.boxOpacity}%") { onSubtitles(st.copy(boxOpacity = it.roundToInt())) }
+                }
+                SliderRow("Height", st.position.toFloat(), 0f..SubtitleStyle.MAX_POSITION.toFloat(), SubtitleStyle.MAX_POSITION - 1, if (st.position == 0) "Bottom" else "${st.position}%") {
+                    onSubtitles(st.copy(position = it.roundToInt()))
+                }
                 SubtitlePreview(st)
                 Divider()
                 Row(
@@ -266,6 +279,22 @@ fun SettingsContent(
                 }
                 Divider()
                 NavRow("OpenSubtitles", if (openSubtitlesConnected) "Connected · search subtitles from the player" else "Optional: add your own key to search subtitles", onOpenSubtitles)
+            }
+        }
+        item {
+            val a = state.audio
+            SettingsCard("Sound") {
+                ToggleRow("Dialogue Focus", "Voices lifted over music and effects", a.dialogue) { onAudio(a.copy(dialogue = it)) }
+                ToggleRow("Night mode", "Loud scenes softer, whispers clearer", a.night) { onAudio(a.copy(night = it)) }
+                Divider()
+                Label("Equaliser")
+                Segmented(com.cinemora.app.core.data.settings.EqPreset.entries, a.eq, { it.label }, { onAudio(a.copy(eq = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+                SliderRow("Bass", a.bass.toFloat(), 0f..100f, 19, if (a.bass == 0) "Off" else "+${(a.bass * 0.08f).roundToInt()} dB") { onAudio(a.copy(bass = it.roundToInt())) }
+                SliderRow("Loudness boost", a.boost.toFloat(), 0f..100f, 19, if (a.boost == 0) "Off" else "+${a.boost / 10} dB") { onAudio(a.copy(boost = it.roundToInt())) }
+                Divider()
+                ToggleRow("Surround to stereo", "5.1 and 7.1 mixed for headphones with dialogue kept clear", a.downmix) { onAudio(a.copy(downmix = it)) }
+                ToggleRow("Skip silence", "Jumps over long quiet stretches", a.skipSilence) { onAudio(a.copy(skipSilence = it)) }
+                ToggleRow("Remember tracks", "Each series keeps its audio language and subtitle choice", a.rememberTracks) { onAudio(a.copy(rememberTracks = it)) }
             }
         }
         item {
@@ -423,23 +452,49 @@ fun SettingsContent(
 private fun SubtitlePreview(st: SubtitleStyle) {
     val color = androidx.compose.ui.graphics.Color(st.color.argb)
     Box(
-        Modifier.padding(16.dp).fillMaxWidth().height(84.dp).clip(MaterialTheme.shapes.medium)
+        Modifier.padding(16.dp).fillMaxWidth().height(110.dp).clip(MaterialTheme.shapes.medium)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2A3346), androidx.compose.ui.graphics.Color(0xFF0D0F14)))),
         contentAlignment = Alignment.BottomCenter,
     ) {
         val base = MaterialTheme.typography.titleMedium
+        val family = when (st.font) {
+            com.cinemora.app.core.data.settings.SubtitleFont.Sans -> androidx.compose.ui.text.font.FontFamily.SansSerif
+            com.cinemora.app.core.data.settings.SubtitleFont.Rounded -> base.fontFamily
+            com.cinemora.app.core.data.settings.SubtitleFont.Serif -> androidx.compose.ui.text.font.FontFamily.Serif
+            com.cinemora.app.core.data.settings.SubtitleFont.Condensed -> androidx.compose.ui.text.font.FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD))
+        }
         val style = base.copy(
             fontSize = base.fontSize * st.size.scale,
-            shadow = if (st.edge == SubtitleEdge.Box) null else androidx.compose.ui.graphics.Shadow(
-                androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.geometry.Offset(2f, 2f), if (st.edge == SubtitleEdge.Outline) 1f else 6f,
-            ),
+            fontFamily = family,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            shadow = when (st.edge) {
+                SubtitleEdge.Box, SubtitleEdge.None -> null
+                SubtitleEdge.Outline -> androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.geometry.Offset(0f, 0f), 4f)
+                SubtitleEdge.Raised -> androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.geometry.Offset(-1.5f, -1.5f), 2f)
+                SubtitleEdge.Shadow -> androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.geometry.Offset(2f, 2f), 6f)
+            },
         )
+        // The preview box stands for a phone screen: the height setting moves the line up as on the video.
+        val lift = (110 * st.position / 100f).dp
         Text(
             "The signal came from the north.", color = color, style = style,
-            modifier = Modifier.padding(bottom = 10.dp).then(
-                if (st.edge == SubtitleEdge.Box) Modifier.background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
+            modifier = Modifier.padding(bottom = 6.dp + lift).then(
+                if (st.edge == SubtitleEdge.Box) Modifier.background(androidx.compose.ui.graphics.Color.Black.copy(alpha = st.boxOpacity / 100f)).padding(horizontal = 6.dp, vertical = 2.dp) else Modifier
             ),
         )
+    }
+}
+
+@Composable
+private fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, valueLabel: String, onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        // Smooth track without step dots; values snap to the step in code.
+        val stepSize = (range.endInclusive - range.start) / (steps + 1)
+        androidx.compose.material3.Slider(value = value, onValueChange = { v -> onChange(range.start + Math.round((v - range.start) / stepSize) * stepSize) }, valueRange = range, modifier = Modifier.semantics { contentDescription = title })
     }
 }
 
