@@ -315,6 +315,11 @@
   next window = playback audit (report only) + this fix. If that fixes it: Audibrisk asks for
   "ignore battery optimisation" once (shared native?) and/or keep 0.5 s ticks for Brisk. Fix needs
   shared android/ code → warn the user first (Audiohub+ uses it).
+- iPHONE BUILD RULE (user, 5 Dec — don't get the GitHub account flagged again): iPhone builds are
+  batched — ONE iPhone build per 4–5 Android builds, carrying everything since. "Build" alone = Android
+  only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
+  last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
+  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 0.
 - v1.0.26 + iPhone 1.0.16 / build 16 RELEASED (5 Dec, runs #26 / #16 OK; public APK + IPA checked 200; SideStore source 1.0.16 / build 16).
 - DONE 5 Dec: boxed library tiles, user picked sample C
   (handoff/samples/brisk-covers-*.png): brisk.css `.b-grid .b-tile` frame (light line + shadow,

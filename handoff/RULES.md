@@ -7,6 +7,9 @@
 2. **Push without asking** once checks pass (npm test, lint, vite build, banned-terms grep) — the user said on 1 Dec: "don't ask again to push". No daily limit. The last commit still carries `[skip ci]` unless the user said "Build".
 3. **No builds unless the user says "Build" — and always ask first ("Build?") before starting one, even a rebuild after a failed build** (user, 1 Dec). The LAST commit of every push carries `[skip ci]`
    (GitHub only looks at the newest one), so nothing builds.
+4a. iPhone builds (Mac runners, the heaviest) are batched: one per 4–5 Android builds (user, 5 Dec).
+   "Build" = Android only; ask "Build iPhone too?" once 4–5 Android builds have gone out since the
+   last iPhone build. Each app's handoff file keeps the count.
 4. On "Build": one push whose last commit has no `[skip ci]` (with the app's build tag, e.g.
    `[release brisk]`).
 5. Push refused (403, "flagged", "reconnect"): tell the user once, keep the commits, don't retry.
