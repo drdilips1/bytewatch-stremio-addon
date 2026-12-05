@@ -411,6 +411,51 @@ class ScreenshotTest {
         )
     }
 
+    // ---------- Phase 15: tablets ----------
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi") fun tabletHome() = shot("tablet_home") {
+        androidx.compose.foundation.layout.Row {
+            com.cinemora.app.navigation.SideRail(com.cinemora.app.navigation.Tab.Home.route, androidx.navigation.compose.rememberNavController())
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                HomeContent(
+                    HomeUiState(HomeFeeds(loading = false, featured = movies.take(3), tonightsPick = series[0], trendingMovies = movies, trendingSeries = series, topRated = movies), watchlist = movies.take(4)),
+                    PaddingValues(), {}, {}, {},
+                )
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h1400dp-land-xhdpi") fun tabletDetails() = shot("tablet_details") {
+        val t = series[0].copy(name = "Northern Lights")
+        val eps = (1..6).map { Episode("tt11:1:$it", 1, it, "Chapter $it", "The crew follows a signal north.", null, "2024-03-0$it") }
+        DetailsContent(
+            DetailsState(
+                loading = false,
+                details = TitleDetails(t, "52 min", emptyList(), emptyList(), emptyList(), eps, null),
+                extras = com.cinemora.app.core.data.metadata.TmdbExtras(
+                    1,
+                    cast = listOf("Ava Stone" to "Mara", "Noah Brandt" to "Eli", "Lena Ito" to "Captain Ro", "Sam Okafor" to "Dr. Hale").mapIndexed { i, (n, r) ->
+                        com.cinemora.app.core.data.metadata.Person(i, n, r, null)
+                    },
+                    crew = listOf(com.cinemora.app.core.data.metadata.Person(9, "Mara Quinn", "Creator", null), com.cinemora.app.core.data.metadata.Person(10, "Jon Vale", "Writer", null)),
+                    recommendations = movies.take(6), similar = series.take(6),
+                ),
+                nextUp = com.cinemora.app.core.data.playback.NextUp.Pick(eps[2], resume = false),
+            ),
+            PaddingValues(), {}, {}, {}, {}, { _, _ -> }, {},
+        )
+    }
+
+    @Test fun settingsDevice() = shot("settings_device") {
+        val device = com.cinemora.app.core.connect.DeviceProfile(
+            "id", "Galaxy S24", com.cinemora.app.core.connect.DeviceKind.Phone, listOf("HDR10", "HLG", "HDR10+"),
+            listOf("HEVC", "AV1", "VP9"), pictureInPicture = true, externalScreen = null,
+        )
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(5600.dp).offset(y = (-4300).dp)) {
+            SettingsContent(AppSettings(), "Cinemeta", "1.7.0", PaddingValues(), {}, {}, {}, device = device)
+        }
+    }
+
     @Test fun person() = shot("person") {
         com.cinemora.app.feature.person.PersonContent(
             com.cinemora.app.feature.person.PersonState(

@@ -127,6 +127,36 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val delayKey by lazy { playable.title.substringBefore(" · ").trim() }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
 
+    // ---------- Phase 15: devices ----------
+    /** What the notification, lock screen, Bluetooth buttons and watches control (see [SessionPlayer]). */
+    private var sessionPlayer: SessionPlayer? = null
+    private val headphones = HeadphoneResume()
+    private var screen = SecondScreen()
+    private var presentation: ScreenPresentation? = null
+    private lateinit var screenPill: TextView
+    private lateinit var screenCover: TextView
+    private val displays by lazy { getSystemService(android.hardware.display.DisplayManager::class.java) }
+    private val hideScreenPill = Runnable { if (::screenPill.isInitialized) screenPill.visibility = View.GONE }
+    private fun onScreen() = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) || isInPictureInPictureMode
+
+    private val headphoneWatch = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>) {
+            if (!prefs.resumeOnHeadphones || !headphones.pending) return
+            val back = addedDevices.any { it.isSink && HeadphoneResume.isHeadphone(it.type) }
+            val p = player ?: return
+            if (headphones.shouldResume(android.os.SystemClock.elapsedRealtime(), back, !p.playWhenReady, onScreen())) {
+                // Give Bluetooth a moment to take the audio route, so the first second doesn't come out of the speaker.
+                handler.postDelayed({ if (player === p && !p.playWhenReady) { p.play(); flashNote("Headphones back · playing") } }, 700)
+            }
+        }
+    }
+
+    private val displayWatch = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = checkScreens(announce = true)
+        override fun onDisplayRemoved(displayId: Int) = checkScreens(announce = false)
+        override fun onDisplayChanged(displayId: Int) {}
+    }
+
     // ---------- Phase 10: subtitle and sound studio ----------
     private lateinit var panel: CinemaPanel
     private val sound = SoundSettings()
@@ -359,6 +389,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        audio.registerAudioDeviceCallback(headphoneWatch, handler)
+        displays.registerDisplayListener(displayWatch, handler)
         lifecycleScope.launch {
             // The resume position comes from the database: ask for it now, alongside the settings reads.
             val savedAsync = async(kotlinx.coroutines.Dispatchers.IO) { container.playback.get(playable.key) }
@@ -389,6 +421,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             if (choice.fromServer) resumeFrom = playable.origin
             lastSessionMs = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs
             startPlayback(start)
+            checkScreens(announce = true)
             // Markers from the user's own server, when it has them; asked once, after playback has started.
             loadMarkers()
         }
@@ -573,12 +606,31 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             addView(previewImage, LinearLayout.LayoutParams(dp(176), dp(99)))
             addView(previewTime, LinearLayout.LayoutParams(dp(184), ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+        screenPill = TextView(this).apply {
+            setTextColor(0xFF101116.toInt())
+            textSize = 14f
+            typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(0xFFD6BD91.toInt()) }
+            visibility = View.GONE
+            setOnClickListener { visibility = View.GONE; showOnScreen(true) }
+        }
+        screenCover = TextView(this).apply {
+            setTextColor(0xCCF1EEE7.toInt())
+            textSize = 15f
+            gravity = Gravity.CENTER
+            uiFont?.let { typeface = it }
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+        }
+        contentFrame.addView(screenCover, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(gestures, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(statsView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = dp(14); marginStart = dp(14) })
             addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
             addView(abPill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(18) })
+            addView(screenPill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(76); marginEnd = dp(24) })
             addView(nextRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
                 marginEnd = dp(32); bottomMargin = dp(96)
             })
@@ -599,7 +651,13 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private fun applySubtitleStyle(st: SubtitleStyle) {
         if (!::playerView.isInitialized) return
-        playerView.subtitleView?.apply {
+        playerView.subtitleView?.let { styleSubtitles(it, st) }
+        presentation?.subtitles?.let { styleSubtitles(it, st) }
+        updateSubtitlePosition()
+    }
+
+    private fun styleSubtitles(view: SubtitleView, st: SubtitleStyle) {
+        view.apply {
             // The user's choice wins over colours and sizes written into the subtitle file.
             setApplyEmbeddedStyles(false)
             setApplyEmbeddedFontSizes(false)
@@ -627,7 +685,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 )
             )
         }
-        updateSubtitlePosition()
     }
 
     /** The chosen height, raised above the time bar and buttons while they show, so lines never sit behind them. */
@@ -651,7 +708,12 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         return MediaItem.Builder()
             .setUri(Uri.parse(playable.uri))
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(playable.title).build())
+            // The notification, lock screen and watches show "Show" over "S1 E2 · Episode" (or the source for films).
+            .setMediaMetadata(MediaMetadata.Builder()
+                .setTitle(playable.title.substringBefore(" · "))
+                .setArtist(playable.title.substringAfter(" · ", "").ifEmpty { playable.origin })
+                .setDisplayTitle(playable.title)
+                .build())
             .setSubtitleConfigurations(streamSubs + extraSubtitles)
             .apply {
                 when {
@@ -716,6 +778,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         player = exo
         playerView.player = exo
+        if (screen.playingThere) presentation?.let { exo.setVideoSurfaceView(it.surface) }
+        sessionPlayer = SessionPlayer(exo) { onScreen() }.also { PlaybackService.attach(this, it) }
         exo.setPlaybackSpeed(speed)
         exo.skipSilenceEnabled = audioPrefs.skipSilence
         effects.attach(exo.audioSessionId, audioPrefs)
@@ -723,13 +787,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         exo.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { effects.attach(audioSessionId, audioPrefs) }
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                presentation?.subtitles?.setCues(cueGroup.cues)
                 if (cueGroup.cues.isEmpty()) return
                 val pos = exo.currentPosition
                 // Seeking back drops lines after the new position; a new line is one that starts at least 0.4 s later.
                 while (cueStarts.isNotEmpty() && cueStarts.last() > pos + 500) cueStarts.removeLast()
                 if (cueStarts.isEmpty() || pos - cueStarts.last() > 400) { cueStarts.addLast(pos); while (cueStarts.size > 40) cueStarts.removeFirst() }
             }
-            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { handler.post { applyPicture() } }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { presentation?.setVideoSize(videoSize); handler.post { applyPicture() } }
             override fun onPlaybackStateChanged(state: Int) {
                 updateScreenOn()
                 if (state == Player.STATE_READY && retries > 0) { retries = 0; flashNote("Back on") }
@@ -750,7 +815,13 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 if (reportedStart && !isPlaying && !ended) report(com.cinemora.app.core.data.sources.PlaybackEvent.Pause)
             }
             override fun onPlayerError(error: PlaybackException) = handleError(error)
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateScreenOn()
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                updateScreenOn()
+                when (reason) {
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> headphones.onUnplugPause(android.os.SystemClock.elapsedRealtime())
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> headphones.onUserChoice()
+                }
+            }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { handler.removeCallbacks(nextTick); handler.post(nextTick) }
             }
@@ -895,6 +966,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         row("Frame Explorer", null, R.drawable.ic_frame) { panel.push(framePage()) }
         section("Viewing")
         row("Sleep timer", timerSummary(), R.drawable.ic_timer) { panel.push(timerPage()) }
+        if (screen.available) row("Second screen", screen.summary, R.drawable.ic_screen) { panel.push(screenPage()) }
         toggle("Immersive Cinema Mode", "No title bar, controls hide sooner, no info notes", prefs.immersive) { on -> savePlayerPrefs(prefs.copy(immersive = on)) }
         row("Controls", ControlMode.parse(prefs.controls).label, R.drawable.ic_tools) { panel.push(controlsPage()) }
         section("Expert")
@@ -1053,7 +1125,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     /** Copies the frame on screen (as decoded, with colour if on) and saves or shares it as a JPEG. */
     private fun captureFrame(share: Boolean) {
-        val sv = playerView.videoSurfaceView as? android.view.SurfaceView
+        val sv = presentation?.surface ?: playerView.videoSurfaceView as? android.view.SurfaceView
         val vs = player?.videoSize
         if (sv == null || vs == null || vs.width <= 0 || vs.height <= 0) { flashNote("No picture to capture yet"); return }
         val scale = minOf(1f, 3840f / vs.width)
@@ -1894,6 +1966,68 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         handler.postDelayed(hideIndicator, 800)
     }
 
+    // ---------- Phase 15: second screen ----------
+
+    private fun presentationDisplay(): android.view.Display? =
+        displays.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull()
+
+    /** Notices a USB-C / HDMI screen arriving or leaving; offers it once, and falls back to the phone if it goes. */
+    private fun checkScreens(announce: Boolean) {
+        val d = presentationDisplay()
+        if (d == null) {
+            val was = screen.playingThere
+            if (was) showOnScreen(false, quiet = true)
+            screen = screen.disconnected()
+            handler.removeCallbacks(hideScreenPill); screenPill.visibility = View.GONE
+            if (was) flashNote("Screen disconnected · playing here")
+            return
+        }
+        val isNew = !screen.available
+        screen = screen.connected(d.name)
+        if (announce && isNew && prefs.secondScreen && !screen.playingThere && !isInPictureInPictureMode && player != null) {
+            screenPill.text = "Play on ${screen.name}  ›"
+            screenPill.contentDescription = "Play the video on ${screen.name}"
+            screenPill.visibility = View.VISIBLE
+            handler.removeCallbacks(hideScreenPill)
+            handler.postDelayed(hideScreenPill, 10_000)
+        }
+    }
+
+    /** Moves the picture to the connected screen (the phone keeps the controls) or back to the phone. */
+    private fun showOnScreen(there: Boolean, quiet: Boolean = false) {
+        val p = player
+        if (there) {
+            val d = presentationDisplay() ?: run { flashNote("No connected screen"); return }
+            val pres = try {
+                ScreenPresentation(this, d).also { it.show() }
+            } catch (e: Exception) {
+                // The screen went away or refused the window (WindowManager.InvalidDisplayException).
+                flashNote("Couldn't use ${screen.name ?: "the screen"}"); return
+            }
+            presentation = pres
+            styleSubtitles(pres.subtitles, subtitleStyle)
+            p?.let { pres.setVideoSize(it.videoSize); it.setVideoSurfaceView(pres.surface) }
+            screen = screen.show(true)
+            screenCover.text = "Playing on ${screen.name}"
+            screenCover.visibility = View.VISIBLE
+            if (!quiet) flashNote("Playing on ${screen.name}")
+        } else {
+            presentation?.let { pres -> p?.clearVideoSurfaceView(pres.surface); runCatching { pres.dismiss() } }
+            presentation = null
+            // Rebinding gives the phone's own picture back to the player.
+            if (p != null) { playerView.player = null; playerView.player = p }
+            screen = screen.show(false)
+            screenCover.visibility = View.GONE
+            if (!quiet) flashNote("Playing on this phone")
+        }
+    }
+
+    private fun screenPage() = CinemaPanel.Page("Second screen") {
+        note("The picture goes to the connected screen; this phone keeps the controls. Sound follows Android's audio output (usually the screen over HDMI).")
+        choice("This phone", selected = !screen.playingThere) { if (screen.playingThere) showOnScreen(false); panel.refresh() }
+        choice(screen.name ?: "Connected screen", "USB-C or HDMI", selected = screen.playingThere) { if (!screen.playingThere) showOnScreen(true); panel.refresh() }
+    }
+
     // ---------- lock ----------
 
     private fun lock() {
@@ -2060,7 +2194,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (prefs.pipOnLeave && player?.isPlaying == true && packageManager.hasSystemFeature("android.software.picture_in_picture")) {
+        if (prefs.pipOnLeave && !screen.playingThere && player?.isPlaying == true && packageManager.hasSystemFeature("android.software.picture_in_picture")) {
             runCatching { enterPictureInPictureMode(pipParams()) }
         }
     }
@@ -2069,7 +2203,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         playerView.useController = !isInPip && !isLocked
         if (isInPip && ::panel.isInitialized) panel.close()
-        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview(); statsView.visibility = View.GONE }
+        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; screenPill.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview(); statsView.visibility = View.GONE }
         else if (::abPill.isInitialized) { updateAb(); handler.post(statsTick) }
     }
 
@@ -2085,8 +2219,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         effects.release()
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(network) }
         runCatching { unregisterReceiver(pipReceiver) }
+        runCatching { audio.unregisterAudioDeviceCallback(headphoneWatch) }
+        runCatching { displays.unregisterDisplayListener(displayWatch) }
+        presentation?.let { runCatching { it.dismiss() } }
+        presentation = null
         save()
         if (reportedStart) report(com.cinemora.app.core.data.sources.PlaybackEvent.Stop)
+        PlaybackService.detach(sessionPlayer)
+        sessionPlayer = null
         player?.release()
         player = null
         super.onDestroy()

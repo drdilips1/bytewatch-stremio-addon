@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,6 +178,8 @@ fun SettingsContent(
     onOpenSubtitles: () -> Unit = {},
     onPlayer: (com.cinemora.app.core.data.settings.PlayerPrefs) -> Unit = {},
     onAudio: (com.cinemora.app.core.data.settings.AudioPrefs) -> Unit = {},
+    /** What this device can play, as Android reports it; null while it is being read. */
+    device: com.cinemora.app.core.connect.DeviceProfile? = null,
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -323,6 +326,8 @@ fun SettingsContent(
                 )
                 ToggleRow("Immersive Cinema Mode", "No title bar, controls hide sooner, no info notes on screen", pp.immersive) { onPlayer(pp.copy(immersive = it)) }
                 ToggleRow("Picture-in-picture when leaving", "A playing video keeps going in a small window, with back, pause and forward", pp.pipOnLeave) { onPlayer(pp.copy(pipOnLeave = it)) }
+                ToggleRow("Resume when headphones reconnect", "Unplugging pauses; the same video carries on if they come back within 10 minutes", pp.resumeOnHeadphones) { onPlayer(pp.copy(resumeOnHeadphones = it)) }
+                ToggleRow("Offer a connected screen", "With a USB-C or HDMI screen plugged in, offer to show the video there while the phone keeps the controls", pp.secondScreen) { onPlayer(pp.copy(secondScreen = it)) }
                 ToggleRow("Next episode countdown", "At the credits, counts down 10 seconds and then plays the next episode. Off: you choose", pp.autoNext) { onPlayer(pp.copy(autoNext = it)) }
                 Divider()
                 ToggleRow("Swipe sideways to seek", "A full swipe moves 90 seconds", pp.swipeSeek) { onPlayer(pp.copy(swipeSeek = it)) }
@@ -399,6 +404,17 @@ fun SettingsContent(
                 }
             }
         }
+        if (device != null) item {
+            SettingsCard("This device") {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("What this ${device.kind.label.lowercase()} can play, as Android reports it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    DeviceLine("Name", "${device.name} · ${device.kind.label}")
+                    DeviceLine("Picture", device.pictureLine)
+                    DeviceLine("Hardware video", device.decoderLine)
+                    DeviceLine("Screens", device.screensLine)
+                }
+            }
+        }
         item {
             SettingsCard("About") {
                 Column(Modifier.padding(16.dp)) {
@@ -458,6 +474,14 @@ fun SettingsContent(
             confirmButton = { TextButton(onClick = { confirmClear = false; onClearLibrary() }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun DeviceLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(118.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
     }
 }
 

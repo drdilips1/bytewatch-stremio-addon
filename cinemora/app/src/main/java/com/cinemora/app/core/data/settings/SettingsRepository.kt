@@ -125,6 +125,10 @@ data class PlayerPrefs(
     val statsOverlay: Boolean = false,
     /** Picture colour, see ColorAdjust; off by default. */
     val color: String = "",
+    /** Carry on playing when headphones that paused the video reconnect (within 10 minutes, player still open). */
+    val resumeOnHeadphones: Boolean = true,
+    /** Offer to play on a USB-C / HDMI screen when one is connected. */
+    val secondScreen: Boolean = true,
 ) {
     companion object { val SEEK_STEPS = listOf(5, 10, 15, 30) }
 }
@@ -169,6 +173,8 @@ class SettingsRepository(private val context: Context) {
     private val autoNextKey = bool("player_auto_next")
     private val immersiveKey = bool("player_immersive")
     private val pipLeaveKey = bool("player_pip_leave")
+    private val headphoneKey = bool("player_headphone_resume")
+    private val secondScreenKey = bool("player_second_screen")
     private val statsKey = bool("player_stats")
     private val colorKey = stringPreferencesKey("player_color")
     private fun bookmarksKey(file: String) = stringPreferencesKey("bookmarks_" + file.hashCode())
@@ -216,6 +222,8 @@ class SettingsRepository(private val context: Context) {
                 autoNext = p[autoNextKey] ?: false,
                 immersive = p[immersiveKey] ?: false,
                 pipOnLeave = p[pipLeaveKey] ?: true,
+                resumeOnHeadphones = p[headphoneKey] ?: true,
+                secondScreen = p[secondScreenKey] ?: true,
                 statsOverlay = p[statsKey] ?: false,
                 color = p[colorKey] ?: "",
             ),
@@ -228,7 +236,7 @@ class SettingsRepository(private val context: Context) {
             it[twoFingerKey] = pp.twoFingerPause; it[threeFingerKey] = pp.threeFingerSubtitles; it[brightVolKey] = pp.brightnessVolume
             it[rememberSpeedKey] = pp.rememberSpeed; it[softwareKey] = pp.softwareDecoder; it[pictureKey] = pp.pictureMode
             it[controlsKey] = pp.controls; it[autoNextKey] = pp.autoNext
-            it[immersiveKey] = pp.immersive; it[pipLeaveKey] = pp.pipOnLeave; it[statsKey] = pp.statsOverlay; it[colorKey] = pp.color
+            it[immersiveKey] = pp.immersive; it[pipLeaveKey] = pp.pipOnLeave; it[headphoneKey] = pp.resumeOnHeadphones; it[secondScreenKey] = pp.secondScreen; it[statsKey] = pp.statsOverlay; it[colorKey] = pp.color
         }
     }
 

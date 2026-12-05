@@ -291,7 +291,18 @@ fun DetailsContent(
                 else -> {
                     val t = d.title
                     item("head") {
-                        Column(Modifier.padding(horizontal = s.screen)) {
+                        // Wide screens (tablets): the title, buttons and story on the left, the people beside them.
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val split = maxWidth >= SPLIT_MIN_WIDTH
+                            val ex = state.extras
+                            val crew = if (ex != null && ex.crew.isNotEmpty()) {
+                                // One box per person, with all their jobs ("Director · Writer").
+                                ex.crew.groupBy { it.id }.values.map { jobs -> CrewItem(jobs.mapNotNull { it.role }.distinct().joinToString(" · "), jobs.first().name, jobs.first().id) }
+                            } else {
+                                d.directors.map { CrewItem("Director", it, null) } + d.writers.take(4).map { CrewItem("Writer", it, null) }
+                            } + if (ex == null || ex.cast.isEmpty()) d.cast.take(6).map { CrewItem("Starring", it, null) } else emptyList()
+                        Row(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.section)) {
+                        Column(if (split) Modifier.weight(1.2f) else Modifier.fillMaxWidth()) {
                             HeroLogo(t)
                             Spacer(Modifier.height(14.dp))
                             // Cinemeta's score is IMDb's; TMDB's comes from the extras (or the title itself for TMDB-only ids).
@@ -369,17 +380,13 @@ fun DetailsContent(
                                     t.genres.forEach { g -> Pill(g, onClick = { onGenre(t.type, g) }) }
                                 }
                             }
-                            val ex = state.extras
-                            val crew = if (ex != null && ex.crew.isNotEmpty()) {
-                                // One box per person, with all their jobs ("Director · Writer").
-                                ex.crew.groupBy { it.id }.values.map { jobs -> CrewItem(jobs.mapNotNull { it.role }.distinct().joinToString(" · "), jobs.first().name, jobs.first().id) }
-                            } else {
-                                d.directors.map { CrewItem("Director", it, null) } + d.writers.take(4).map { CrewItem("Writer", it, null) }
-                            } + if (ex == null || ex.cast.isEmpty()) d.cast.take(6).map { CrewItem("Starring", it, null) } else emptyList()
-                            if (crew.isNotEmpty()) {
+                            if (crew.isNotEmpty() && !split) {
                                 Spacer(Modifier.height(20.dp))
                                 CrewGrid(crew, onPerson)
                             }
+                        }
+                        if (split && crew.isNotEmpty()) Column(Modifier.weight(1f).padding(top = 8.dp)) { CrewGrid(crew, onPerson) }
+                        }
                         }
                     }
                     val ex = state.extras
@@ -409,6 +416,9 @@ fun DetailsContent(
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
     }
 }
+
+/** Content width from which the title page puts the cast and crew beside the story. */
+private val SPLIT_MIN_WIDTH = 760.dp
 
 @Composable
 private fun Backdrop(title: Title?, sharedKey: String?) {

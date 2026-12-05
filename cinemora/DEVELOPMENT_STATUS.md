@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.6.0 (Phases 13 and 14: network folders and servers; speed and battery)._
+_Last updated: v1.7.0 (Phase 15: Android foundation for Cinemora Connect)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 173, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 184, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,23 @@ _Last updated: v1.6.0 (Phases 13 and 14: network folders and servers; speed and 
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.7.0: Phase 15, Android foundation
+First phase of the device plan (see DEVICE_COMPATIBILITY.md).
+- **Media session (new).** The player had none, so Bluetooth/earbud buttons, lock-screen and notification controls and watches had nothing to talk to. A small `PlaybackService` (Media3 `MediaSessionService`) now exposes the open player:
+  - controls in the notification shade and on the lock screen, with the show and episode as title and subtitle (no artwork: the player isn't given the poster);
+  - Bluetooth, earbud and wired-headset buttons;
+  - Wear OS / Galaxy Watch media controls, which mirror the phone's media notification (no watch app);
+  - Next/Previous skip forward/back by the seek step (video has no tracks);
+  - **Play is ignored while the player isn't on screen** (or in PiP). The video still pauses when the screen locks, as before, and a watch or earbud press can't start it playing as sound only behind a locked phone. Pause always works;
+  - the service exists only while the player is open and is stopped before the player is released. Android doesn't require the notification permission for media sessions.
+- **Headphones.** Unplugging already paused (Media3). New: if the same pause is followed by headphones coming back within 10 minutes, the player is still on screen and nothing was pressed in between, playback carries on after 0.7 s (time for Bluetooth to take the route). Setting: Settings → Player → "Resume when headphones reconnect" (on).
+- **Second screen (USB-C / HDMI).** Android mirrors the phone by default. Now, when a presentation screen is connected, a pill offers "Play on <screen> ›" for 10 s, and Tools → Second screen switches either way. The video (and subtitles, in your style) goes full screen there through Android's Presentation API; the phone shows "Playing on <screen>" with all the controls. If the screen is unplugged, the picture comes back to the phone. PiP is skipped while playing on the screen; Frame Explorer captures from the screen. Setting: "Offer a connected screen" (on). The video still pauses if you leave the app, as before.
+- **Tablets.** Screens 720 dp and wider use a side rail instead of the bottom bar. On title pages 760 dp and wider, the cast and crew sit beside the story and buttons. Grids already adapt to width (since 0.8).
+- **This device (Settings).** Name and kind (phone/tablet/TV), the screen's HDR formats, video formats with a hardware decoder, PiP and connected screen, as Android reports them. Read in the background when Settings opens.
+- **Groundwork, not a feature yet:** `core/connect/PlaybackSession` (what's playing: content id, position, speed, audio/subtitle language, device, time) with encoding and the ownership rule for later handoff and sync. It has no URL, header or login field by design. Nothing sends it yet; Phases 18–19 will. A random device id is created for the same purpose.
+
+**Not yet tested on a device:** all of Phase 15. In particular the notification and lock-screen controls on Samsung One UI, Galaxy Watch and Wear OS controls, real Bluetooth reconnects, and USB-C/HDMI output (which needs a phone with DisplayPort over USB-C, such as Galaxy S-series with DeX).
 
 ## v1.6.0: Phases 13 and 14
 **Phase 14: speed and battery**
@@ -198,7 +215,7 @@ _Last updated: v1.6.0 (Phases 13 and 14: network folders and servers; speed and 
 **Not yet tested on a device**: Trakt with a real account (needs your app keys), and backup/restore through the phone's file picker.
 
 ## Player phases
-All planned phases (through 14) are done. Next work comes from device feedback.
+Phases 1–15 are done. Proposed next (each waits for "Build"): 16 Android TV / Google TV / Fire TV, 17 Chromecast, 18 phone as remote and Screen Handoff, 19 continuity sync. See DEVICE_COMPATIBILITY.md.
 
 These are left out on purpose for battery and network reasons: audio while scrubbing, slow-motion scrub preview, automatic scene analysis.
 

@@ -63,6 +63,11 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 12 | Player: Expert mode, playback info and stats overlay, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions | Done (1.5.0) |
 | 13 | Network folders and servers: resume from the server's position (Jellyfin, Emby, Plex), SMB share list, several SMB and WebDAV folders | Done (1.6.0) |
 | 14 | Speed and battery pass: faster launch (lazy start-up, cached Keystore reads, startup profile), quicker first frame, fewer player wake-ups, screen sleeps when paused | Done (1.6.0) |
+| 15 | Android foundation: media session (notification, lock screen, Bluetooth, Wear OS controls), headphone resume, USB-C/HDMI second screen, tablet side rail and title-page split, This device profile, playback session model | Done (1.7.0) |
+| 16 | Android TV, Google TV, Fire TV: 10-foot interface, D-pad focus, TV player, launcher banner | Proposed |
+| 17 | Google Cast (Chromecast) with mini and full controllers | Proposed |
+| 18 | Phone as remote and Screen Handoff between Cinemora devices (pairing code, encrypted, local network only) | Proposed |
+| 19 | Continuity sync between paired devices; optional encrypted sync file in your own WebDAV folder | Proposed |
 
 ## Technical risks
 

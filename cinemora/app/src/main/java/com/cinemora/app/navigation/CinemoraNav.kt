@@ -25,6 +25,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Home
@@ -145,10 +150,15 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
     val context = LocalContext.current
     val play: (Playable) -> Unit = { PlayerActivity.start(context, it) }
 
+    // Tablets and wide screens get a side rail instead of the bottom bar, so posters use the full height.
+    val rail = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= RAIL_MIN_WIDTH_DP
+    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    if (rail && showBar) SideRail(route, nav)
     Scaffold(
+        modifier = Modifier.weight(1f),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0.dp),
-        bottomBar = { if (showBar) BottomBar(route, nav) },
+        bottomBar = { if (showBar && !rail) BottomBar(route, nav) },
     ) { scaffoldPadding ->
         val padding = if (showBar) scaffoldPadding else WindowInsets.navigationBars.asPaddingValues()
         SharedTransitionLayout {
@@ -220,6 +230,9 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val mdbConnected by container.mdbList.connected.collectAsStateWithLifecycle()
                 val osConnected by container.openSubtitles.connected.collectAsStateWithLifecycle()
                 val addons by container.addons.addons.collectAsStateWithLifecycle(emptyList())
+                val device by androidx.compose.runtime.produceState<com.cinemora.app.core.connect.DeviceProfile?>(null) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.cinemora.app.core.connect.DeviceProfile.read(context) }
+                }
                 SettingsContent(
                     state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary,
                     vm::clearHistory, diagnostic, vm::testImages, vm::dismissDiagnostic,
@@ -259,6 +272,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onRestore = { uri -> vm.restoreFrom(resolver, uri) },
                     backupMessage = backupMessage,
                     onDismissBackupMessage = vm::dismissBackupMessage,
+                    device = device,
                 )
             }
             screen("details/{type}/{id}") { e ->
@@ -403,6 +417,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
         }
         }
     }
+    }
 }
 
 /**
@@ -445,6 +460,41 @@ private fun switchTab(nav: NavHostController, tab: Tab) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/** Width from which the tabs move to a side rail (tablets, foldables open, landscape tablets). */
+const val RAIL_MIN_WIDTH_DP = 720
+
+/** The tab bar as a slim side rail for wide screens: same icons and accent, a marker beside the selected tab. */
+@Composable
+internal fun SideRail(route: String?, nav: NavHostController) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxHeight().background(c.background)) {
+        Column(
+            Modifier.fillMaxHeight().width(88.dp)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Start + androidx.compose.foundation.layout.WindowInsetsSides.Vertical)),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            Tab.entries.forEach { tab ->
+                val selected = route == tab.route
+                val tint by animateColorAsState(if (selected) c.primary else c.onSurfaceVariant, tween(180), label = "rail")
+                Row(
+                    Modifier.fillMaxWidth().height(64.dp)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = androidx.compose.ui.semantics.Role.Tab) { if (!selected) switchTab(nav, tab) }
+                        .semantics { this.selected = selected },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val h by animateDpAsState(if (selected) 18.dp else 0.dp, tween(220), label = "railMarker")
+                    Box(Modifier.size(2.dp, h).clip(CircleShape).background(c.primary))
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = tint, modifier = Modifier.size(24.dp))
+                        Text(tab.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp), color = tint, modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
+            }
+        }
+        androidx.compose.material3.VerticalDivider(color = c.outline.copy(alpha = 0.45f), thickness = 0.5.dp)
     }
 }
 
