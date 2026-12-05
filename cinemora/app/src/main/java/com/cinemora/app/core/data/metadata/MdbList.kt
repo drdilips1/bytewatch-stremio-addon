@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -37,6 +38,9 @@ class MdbList(
     private val http: OkHttpClient,
     private val secrets: SecretStore,
     private val base: String = "https://api.mdblist.com",
+    /** Where scores are kept between launches (one small file per title), or null for memory only. */
+    private val dir: java.io.File? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val _connected = MutableStateFlow(secrets.get(K_KEY) != null)
@@ -61,9 +65,22 @@ class MdbList(
     suspend fun ratings(type: TitleType, imdbId: String): List<ExternalRating> {
         val k = "$type:$imdbId"
         synchronized(cache) { cache[k] }?.let { return it }
+        // Scores change slowly: a copy from the last 7 days shows instantly, with no request.
+        val file = dir?.let { java.io.File(it, "${type.key}_$imdbId.json") }
+        if (file != null) withContext(Dispatchers.IO) {
+            if (file.exists() && clock() - file.lastModified() < STORE_MS) runCatching { parse(json.parseToJsonElement(file.readText()).jsonObject) }.getOrNull() else null
+        }?.takeIf { it.isNotEmpty() }?.let { list -> synchronized(cache) { cache[k] = list }; return list }
         val root = get("imdb/${if (type == TitleType.Movie) "movie" else "show"}/$imdbId")
         val list = parse(root)
         synchronized(cache) { cache[k] = list }
+        if (file != null && list.isNotEmpty()) withContext(Dispatchers.IO) {
+            runCatching {
+                file.parentFile?.mkdirs()
+                // Only the scores are kept, never the request (which carries the key).
+                file.writeText(kotlinx.serialization.json.buildJsonObject { put("ratings", root["ratings"] ?: kotlinx.serialization.json.JsonArray(emptyList())) }.toString())
+                file.setLastModified(clock())
+            }
+        }
         return list
     }
 
@@ -92,6 +109,7 @@ class MdbList(
 
     companion object {
         private const val K_KEY = "mdblist_key"
+        private const val STORE_MS = 7 * 24 * 3_600_000L
 
         fun parse(root: JsonObject): List<ExternalRating> {
             val arr = root["ratings"] as? JsonArray ?: return emptyList()

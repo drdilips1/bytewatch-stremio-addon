@@ -50,7 +50,7 @@ class AppContainer(context: Context) {
     val debrid = DebridRegistry(listOf(realDebrid, torBox, allDebrid, premiumize))
     /** Optional: only used once the user adds their own TMDB key. */
     val tmdb = Tmdb(http, secrets)
-    val mdbList = com.cinemora.app.core.data.metadata.MdbList(http, secrets)
+    val mdbList = com.cinemora.app.core.data.metadata.MdbList(http, secrets, dir = context.cacheDir.resolve("ratings"))
     val playlists = com.cinemora.app.core.data.sources.PlaylistRepository(http, secrets)
     val jellyfin = com.cinemora.app.core.data.sources.Jellyfin(http, secrets, version)
     val emby = com.cinemora.app.core.data.sources.Jellyfin(http, secrets, version, com.cinemora.app.core.data.sources.MediaServerKind.Emby)
@@ -76,6 +76,8 @@ class CinemoraApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Covers Cinemeta's image server lacks come from TMDB when the user has added a key.
+        com.cinemora.app.core.design.components.ArtworkFallback.resolver = { id, kind -> container.tmdb.artworkFor(id, kind) }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)

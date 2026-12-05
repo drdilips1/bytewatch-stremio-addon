@@ -193,7 +193,7 @@ fun BrowseContent(
         derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 9 }
     }
     LaunchedEffect(nearEnd, state.items.size) { if (nearEnd && state.items.isNotEmpty()) onLoadMore() }
-    PrefetchPosters(state.items)
+    PrefetchPosters(state.items) { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(s.poster - 14.dp),
@@ -230,17 +230,14 @@ fun BrowseContent(
  * so they're usually ready by the time they scroll into view.
  */
 @Composable
-fun PrefetchPosters(items: List<Title>) {
+fun PrefetchPosters(items: List<Title>, lastVisible: () -> Int) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var done by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(items.size) {
-        if (items.size < done) done = 0
-        val loader = coil3.SingletonImageLoader.get(context)
-        items.drop(done).forEach { t ->
-            com.cinemora.app.core.design.components.ImageUrls.sized(t.poster, com.cinemora.app.core.design.components.ImageUrls.POSTER)?.let {
-                loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).build())
-            }
-        }
-        done = items.size
+    // Follows the scroll: only the dozen covers after the last one on screen, three at a time.
+    val upTo by remember { derivedStateOf { lastVisible() / 6 } }
+    LaunchedEffect(items.size, upTo) {
+        kotlinx.coroutines.delay(300) // let the covers on screen start first
+        com.cinemora.app.core.design.components.ArtworkPrefetch.fetch(
+            context, com.cinemora.app.core.design.components.ArtworkPrefetch.nextPosters(items, lastVisible()),
+        )
     }
 }

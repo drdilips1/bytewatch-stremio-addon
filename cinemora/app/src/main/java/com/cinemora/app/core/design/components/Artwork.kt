@@ -47,9 +47,12 @@ fun Artwork(
     requestWidth: Int = 0,
 ) {
     var shown by remember(url) { mutableStateOf(false) }
-    // A failed image is tried again a couple of times (flaky mobile data), then the placeholder stays.
+    // A failed image keeps being retried, waiting longer each time, for as long as it is on screen.
+    // If Cinemeta's server has none, another source (TMDB, with the user's key) is asked once.
     var attempt by remember(url) { mutableStateOf(0) }
-    val model = remember(url, requestWidth) { ImageUrls.sized(url, requestWidth) }
+    var alternative by remember(url) { mutableStateOf<String?>(null) }
+    var askedAlternative by remember(url) { mutableStateOf(false) }
+    val model = remember(url, requestWidth, alternative) { ImageUrls.sized(alternative ?: url, requestWidth) }
     val retry = remember(url) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(280), label = "artwork")
     Box(modifier.background(placeholderBrush(fallbackText)), contentAlignment = Alignment.Center) {
@@ -73,12 +76,19 @@ fun Artwork(
                 onSuccess = { shown = true },
                 onError = { e ->
                     Log.w("Artwork", "Image failed: $model", e.result.throwable)
-                    if (attempt < 2) retry.value = true
+                    retry.value = true
                 },
             )
         }
         LaunchedEffect(retry.value) {
-            if (retry.value) { kotlinx.coroutines.delay(1500L * (attempt + 1)); retry.value = false; attempt++ }
+            if (!retry.value) return@LaunchedEffect
+            if (!askedAlternative && alternative == null && ArtworkFallback.parse(url) != null) {
+                askedAlternative = true
+                ArtworkFallback.alternative(url)?.let { alternative = it; retry.value = false; return@LaunchedEffect }
+            }
+            kotlinx.coroutines.delay(ArtworkFallback.backoffMs(attempt))
+            retry.value = false
+            attempt++
         }
     }
 }

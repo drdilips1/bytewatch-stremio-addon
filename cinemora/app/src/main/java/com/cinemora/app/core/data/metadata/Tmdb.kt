@@ -78,6 +78,7 @@ class Tmdb(
     val isConnected: Boolean get() = _connected.value
     private val imdbCache = HashMap<String, Int>()
     private val ratingCache = HashMap<String, Double?>()
+    private val artCache = HashMap<String, Pair<String?, String?>>()
 
     /** Checks the key with TMDB before saving it. */
     suspend fun connect(key: String) {
@@ -96,10 +97,24 @@ class Tmdb(
         val root = get("find/$imdbId", "external_source" to "imdb_id")
         val list = root.arr(if (type == TitleType.Movie) "movie_results" else "tv_results")
         val first = list.firstOrNull() as? JsonObject
-        synchronized(imdbCache) { ratingCache["$type:$imdbId"] = first?.ratingOrNull() }
+        synchronized(imdbCache) {
+            ratingCache["$type:$imdbId"] = first?.ratingOrNull()
+            artCache["$type:$imdbId"] = img(first?.str("poster_path"), "w500") to img(first?.str("backdrop_path"), "w1280")
+        }
         val id = first?.int("id") ?: return null
         synchronized(imdbCache) { imdbCache["$type:$imdbId"] = id }
         return id
+    }
+
+    /** TMDB's poster or backdrop for an IMDb id (movie first, then series), for covers Cinemeta has none of. */
+    suspend fun artworkFor(imdbId: String, kind: String): String? {
+        if (!isConnected) return null
+        for (t in listOf(TitleType.Movie, TitleType.Series)) {
+            synchronized(imdbCache) { artCache["$t:$imdbId"] } ?: runCatching { findByImdb(t, imdbId) }
+            val art = synchronized(imdbCache) { artCache["$t:$imdbId"] } ?: continue
+            (if (kind == "background") art.second else art.first)?.let { return it }
+        }
+        return null
     }
 
     /** TMDB's audience score (0–10) for an IMDb id, for cards Cinemeta left without a rating. */

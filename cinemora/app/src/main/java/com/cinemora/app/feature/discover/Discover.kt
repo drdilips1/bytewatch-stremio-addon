@@ -263,7 +263,7 @@ fun DiscoverContent(
     val grid = rememberLazyGridState()
     val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 9 } }
     LaunchedEffect(nearEnd, results.items.size, searching) { if (!searching && nearEnd && results.items.isNotEmpty()) onLoadMore() }
-    PrefetchPosters(results.items)
+    PrefetchPosters(results.items) { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(s.poster - 14.dp),

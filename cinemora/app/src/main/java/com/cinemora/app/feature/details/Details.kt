@@ -159,24 +159,35 @@ class DetailsViewModel(
     fun load() {
         loaded.value = DetailsState(loading = true)
         viewModelScope.launch {
+            // Ratings don't wait for the details: with an IMDb id they're asked at the same moment.
+            var ratings: List<ExternalRating>? = null
+            val early = if (resolvedId.value.startsWith("tt")) launch {
+                ratings = fetchRatings()
+                if (!loaded.value.loading) loaded.value = loaded.value.copy(ratings = ratings.orEmpty())
+            } else null
             val details = try {
                 fetch()
             } catch (e: Exception) {
+                early?.cancel()
                 loaded.value = DetailsState(loading = false, error = e.message ?: "Network error"); return@launch
             }
-            loaded.value = DetailsState(loading = false, details = details)
+            loaded.value = DetailsState(loading = false, details = details, ratings = ratings.orEmpty())
             coroutineScope {
-                launch { loadRatings() }
+                if (early == null) launch { loadRatings() }
                 loadExtras(details)
             }
         }
     }
 
     private suspend fun loadRatings() {
-        val api = mdbList?.takeIf { it.isConnected } ?: return
-        val rid = resolvedId.value.takeIf { it.startsWith("tt") } ?: return
-        val list = runCatching { api.ratings(type, rid) }.getOrDefault(emptyList())
+        val list = fetchRatings() ?: return
         loaded.value = loaded.value.copy(ratings = list)
+    }
+
+    private suspend fun fetchRatings(): List<ExternalRating>? {
+        val api = mdbList?.takeIf { it.isConnected } ?: return null
+        val rid = resolvedId.value.takeIf { it.startsWith("tt") } ?: return null
+        return runCatching { api.ratings(type, rid) }.getOrDefault(emptyList())
     }
 
     /** Cinemeta knows IMDb ids; titles from add-on catalogs (e.g. kitsu:…) get details from the add-on itself. */

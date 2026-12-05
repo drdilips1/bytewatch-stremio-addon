@@ -31,8 +31,14 @@ object Http {
      */
     fun imageClient(base: OkHttpClient): OkHttpClient = base.newBuilder()
         .cache(null)
-        .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 24 })
+        // Fewer parallel downloads per host finish each visible cover sooner on a phone connection.
+        .dispatcher(Dispatcher().apply { maxRequests = 24; maxRequestsPerHost = IMAGE_PER_HOST })
+        // A stalled cover is noticed and retried quickly instead of hanging for 20 s.
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
         .build()
+
+    const val IMAGE_PER_HOST = 8
 
     /** For the Settings diagnostic: follows a URL by hand and reports every hop. */
     suspend fun probe(client: OkHttpClient, url: String): String = withContext(Dispatchers.IO) {

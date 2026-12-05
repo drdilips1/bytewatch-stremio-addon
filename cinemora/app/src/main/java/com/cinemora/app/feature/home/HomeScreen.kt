@@ -195,10 +195,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
 private fun PrefetchArtwork(f: HomeFeeds) {
     val context = LocalContext.current
     LaunchedEffect(f.featured, f.trendingMovies, f.trendingSeries, f.newReleases, f.topRated) {
-        val loader = SingletonImageLoader.get(context)
-        val urls = f.featured.mapNotNull { it.background } + listOfNotNull(f.tonightsPick?.background) +
-            listOf(f.trendingMovies, f.trendingSeries, f.newReleases, f.topRated).flatMap { row -> row.take(10).mapNotNull { it.poster } }
-        urls.distinct().forEach { loader.enqueue(ImageRequest.Builder(context).data(it).build()) }
+        // After a short pause, so what's on screen loads first; a few at a time, sized exactly as shown.
+        kotlinx.coroutines.delay(400)
+        val backdrops = f.featured.drop(1).take(4).mapNotNull { com.cinemora.app.core.design.components.ImageUrls.sized(it.background, com.cinemora.app.core.design.components.ImageUrls.BACKDROP) }
+        val posters = listOf(f.trendingMovies, f.trendingSeries, f.newReleases, f.topRated)
+            .flatMap { row -> com.cinemora.app.core.design.components.ArtworkPrefetch.nextPosters(row, -1, ahead = 6) }
+        com.cinemora.app.core.design.components.ArtworkPrefetch.fetch(context, (backdrops + posters).distinct())
     }
 }
 
@@ -264,7 +266,7 @@ private fun HeroPage(
     Box(Modifier.fillMaxSize()) {
         // The artwork melts at the bottom into the glowing page; a light veil keeps the text legible.
         Box(Modifier.fillMaxSize().fadeOutBottom(0.45f)) {
-            Artwork(title.background, title.name, Modifier.fillMaxSize(), showFallbackText = false)
+            Artwork(title.background, title.name, Modifier.fillMaxSize(), showFallbackText = false, requestWidth = com.cinemora.app.core.design.components.ImageUrls.BACKDROP)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.2f to Color.Transparent)))
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to fadeTo.copy(alpha = 0.55f))))
