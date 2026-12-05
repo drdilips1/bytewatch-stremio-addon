@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="PlayerTime">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">#FFF1EEE7</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+    <style name="PlayerAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+    </style>
+    <style name="PlayerActionLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:textColor">#E6F1EEE7</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="android:maxLines">1</item>
+    </style>
+</resources>

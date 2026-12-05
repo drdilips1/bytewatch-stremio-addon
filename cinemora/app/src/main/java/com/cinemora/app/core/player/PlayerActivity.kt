@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Something the player can open. Sources resolve to this; the player never knows about them. */
@@ -83,6 +84,8 @@ data class Playable(
     val note: String? = null,
     /** Opened from a title's streams, so the player can offer "Sources" to switch file. */
     val canSwitch: Boolean = false,
+    /** Exact place to start (a refetched link resumes where the old one stopped); null uses saved progress. */
+    val startMs: Long? = null,
 )
 
 /**
@@ -119,6 +122,36 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     /** Shows and episodes share a delay: "Show · S1 E2" → "Show". */
     private val delayKey by lazy { playable.title.substringBefore(" · ").trim() }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
+
+    // ---------- Phase 9: everyday control ----------
+    private var prefs = com.cinemora.app.core.data.settings.PlayerPrefs()
+    private lateinit var gestures: GestureLayer
+    private lateinit var speedLabel: TextView
+    private lateinit var fitLabel: TextView
+    private lateinit var remaining: TextView
+    private var showTotal = false
+    private var speed = 1f
+    private var boostFrom = -1f
+    private val seekHistory = SeekHistory()
+    private var seekDragStart = -1L
+    private var seekDragOffset = 0L
+    private var scrubFrom = -1L
+    private var picture = PictureMode.Fit
+    private var customScale = 1f
+    private var panX = 0f
+    private var panY = 0f
+    private var retries = 0
+    private var softwareDecoder = false
+    private val seekStepMs get() = prefs.seekStepSec * 1000L
+    private val contentFrame by lazy { playerView.findViewById<androidx.media3.ui.AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame) }
+    private val retry = Runnable { player?.let { if (it.playerError != null) it.prepare() } }
+    private val progressTick = object : Runnable {
+        override fun run() { updateTimes(); if (controlsShowing) handler.postDelayed(this, 500) }
+    }
+    private val network = object : android.net.ConnectivityManager.NetworkCallback() {
+        // Back online: try straight away instead of waiting for the next retry.
+        override fun onAvailable(n: android.net.Network) { handler.post { if (player?.playerError != null) { handler.removeCallbacks(retry); retry.run() } } }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val saveTick = object : Runnable {
@@ -162,6 +195,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             nextLabel = intent.getStringExtra(EXTRA_NEXT),
             note = intent.getStringExtra(EXTRA_NOTE),
             canSwitch = intent.getBooleanExtra(EXTRA_SWITCH, false),
+            startMs = intent.getLongExtra(EXTRA_START, -1).takeIf { it >= 0 },
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -177,13 +211,22 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             container.settings.settings.map { it.subtitles }.distinctUntilChanged().collect { subtitleStyle = it; applySubtitleStyle(it) }
         }
         lifecycleScope.launch {
+            container.settings.settings.map { it.player }.distinctUntilChanged().collect { applyPlayerPrefs(it) }
+        }
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
+        lifecycleScope.launch {
             val prefs = container.settings.settings.first()
             applySubtitleStyle(prefs.subtitles)
             audioLanguages = prefs.audioLanguages
             autoSubtitles = prefs.autoSubtitles
+            applyPlayerPrefs(prefs.player)
+            softwareDecoder = prefs.player.softwareDecoder
+            // Custom framing belongs to one video; a new one starts from Fit.
+            picture = PictureMode.parse(prefs.player.pictureMode).takeIf { it != PictureMode.Custom } ?: PictureMode.Fit
+            speed = if (prefs.player.rememberSpeed) container.settings.speed(delayKey) else 1f
             subtitleDelay.us = container.settings.subtitleDelay(delayKey) * 1000
             val saved = container.playback.get(playable.key)
-            val start = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
+            val start = playable.startMs ?: saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
             startPlayback(start)
             // Intro markers from the user's own server, when it has them; asked once, after playback has started.
             intro = container.sources.intro(playable.key)?.takeIf { it.last - it.first in 5_000..600_000 }
@@ -208,14 +251,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val titleFont: Typeface? by lazy { runCatching { ResourcesCompat.getFont(this, R.font.dm_serif_display) }.getOrNull() }
 
     private fun buildViews(): View {
-        playerView = PlayerView(this).apply {
-            setBackgroundColor(Color.BLACK)
-            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-            setShowSubtitleButton(true)
-            setShowNextButton(false)
-            setShowPreviousButton(false)
-            keepScreenOn = true
-        }
+        playerView = (layoutInflater.inflate(R.layout.cinemora_player, null) as PlayerView).apply { keepScreenOn = true }
+        bindControls()
         // "Show · S1 E2 · Episode" reads as a serif heading with a quieter line under it.
         val heading = playable.title.substringBefore(" · ")
         val subline = playable.title.substringAfter(" · ", "").ifEmpty { null }
@@ -258,9 +295,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
             addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
             if (playable.canSwitch) addView(iconButton(R.drawable.ic_sources, "Sources") { openSources() }, roundSlot(this))
-            addView(iconButton(R.drawable.ic_audio, "Audio track") { showAudioMenu(it) }, roundSlot(this))
-            addView(iconButton(R.drawable.ic_subtitles, "Subtitles") { showSubtitleMenu(it) }, roundSlot(this))
-            addView(iconButton(R.drawable.ic_lock, "Lock screen") { lock() }, roundSlot(this))
         }
         // Keep the top bar clear of the camera cutout and status bar area.
         ViewCompat.setOnApplyWindowInsetsListener(topBar) { v, insets ->
@@ -271,8 +305,10 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             controlsShowing = v == View.VISIBLE
             topBar.visibility = if (isLocked) View.GONE else v
+            handler.removeCallbacks(progressTick)
+            if (controlsShowing) handler.post(progressTick)
         })
-        val gestures = GestureLayer(this, this).apply {
+        gestures = GestureLayer(this, this).apply {
             addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(topBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         }
@@ -307,13 +343,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setPadding(dp(22), dp(13), dp(22), dp(13))
             background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFD6BD91.toInt()) }
             visibility = View.GONE
-            setOnClickListener { intro?.let { r -> player?.seekTo(r.last) }; visibility = View.GONE }
-        }
-        playerView.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
-            setPlayedColor(0xFFD6BD91.toInt())
-            setScrubberColor(0xFFF1EEE7.toInt())
-            setBufferedColor(0x66F1EEE7)
-            setUnplayedColor(0x33F1EEE7)
+            setOnClickListener { intro?.let { r -> player?.let { p -> seekHistory.record(p.currentPosition, r.last); p.seekTo(r.last) } }; visibility = View.GONE }
         }
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -375,6 +405,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     }
 
     private fun startPlayback(startMs: Long) {
+        handler.removeCallbacks(saveTick); handler.removeCallbacks(nextTick); handler.removeCallbacks(retry)
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(Http.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
@@ -386,7 +417,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         val data: androidx.media3.datasource.DataSource.Factory =
             if (playable.uri.startsWith("smb://")) com.cinemora.app.core.data.sources.SmbDataSource.Factory(container.smb)
             else DefaultDataSource.Factory(this, http)
-        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay))
+        val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay, softwareDecoder))
             .setMediaSourceFactory(DefaultMediaSourceFactory(data))
             // A deeper buffer than the default rides out slow patches on debrid and server streams. Memory stays
             // capped by the default byte limit, so big REMUX files simply buffer fewer seconds.
@@ -397,8 +428,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             )
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
-            .setSeekBackIncrementMs(10_000)
-            .setSeekForwardIncrementMs(10_000)
+            .setSeekBackIncrementMs(seekStepMs)
+            .setSeekForwardIncrementMs(seekStepMs)
             .build()
         // Start with the preferred audio language (e.g. English, else the Hindi dub); the audio menu can still switch.
         if (audioLanguages.isNotEmpty()) {
@@ -414,15 +445,18 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         player = exo
         playerView.player = exo
+        exo.setPlaybackSpeed(speed)
         exo.addListener(object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { handler.post { applyPicture() } }
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY && retries > 0) { retries = 0; flashNote("Back on") }
                 if (state == Player.STATE_READY && !reportedStart) { reportedStart = true; report(com.cinemora.app.core.data.sources.PlaybackEvent.Start) }
                 if (state == Player.STATE_ENDED) { ended = true; save(); finish() }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (reportedStart && !isPlaying && !ended) report(com.cinemora.app.core.data.sources.PlaybackEvent.Pause)
             }
-            override fun onPlayerError(error: PlaybackException) = showError(error)
+            override fun onPlayerError(error: PlaybackException) = handleError(error)
 
             // A video track that no decoder can handle would otherwise play as sound only.
             override fun onTracksChanged(tracks: Tracks) {
@@ -462,7 +496,10 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             MimeTypes.VIDEO_VP9 -> "VP9"; MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"; else -> f.sampleMimeType?.substringAfter('/')?.uppercase()
         }
         val mbps = f.bitrate.takeIf { it > 0 }?.let { "%.0f Mbps".format(it / 1_000_000.0) }
-        val playing = "playing " + listOfNotNull(res, codec, mbps).joinToString(" ")
+        val hdr = when (f.colorInfo?.colorTransfer) {
+            C.COLOR_TRANSFER_ST2084 -> "HDR"; C.COLOR_TRANSFER_HLG -> "HLG"; else -> null
+        }.takeIf { f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION }
+        val playing = "playing " + listOfNotNull(res, hdr, codec, mbps).joinToString(" ")
         streamLine.text = listOfNotNull(playable.note?.takeIf { it.isNotEmpty() }, playing).joinToString("  ·  ")
         streamLine.visibility = View.VISIBLE
     }
@@ -662,12 +699,13 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     override fun onDoubleTap(forward: Boolean) {
         val exo = player ?: return
-        val step = if (forward) 10_000L else -10_000L
+        val step = if (forward) seekStepMs else -seekStepMs
         // Repeated double-taps add up while the label is still showing.
         seekTotal = if (indicator.visibility == View.VISIBLE && (seekTotal > 0) == forward && seekTotal != 0L) seekTotal + step else step
         val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
         exo.seekTo(PlayerMath.seekTarget(exo.currentPosition, step, duration))
         showIndicator(PlayerMath.seekLabel(seekTotal), keepSeek = true)
+        if (abs(seekTotal) >= 15_000 && abs(seekTotal) - abs(step) < 15_000) seekHistory.record(exo.currentPosition - seekTotal + step, exo.currentPosition)
     }
 
     override fun onBrightness(delta: Float) {
@@ -689,6 +727,323 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     }
 
     override fun onGestureEnd() { volume = -1f }
+
+    override fun onSeekDrag(dxFraction: Float) {
+        val exo = player ?: return
+        val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        if (seekDragStart < 0) seekDragStart = exo.currentPosition
+        seekDragOffset = SwipeSeek.offset(dxFraction, duration)
+        val target = SwipeSeek.target(seekDragStart, seekDragOffset, duration)
+        indicator.text = SwipeSeek.label(target - seekDragStart) + "   " + formatTime(target) + if (duration > 0) " / " + formatTime(duration) else ""
+        indicator.visibility = View.VISIBLE
+        handler.removeCallbacks(hideIndicator)
+    }
+
+    override fun onSeekCommit() {
+        val exo = player
+        if (exo != null && seekDragStart >= 0 && seekDragOffset != 0L) {
+            val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+            val target = SwipeSeek.target(seekDragStart, seekDragOffset, duration)
+            seekHistory.record(seekDragStart, target)
+            exo.seekTo(target)
+        }
+        seekDragStart = -1; seekDragOffset = 0
+        handler.removeCallbacks(hideIndicator)
+        handler.postDelayed(hideIndicator, 600)
+    }
+
+    override fun onHold(start: Boolean) {
+        val exo = player ?: return
+        if (start && exo.isPlaying) {
+            boostFrom = exo.playbackParameters.speed
+            exo.setPlaybackSpeed(Speed.BOOST)
+            indicator.text = "${Speed.label(Speed.BOOST)}  ››"
+            indicator.visibility = View.VISIBLE
+            handler.removeCallbacks(hideIndicator)
+        } else if (!start && boostFrom > 0) {
+            exo.setPlaybackSpeed(boostFrom)
+            boostFrom = -1f
+            handler.post(hideIndicator)
+        }
+    }
+
+    override fun onPinch(scaleFactor: Float, panX: Float, panY: Float) {
+        if (picture != PictureMode.Custom) {
+            customScale = contentFrame.scaleX.takeIf { it > 0 } ?: 1f
+            if (picture == PictureMode.Fill || picture == PictureMode.Stretch) { customScale = 1f }
+            this.panX = 0f; this.panY = 0f
+            picture = PictureMode.Custom
+            applyPicture()
+        }
+        customScale = (customScale * scaleFactor).coerceIn(1f, PictureMode.MAX_SCALE)
+        this.panX += panX; this.panY += panY
+        applyPicture()
+        showIndicator("Zoom ${(customScale * 100).roundToInt()}%")
+    }
+
+    override fun onPinchEnd() {
+        // Pinched back to the normal size: that's just Fit.
+        if (picture == PictureMode.Custom && customScale < 1.03f) setPicture(PictureMode.Fit, announce = false)
+        updateFitLabel()
+    }
+
+    override fun onTwoFingerTap() {
+        val exo = player ?: return
+        if (exo.isPlaying) { exo.pause(); showIndicator("Paused") } else { exo.play(); showIndicator("Playing") }
+    }
+
+    override fun onThreeFingerTap() {
+        val exo = player ?: return
+        val texts = exo.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        if (texts.isEmpty()) { showIndicator("No subtitles in this video"); return }
+        val on = texts.any { it.isSelected } && !exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+        val b = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, on)
+        if (!on && texts.none { it.isSelected }) {
+            // Nothing chosen yet: take the first in the user's languages, else the first one.
+            val g = texts.firstOrNull { g -> audioLanguages.any { g.getTrackFormat(0).language?.startsWith(it) == true } } ?: texts.first()
+            b.setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0))
+        }
+        exo.trackSelectionParameters = b.build()
+        showIndicator(if (on) "Subtitles off" else "Subtitles on")
+    }
+
+    // ---------- Cinema Mode controls ----------
+
+    private fun applyPlayerPrefs(pp: com.cinemora.app.core.data.settings.PlayerPrefs) {
+        val stepChanged = pp.seekStepSec != prefs.seekStepSec
+        prefs = pp
+        if (::gestures.isInitialized) gestures.config = GestureLayer.Config(
+            swipeSeek = pp.swipeSeek, holdBoost = pp.holdBoost, pinchZoom = pp.pinchZoom,
+            twoFingerTap = pp.twoFingerPause, threeFingerTap = pp.threeFingerSubtitles, brightnessVolume = pp.brightnessVolume,
+        )
+        if (stepChanged) updateStepDescriptions()
+    }
+
+    private fun updateStepDescriptions() {
+        if (!::playerView.isInitialized) return
+        playerView.findViewById<View>(R.id.cin_rew)?.contentDescription = "Back ${prefs.seekStepSec} seconds"
+        playerView.findViewById<View>(R.id.cin_ffwd)?.contentDescription = "Forward ${prefs.seekStepSec} seconds"
+    }
+
+    private fun bindControls() {
+        val v = playerView
+        fun action(id: Int, onClick: (View) -> Unit) = v.findViewById<View>(id).setOnClickListener(onClick)
+        speedLabel = v.findViewById(R.id.cin_speed_label)
+        fitLabel = v.findViewById(R.id.cin_fit_label)
+        remaining = v.findViewById(R.id.cin_remaining)
+        action(R.id.cin_rew) { seekBy(-seekStepMs) }
+        action(R.id.cin_ffwd) { seekBy(seekStepMs) }
+        action(R.id.cin_speed) { showSpeedDialog() }
+        action(R.id.cin_subs) { showSubtitleMenu(it) }
+        action(R.id.cin_audio) { showAudioMenu(it) }
+        action(R.id.cin_fit) { setPicture(PictureMode.cycle[(PictureMode.cycle.indexOf(picture) + 1) % PictureMode.cycle.size]) }
+        v.findViewById<View>(R.id.cin_fit).setOnLongClickListener { showPictureDialog(); true }
+        val pip = packageManager.hasSystemFeature("android.software.picture_in_picture")
+        v.findViewById<View>(R.id.cin_pip).visibility = if (pip) View.VISIBLE else View.GONE
+        action(R.id.cin_pip) { runCatching { enterPictureInPictureMode(pipParams()) } }
+        action(R.id.cin_lock) { lock() }
+        action(R.id.cin_tools) { showTools() }
+        remaining.setOnClickListener { showTotal = !showTotal; updateTimes() }
+        v.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+            override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubFrom = player?.currentPosition ?: -1 }
+            override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {}
+            override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) {
+                if (!canceled && scrubFrom >= 0) seekHistory.record(scrubFrom, position)
+                scrubFrom = -1
+            }
+        })
+        updateStepDescriptions()
+        speedLabel.text = Speed.label(speed)
+        updateFitLabel()
+    }
+
+    private fun seekBy(delta: Long) {
+        val exo = player ?: return
+        val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        exo.seekTo(PlayerMath.seekTarget(exo.currentPosition, delta, duration))
+        updateTimes()
+    }
+
+    /** "−42:10" (or the total, after a tap on it). */
+    private fun updateTimes() {
+        val p = player ?: return
+        val d = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: run { remaining.text = ""; return }
+        remaining.text = if (showTotal) formatTime(d) else "−" + formatTime((d - p.currentPosition).coerceAtLeast(0))
+    }
+
+    private fun setSpeed(value: Float) {
+        speed = Speed.clamp(value)
+        boostFrom = -1f
+        player?.setPlaybackSpeed(speed)
+        speedLabel.text = Speed.label(speed)
+        if (prefs.rememberSpeed) { val k = delayKey; val sp = speed; container.appScope.launch { container.settings.setSpeed(k, sp) } }
+    }
+
+    /** Presets for the usual speeds, and a fine slider in 0.05× steps; the pitch stays natural. */
+    private fun showSpeedDialog() {
+        val label = TextView(this).apply { textSize = 26f; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(4)) }
+        val steps = ((Speed.MAX - Speed.MIN) / Speed.STEP).roundToInt()
+        val bar = android.widget.SeekBar(this).apply { max = steps }
+        fun show() { label.text = Speed.label(speed); bar.progress = ((speed - Speed.MIN) / Speed.STEP).roundToInt() }
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) { setSpeed(Speed.MIN + progress * Speed.STEP); label.text = Speed.label(speed) }
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
+        })
+        val presets = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            Speed.presets.forEach { sp ->
+                addView(TextView(this@PlayerActivity).apply {
+                    text = Speed.label(sp).removeSuffix("×")
+                    textSize = 14f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    background = context.getDrawable(R.drawable.player_pill)?.mutate()?.apply { setTint(0x22808080) }
+                    contentDescription = "Speed ${Speed.label(sp)}"
+                    setOnClickListener { setSpeed(sp); show() }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(2); marginEnd = dp(2) })
+            }
+        }
+        val fine = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(android.widget.Button(this@PlayerActivity).apply { text = "−"; contentDescription = "Slower"; setOnClickListener { setSpeed(speed - Speed.STEP); show() } })
+            addView(bar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(android.widget.Button(this@PlayerActivity).apply { text = "+"; contentDescription = "Faster"; setOnClickListener { setSpeed(speed + Speed.STEP); show() } })
+        }
+        val hint = TextView(this).apply {
+            textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.GRAY); setPadding(0, dp(6), 0, 0)
+            text = if (prefs.rememberSpeed) "Kept for ${delayKey.ifEmpty { "this video" }}" else "This video only (Settings → Player → Remember speed)"
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), 0)
+            addView(label); addView(presets); addView(fine); addView(hint)
+        }
+        show()
+        AlertDialog.Builder(this).setTitle("Speed").setView(body)
+            .setPositiveButton("Done", null)
+            .setNeutralButton("Normal") { _, _ -> setSpeed(1f) }
+            .show()
+    }
+
+    private fun updateFitLabel() { if (::fitLabel.isInitialized) fitLabel.text = picture.label.substringBefore(" size") }
+
+    private fun setPicture(mode: PictureMode, announce: Boolean = true) {
+        picture = mode
+        if (mode != PictureMode.Custom) { customScale = 1f; panX = 0f; panY = 0f }
+        applyPicture()
+        updateFitLabel()
+        if (announce) showIndicator(mode.label)
+        if (mode != PictureMode.Custom) container.appScope.launch { container.settings.setPictureMode(mode.name) }
+    }
+
+    private fun showPictureDialog() {
+        val modes = PictureMode.entries.filter { it != PictureMode.Custom || picture == PictureMode.Custom }
+        AlertDialog.Builder(this).setTitle("Picture")
+            .setSingleChoiceItems(modes.map { "${it.label}  ·  ${it.line}" }.toTypedArray(), modes.indexOf(picture)) { d, i -> setPicture(modes[i]); d.dismiss() }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    /** Lays the picture out for [picture]: resize mode, a forced shape, and scale/position for zooms. */
+    private fun applyPicture() {
+        val frame = contentFrame ?: return
+        val size = player?.videoSize
+        val natural = if (size != null && size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 0f
+        playerView.resizeMode = when (picture) {
+            PictureMode.Fill -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            PictureMode.Stretch -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+        when (picture) {
+            PictureMode.Wide -> frame.setAspectRatio(16f / 9f)
+            PictureMode.Classic -> frame.setAspectRatio(4f / 3f)
+            else -> if (natural > 0) frame.setAspectRatio(natural)
+        }
+        frame.post {
+            val scale = when (picture) {
+                PictureMode.Zoom -> PictureMode.ZOOM_SCALE
+                PictureMode.Custom -> customScale
+                // One video pixel per screen pixel; may be smaller or larger than the screen.
+                PictureMode.Original -> if (size != null && size.width > 0 && frame.width > 0) (size.width.toFloat() / frame.width).coerceIn(0.1f, PictureMode.MAX_SCALE) else 1f
+                else -> 1f
+            }
+            frame.scaleX = scale; frame.scaleY = scale
+            if (picture == PictureMode.Custom) {
+                // Keep the picture covering its frame: pan only as far as the zoom allows.
+                val maxX = (frame.width * (scale - 1f) / 2f).coerceAtLeast(0f)
+                val maxY = (frame.height * (scale - 1f) / 2f).coerceAtLeast(0f)
+                panX = panX.coerceIn(-maxX, maxX); panY = panY.coerceIn(-maxY, maxY)
+                frame.translationX = panX; frame.translationY = panY
+            } else { frame.translationX = 0f; frame.translationY = 0f }
+        }
+    }
+
+    /** One tap from the controls: speed, picture, the places visited in this video, and the decoder. */
+    private fun showTools() {
+        val history = seekHistory.positions
+        val items = listOf(
+            "Speed  ·  ${Speed.label(speed)}",
+            "Picture  ·  ${picture.label}",
+            "Seek history  ·  " + if (history.isEmpty()) "nothing yet" else "${history.size} place${if (history.size == 1) "" else "s"}",
+            "Decoder  ·  " + if (softwareDecoder) "Software" else "Hardware (recommended)",
+        )
+        AlertDialog.Builder(this).setTitle("Cinema Tools")
+            .setItems(items.toTypedArray()) { _, i ->
+                when (i) {
+                    0 -> showSpeedDialog()
+                    1 -> showPictureDialog()
+                    2 -> showSeekHistory()
+                    3 -> showDecoderDialog()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showSeekHistory() {
+        val list = seekHistory.positions
+        if (list.isEmpty()) { flashNote("Jumps of 15 seconds or more are listed here"); return }
+        AlertDialog.Builder(this).setTitle("Go back to")
+            .setItems(list.map { formatTime(it) }.toTypedArray()) { _, i ->
+                player?.let { p -> seekHistory.record(p.currentPosition, list[i]); p.seekTo(list[i]) }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showDecoderDialog() {
+        val options = arrayOf("Hardware  ·  smooth and light on battery", "Software  ·  for files the hardware shows wrongly")
+        AlertDialog.Builder(this).setTitle("Decoder")
+            .setSingleChoiceItems(options, if (softwareDecoder) 1 else 0) { d, i ->
+                d.dismiss()
+                val sw = i == 1
+                if (sw != softwareDecoder) switchDecoder(sw)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    /** Rebuilds the player with the other decoder order, at the same position. */
+    private fun switchDecoder(software: Boolean) {
+        softwareDecoder = software
+        container.appScope.launch { container.settings.setSoftwareDecoder(software) }
+        restartPlayer()
+        flashNote(if (software) "Software decoder" else "Hardware decoder")
+    }
+
+    private fun restartPlayer() {
+        val p = player ?: return
+        val position = p.currentPosition
+        save()
+        playerView.player = null
+        p.release()
+        player = null
+        noPictureShown = false
+        startPlayback(position)
+    }
 
     private fun showIndicator(text: String, keepSeek: Boolean = false) {
         if (!keepSeek) seekTotal = 0
@@ -763,15 +1118,50 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
     }
 
-    private fun showError(error: PlaybackException) {
+    /**
+     * Connection drops retry by themselves (and at once when the network returns); an expired link goes back
+     * to the source for a fresh one and resumes at the same second; anything else is explained plainly.
+     */
+    private fun handleError(error: PlaybackException) {
         if (isFinishing) return
-        AlertDialog.Builder(this)
-            .setTitle("Can’t play this")
-            .setMessage("${error.errorCodeName}\n\n${error.cause?.message ?: error.message.orEmpty()}")
-            .setPositiveButton("Close") { _, _ -> finish() }
-            .setNeutralButton("Other player") { _, _ -> openExternally() }
+        val problem = PlayerErrors.describe(error)
+        if (problem.transient) {
+            val wait = PlayerErrors.retryDelayMs(retries)
+            if (wait != null) {
+                retries++
+                indicator.text = "${problem.title} · trying again"
+                indicator.visibility = View.VISIBLE
+                handler.removeCallbacks(hideIndicator)
+                handler.postDelayed(hideIndicator, wait)
+                handler.removeCallbacks(retry)
+                handler.postDelayed(retry, wait)
+                return
+            }
+        }
+        if (problem.relink && playable.canSwitch) {
+            val position = player?.currentPosition ?: 0L
+            save()
+            setResult(RESULT_RELINK, Intent().putExtra(EXTRA_POSITION, position))
+            finish()
+            return
+        }
+        showProblem(problem)
+    }
+
+    private fun showProblem(problem: PlaybackProblem) {
+        val decoder = problem.title.startsWith("This phone can't decode")
+        val b = AlertDialog.Builder(this)
+            .setTitle(problem.title)
+            .setMessage(problem.message)
+            .setNegativeButton("Close") { _, _ -> finish() }
             .setCancelable(false)
-            .show()
+        when {
+            decoder -> b.setPositiveButton(if (softwareDecoder) "Hardware decoder" else "Software decoder") { _, _ -> switchDecoder(!softwareDecoder) }
+            else -> b.setPositiveButton("Try again") { _, _ -> retries = 0; player?.prepare() }
+        }
+        if (playable.canSwitch) b.setNeutralButton("Other source") { _, _ -> openSources() }
+        else b.setNeutralButton("Other player") { _, _ -> openExternally() }
+        b.show()
     }
 
     private fun showNoPicture(format: String) {
@@ -835,6 +1225,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(network) }
         save()
         if (reportedStart) report(com.cinemora.app.core.data.sources.PlaybackEvent.Stop)
         player?.release()
@@ -852,6 +1243,10 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         private const val EXTRA_NEXT = "next"
         private const val EXTRA_NOTE = "note"
         private const val EXTRA_SWITCH = "switch"
+        private const val EXTRA_START = "start"
+        /** Result when the link stopped working: the app fetches a fresh one and resumes at [EXTRA_POSITION]. */
+        const val RESULT_RELINK = 4
+        const val EXTRA_POSITION = "position"
         /** Result when the user chose "Next episode". */
         const val RESULT_NEXT = 2
         const val RESULT_SOURCES = 3
@@ -866,6 +1261,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                     .putStringArrayListExtra(EXTRA_SUBS, ArrayList(p.subtitles.flatMap { listOf(it.first, it.second.orEmpty()) }))
                     .putExtra(EXTRA_NEXT, p.nextLabel)
                     .putExtra(EXTRA_NOTE, p.note).putExtra(EXTRA_SWITCH, p.canSwitch)
+                    .apply { p.startMs?.let { putExtra(EXTRA_START, it) } }
 
         fun formatTime(ms: Long): String {
             val s = ms / 1000

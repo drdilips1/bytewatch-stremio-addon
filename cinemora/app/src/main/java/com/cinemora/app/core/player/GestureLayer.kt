@@ -2,15 +2,20 @@ package com.cinemora.app.core.player
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.widget.FrameLayout
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * Wraps the player and handles touch while the controls are hidden (or the screen is locked):
- * tap shows the controls, double-tap on the left/right seeks, vertical swipes on the left/right half
- * change brightness/volume. While the controls are showing, touches go to the controls as normal.
+ * tap shows the controls, double-tap left/right seeks, a sideways swipe scrubs, holding plays at 2×,
+ * vertical swipes on the left/right half change brightness/volume, pinch zooms and pans the picture,
+ * a two-finger tap pauses and a three-finger tap turns subtitles on or off. Each can be switched off in
+ * Settings → Player. While the controls are showing, touches go to the controls as normal.
  */
 @SuppressLint("ViewConstructor")
 class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(context) {
@@ -23,11 +28,43 @@ class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(co
         fun onBrightness(delta: Float)
         fun onVolume(delta: Float)
         fun onGestureEnd()
+        /** [dxFraction] is the whole swipe so far, as a fraction of the width (negative = back). */
+        fun onSeekDrag(dxFraction: Float)
+        fun onSeekCommit()
+        fun onHold(start: Boolean)
+        fun onPinch(scaleFactor: Float, panX: Float, panY: Float)
+        fun onPinchEnd()
+        fun onTwoFingerTap()
+        fun onThreeFingerTap()
     }
 
-    private enum class Mode { None, Brightness, Volume, Ignored }
+    /** Which gestures are on (from Settings → Player). Tap and double-tap are always on. */
+    data class Config(
+        val swipeSeek: Boolean = true,
+        val holdBoost: Boolean = true,
+        val pinchZoom: Boolean = true,
+        val twoFingerTap: Boolean = true,
+        val threeFingerTap: Boolean = true,
+        val brightnessVolume: Boolean = true,
+    )
+
+    var config = Config()
+        set(value) { field = value; detector.setIsLongpressEnabled(value.holdBoost) }
+
+    private enum class Mode { None, Brightness, Volume, Seek, Ignored }
     private var mode = Mode.None
     private var intercepting = false
+    private var holding = false
+
+    // Multi-finger state for one touch sequence.
+    private var maxPointers = 0
+    private var downAt = 0L
+    private var multiMoved = false
+    private var pinching = false
+    private var lastFocusX = 0f
+    private var lastFocusY = 0f
+    private val startX = FloatArray(4)
+    private val startY = FloatArray(4)
 
     private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
@@ -36,38 +73,103 @@ class GestureLayer(context: Context, private val cb: Callbacks) : FrameLayout(co
             if (!cb.locked()) cb.onDoubleTap(forward = e.x > width / 2f)
             return true
         }
+        override fun onLongPress(e: MotionEvent) {
+            if (cb.locked() || !config.holdBoost || maxPointers > 1 || mode != Mode.None) return
+            holding = true
+            cb.onHold(true)
+        }
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
-            if (cb.locked() || e1 == null || height == 0) return false
+            if (cb.locked() || e1 == null || height == 0 || width == 0 || maxPointers > 1 || holding) return false
             if (mode == Mode.None) {
                 val totalX = abs(e2.x - e1.x)
                 val totalY = abs(e2.y - e1.y)
-                if (totalX < 12 && totalY < 12) return false
-                // Swipes starting at the very top or bottom edge belong to the system bars.
-                val edge = e1.y < height * 0.08f || e1.y > height * 0.92f
+                if (totalX < 16 && totalY < 16) return false
+                // Swipes starting at the very edges belong to the system bars and back gesture.
+                val edgeY = e1.y < height * 0.08f || e1.y > height * 0.92f
+                val edgeX = e1.x < width * 0.04f || e1.x > width * 0.96f
                 mode = when {
-                    edge || totalX > totalY -> Mode.Ignored
+                    edgeY || edgeX -> Mode.Ignored
+                    totalX > totalY -> if (config.swipeSeek) Mode.Seek else Mode.Ignored
+                    !config.brightnessVolume -> Mode.Ignored
                     e1.x < width / 2f -> Mode.Brightness
                     else -> Mode.Volume
                 }
             }
-            val delta = dy / height * 1.4f
             when (mode) {
-                Mode.Brightness -> cb.onBrightness(delta)
-                Mode.Volume -> cb.onVolume(delta)
+                Mode.Brightness -> cb.onBrightness(dy / height * 1.4f)
+                Mode.Volume -> cb.onVolume(dy / height * 1.4f)
+                Mode.Seek -> cb.onSeekDrag((e2.x - e1.x) / width)
                 else -> Unit
             }
             return true
         }
     })
 
+    private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
+            if (!config.pinchZoom || cb.locked()) return false
+            lastFocusX = d.focusX; lastFocusY = d.focusY
+            return true
+        }
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            val panX = d.focusX - lastFocusX
+            val panY = d.focusY - lastFocusY
+            lastFocusX = d.focusX; lastFocusY = d.focusY
+            if (!pinching && abs(d.scaleFactor - 1f) < 0.01f && hypot(panX, panY) < 2f) return false
+            pinching = true
+            multiMoved = true
+            cb.onPinch(d.scaleFactor, panX, panY)
+            return true
+        }
+    }).apply { isQuickScaleEnabled = false }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) intercepting = cb.locked() || !cb.controlsVisible()
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            intercepting = cb.locked() || !cb.controlsVisible()
+            maxPointers = 1; multiMoved = false; pinching = false; downAt = SystemClock.uptimeMillis()
+        }
         if (!intercepting) return super.dispatchTouchEvent(ev)
-        detector.onTouchEvent(ev)
+
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (maxPointers == 1) {
+                    // A second finger: this is a pinch or multi-finger tap, not a swipe or tap.
+                    val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                    detector.onTouchEvent(cancel); cancel.recycle()
+                    endSingle()
+                }
+                maxPointers = maxOf(maxPointers, ev.pointerCount)
+                for (i in 0 until minOf(ev.pointerCount, 4)) { startX[i] = ev.getX(i); startY[i] = ev.getY(i) }
+            }
+            MotionEvent.ACTION_MOVE -> if (maxPointers > 1) {
+                val slop = 24 * resources.displayMetrics.density
+                for (i in 0 until minOf(ev.pointerCount, 4)) if (hypot(ev.getX(i) - startX[i], ev.getY(i) - startY[i]) > slop) multiMoved = true
+            }
+        }
+
+        if (maxPointers > 1) scale.onTouchEvent(ev) else detector.onTouchEvent(ev)
+
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
-            if (mode == Mode.Brightness || mode == Mode.Volume) cb.onGestureEnd()
+            if (maxPointers > 1) {
+                if (pinching) cb.onPinchEnd()
+                val quick = SystemClock.uptimeMillis() - downAt < 350
+                if (ev.actionMasked == MotionEvent.ACTION_UP && quick && !multiMoved && !cb.locked()) {
+                    if (maxPointers == 2 && config.twoFingerTap) cb.onTwoFingerTap()
+                    if (maxPointers == 3 && config.threeFingerTap) cb.onThreeFingerTap()
+                }
+            } else endSingle(commit = ev.actionMasked == MotionEvent.ACTION_UP)
             mode = Mode.None
         }
         return true
+    }
+
+    private fun endSingle(commit: Boolean = false) {
+        when (mode) {
+            Mode.Brightness, Mode.Volume -> cb.onGestureEnd()
+            Mode.Seek -> if (commit) cb.onSeekCommit() else cb.onSeekDrag(0f).also { cb.onSeekCommit() }
+            else -> Unit
+        }
+        if (holding) { holding = false; cb.onHold(false) }
+        mode = Mode.None
     }
 }

@@ -66,10 +66,30 @@ class DolbyVisionFallbackRenderer(
     }
 }
 
-/** Default renderers, with the video renderer swapped for [DolbyVisionFallbackRenderer]. */
+/**
+ * Default renderers, with the video renderer swapped for [DolbyVisionFallbackRenderer]. The bundled FFmpeg
+ * audio decoder is used when the phone has no decoder for a sound format (TrueHD, DTS and others), and
+ * [preferSoftware] puts software decoders first (Cinema Tools → Decoder), for files a phone's hardware
+ * decoder shows wrongly.
+ */
 @UnstableApi
-class CinemoraRenderersFactory(context: Context, private val subtitleDelay: SubtitleDelay = SubtitleDelay()) : DefaultRenderersFactory(context) {
-    init { setEnableDecoderFallback(true) }
+class CinemoraRenderersFactory(
+    context: Context,
+    private val subtitleDelay: SubtitleDelay = SubtitleDelay(),
+    preferSoftware: Boolean = false,
+) : DefaultRenderersFactory(context) {
+    init {
+        setEnableDecoderFallback(true)
+        setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON)
+        if (preferSoftware) setMediaCodecSelector(softwareFirst)
+    }
+
+    companion object {
+        /** The phone's decoders, software ones first; hardware stays as a fallback. */
+        val softwareFirst = MediaCodecSelector { mime, secure, tunneling ->
+            MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling).sortedBy { if (it.softwareOnly) 0 else 1 }
+        }
+    }
 
     override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper, extensionRendererMode: Int, out: ArrayList<Renderer>) {
         val built = ArrayList<Renderer>()

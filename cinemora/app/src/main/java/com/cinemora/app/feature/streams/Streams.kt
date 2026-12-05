@@ -353,8 +353,36 @@ class StreamsViewModel(
         }
     }
 
+    /** The stream last handed to the player, so an expired link can be fetched again. */
+    private var lastPlayed: Pair<String, AddonStream>? = null
+    private var lastRelink = 0L
+    private var resumeAt: Pair<String, Long>? = null
+
+    /**
+     * The player's link stopped working (expired debrid link): ask the same source for a fresh one and
+     * resume at [positionMs]. If that happened moments ago too, the source is refusing: show the list.
+     */
+    fun relink(target: StreamTarget, positionMs: Long, now: Long = System.currentTimeMillis()) {
+        val last = lastPlayed?.takeIf { it.first == target.videoId }?.second
+        attach(target)
+        if (last == null || now - lastRelink < 120_000) {
+            viewModelScope.launch {
+                _state.value = _state.value.copy(notice = "The link stopped working. Pick a stream to carry on.")
+                _events.send(StreamEvent.ShowList)
+            }
+            return
+        }
+        lastRelink = now
+        resumeAt = target.videoId to positionMs
+        _state.value = _state.value.copy(starting = target.videoId)
+        pick(last, quiet = true, note = null)
+    }
+
     private fun play(target: StreamTarget, stream: AddonStream, url: String, note: String? = null) {
         _state.value = _state.value.copy(starting = null)
+        lastPlayed = target.videoId to stream
+        val start = resumeAt?.takeIf { it.first == target.videoId }?.second
+        resumeAt = null
         viewModelScope.launch {
             _events.send(
                 StreamEvent.Play(
@@ -364,6 +392,7 @@ class StreamsViewModel(
                         nextLabel = target.next()?.episode?.let { (s, e) -> "S$s E$e" },
                         note = note ?: StreamPicker.describe(StreamInfo.parse(stream.name, stream.description, stream.filename), stream.addonName),
                         canSwitch = true,
+                        startMs = start,
                     )
                 )
             )

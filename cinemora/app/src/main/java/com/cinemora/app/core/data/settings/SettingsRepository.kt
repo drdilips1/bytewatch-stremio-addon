@@ -50,7 +50,28 @@ data class AppSettings(
     val audioLanguages: List<String> = listOf("en", "hi"),
     /** Turn on subtitles in the preferred languages when a video has them. */
     val autoSubtitles: Boolean = false,
+    val player: PlayerPrefs = PlayerPrefs(),
 )
+
+/** Player behaviour the user can change (Settings → Player). */
+data class PlayerPrefs(
+    /** Double-tap and button seek, in seconds: 5, 10, 15 or 30. */
+    val seekStepSec: Int = 10,
+    val swipeSeek: Boolean = true,
+    val holdBoost: Boolean = true,
+    val pinchZoom: Boolean = true,
+    val twoFingerPause: Boolean = true,
+    val threeFingerSubtitles: Boolean = true,
+    val brightnessVolume: Boolean = true,
+    /** Keep each show's (or film's) speed; off means every video starts at 1×. */
+    val rememberSpeed: Boolean = true,
+    /** Prefer software decoders (slower, but plays some files hardware decoders reject). */
+    val softwareDecoder: Boolean = false,
+    /** Fit, Fill, Zoom, Stretch, 16:9, 4:3, Original size or Custom. */
+    val pictureMode: String = "Fit",
+) {
+    companion object { val SEEK_STEPS = listOf(5, 10, 15, 30) }
+}
 
 private val Context.dataStore by preferencesDataStore("settings")
 
@@ -64,6 +85,18 @@ class SettingsRepository(private val context: Context) {
     private val regionKey = stringPreferencesKey("watch_region")
     private val langKey = stringPreferencesKey("audio_languages")
     private val autoSubKey = androidx.datastore.preferences.core.booleanPreferencesKey("auto_subtitles")
+    private fun bool(name: String) = androidx.datastore.preferences.core.booleanPreferencesKey(name)
+    private val seekStepKey = androidx.datastore.preferences.core.intPreferencesKey("player_seek_step")
+    private val swipeSeekKey = bool("player_swipe_seek")
+    private val holdBoostKey = bool("player_hold_boost")
+    private val pinchKey = bool("player_pinch")
+    private val twoFingerKey = bool("player_two_finger")
+    private val threeFingerKey = bool("player_three_finger")
+    private val brightVolKey = bool("player_bright_vol")
+    private val rememberSpeedKey = bool("player_remember_speed")
+    private val softwareKey = bool("player_software")
+    private val pictureKey = stringPreferencesKey("player_picture")
+    private fun speedKey(show: String) = androidx.datastore.preferences.core.floatPreferencesKey("speed_" + show.trim().lowercase().hashCode())
     private fun delayKey(show: String) = androidx.datastore.preferences.core.longPreferencesKey("sub_delay_" + show.trim().lowercase().hashCode())
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -79,7 +112,35 @@ class SettingsRepository(private val context: Context) {
             watchRegion = p[regionKey],
             audioLanguages = p[langKey]?.split(',')?.filter { it.isNotBlank() }?.ifEmpty { null } ?: listOf("en", "hi"),
             autoSubtitles = p[autoSubKey] ?: false,
+            player = PlayerPrefs(
+                seekStepSec = p[seekStepKey]?.takeIf { it in PlayerPrefs.SEEK_STEPS } ?: 10,
+                swipeSeek = p[swipeSeekKey] ?: true,
+                holdBoost = p[holdBoostKey] ?: true,
+                pinchZoom = p[pinchKey] ?: true,
+                twoFingerPause = p[twoFingerKey] ?: true,
+                threeFingerSubtitles = p[threeFingerKey] ?: true,
+                brightnessVolume = p[brightVolKey] ?: true,
+                rememberSpeed = p[rememberSpeedKey] ?: true,
+                softwareDecoder = p[softwareKey] ?: false,
+                pictureMode = p[pictureKey] ?: "Fit",
+            ),
         )
+    }
+
+    suspend fun setPlayer(pp: PlayerPrefs) {
+        context.dataStore.edit {
+            it[seekStepKey] = pp.seekStepSec; it[swipeSeekKey] = pp.swipeSeek; it[holdBoostKey] = pp.holdBoost; it[pinchKey] = pp.pinchZoom
+            it[twoFingerKey] = pp.twoFingerPause; it[threeFingerKey] = pp.threeFingerSubtitles; it[brightVolKey] = pp.brightnessVolume
+            it[rememberSpeedKey] = pp.rememberSpeed; it[softwareKey] = pp.softwareDecoder; it[pictureKey] = pp.pictureMode
+        }
+    }
+    suspend fun setPictureMode(mode: String) { context.dataStore.edit { it[pictureKey] = mode } }
+    suspend fun setSoftwareDecoder(on: Boolean) { context.dataStore.edit { it[softwareKey] = on } }
+
+    /** Playback speed remembered per show (or film); 1× when none. */
+    suspend fun speed(show: String): Float = context.dataStore.data.first()[speedKey(show)] ?: 1f
+    suspend fun setSpeed(show: String, speed: Float) {
+        context.dataStore.edit { if (speed == 1f) it.remove(speedKey(show)) else it[speedKey(show)] = speed }
     }
 
     suspend fun setAutoSubtitles(on: Boolean) { context.dataStore.edit { it[autoSubKey] = on } }

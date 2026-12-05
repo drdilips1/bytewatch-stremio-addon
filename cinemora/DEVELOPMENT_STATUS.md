@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.1.0 (faster covers and ratings; Phase 8: Trakt sync, backup & restore; player Phases 9–12 planned)._
+_Last updated: v1.2.0 (Phase 9: player everyday control; Phases 10–12 planned)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 127, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 140, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,46 @@ _Last updated: v1.1.0 (faster covers and ratings; Phase 8: Trakt sync, backup & 
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.2.0: Phase 9, player everyday control
+**Cinema Mode layout**
+- Top: title, episode line, and the stream line, which now includes HDR/HLG ("1080p · WEB-DL · TorBox · playing 4K HDR HEVC 18 Mbps"). Sources stays at the top right.
+- Middle: back and forward buttons (by the seek step) around play/pause.
+- Bottom: elapsed time, timeline, remaining time (tap it to show the total), then one row: Speed, Subtitles, Audio, Fit, PiP, Lock, Tools.
+- PiP only shows on phones that support it. Fit cycles Fit → Fill → Zoom → Stretch; long-press it for every mode.
+- The timeline and times refresh only while the controls are showing, to save battery.
+
+**Gestures** (each can be switched off in Settings → Player; tap and double-tap always work)
+- Swipe sideways to seek: a full-width swipe is 90 seconds. The indicator shows the jump and where you'll land, and the seek happens on release (one network request, not dozens).
+- Hold for 2×. Speed goes back when you lift your finger.
+- Pinch to zoom (100–400%) and drag with two fingers to frame the picture. Pinching back to normal returns to Fit.
+- Two-finger tap pauses and plays. Three-finger tap turns subtitles on or off (it picks your language when none is chosen).
+- Brightness and volume swipes as before. Edge swipes are left to the system.
+
+**Speed**
+- Presets from 0.5× to 2×, a fine slider and −/+ in 0.05× steps (0.25× to 3×). Media3 keeps the pitch natural.
+- Remembered per series or film; with Settings → Player → Remember speed off, every episode starts at 1×.
+
+**Seeking**
+- Seek step of 5, 10, 15 or 30 s for double-tap and the buttons.
+- Seek history: jumps of 15 s or more (swipe, double-taps that add up, timeline drags, skip intro) are listed in Cinema Tools → Seek history, newest first, so you can go back.
+
+**Picture modes**
+- Fit, Fill, Zoom, Stretch, 16:9, 4:3, Original size (one video pixel per screen pixel) and Custom (pinch).
+- The chosen mode is remembered for the next video. Custom framing belongs to one video, so the next one starts at Fit.
+
+**Reliability**
+- A dropped connection, a timeout, HTTP 429 or 5xx retries by itself after 2, 4, 8, 16 and 30 s, and straight away when the phone's network comes back. After five tries it asks.
+- An expired link (HTTP 403, 404 or 410, typical of debrid links after a long pause) goes back to the same source for a fresh link and resumes at the same second. If the fresh link fails again within 2 minutes, the source list opens instead of looping.
+- Errors are worded by cause: connection, expired link, sign-in needed, damaged or unsupported file, a format this phone can't decode, sound output refused. Each dialog offers what makes sense: Try again, Software/Hardware decoder (for decoder problems), Other source or Other player, Close.
+
+**Decoders**
+- FFmpeg audio decoder (Jellyfin's Media3 build, ARM only) plays TrueHD, DTS and other sound formats the phone can't. It is used only when the phone has no decoder for the format, so normal playback is unchanged. About 1.4 MB per ARM architecture.
+- Hardware or software decoder: Cinema Tools → Decoder switches at the same position; also in Settings → Player. Hardware stays the default (smooth and light on battery).
+
+**Cinema Tools** (Tools button): speed, picture mode, seek history, decoder.
+
+**Not yet tested on a device**: all of the above. Tested in Robolectric: gestures (swipe-seek, hold, two- and three-finger taps, switching gestures off), the controller layout inflating inside Media3's PlayerView, speed/seek/picture/error logic. Not covered by tests: pinch zoom on a real screen, FFmpeg TrueHD/DTS playback, link refresh with a real debrid account, network-return retry.
 
 ## v1.1.0: faster covers and ratings, Phase 8
 **Covers**
@@ -49,9 +89,8 @@ _Last updated: v1.1.0 (faster covers and ratings; Phase 8: Trakt sync, backup & 
 
 **Not yet tested on a device**: Trakt with a real account (needs your app keys), and backup/restore through the phone's file picker.
 
-## Player phases 9–12 (planned, not started)
+## Player phases 10–12 (planned, not started)
 See the README roadmap. The plan is capability-aware: an option shows only where the phone and the stream support it.
-- **Phase 9**: everyday control.
 - **Phase 10**: subtitle and audio studio.
 - **Phase 11**: navigation and tools.
 - **Phase 12**: expert tools and diagnostics.

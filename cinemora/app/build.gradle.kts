@@ -16,8 +16,8 @@ android {
         applicationId = "com.cinemora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (setting("VERSION_CODE") ?: "18").toInt()
-        versionName = setting("VERSION_NAME") ?: "1.1.0"
+        versionCode = (setting("VERSION_CODE") ?: "19").toInt()
+        versionName = setting("VERSION_NAME") ?: "1.2.0"
     }
 
     val releaseStore = setting("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
@@ -41,6 +41,8 @@ android {
     }
 
     buildFeatures { compose = true }
+    // Phones are ARM; the FFmpeg decoder's x86 builds (emulators only) would add 3 MB.
+    packaging { jniLibs { excludes += listOf("lib/x86/libffmpegJNI.so", "lib/x86_64/libffmpegJNI.so") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -84,6 +86,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-ui:$media3")
+    // FFmpeg audio decoder (TrueHD, DTS, and other sound formats phones lack), built for Media3 by Jellyfin.
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")

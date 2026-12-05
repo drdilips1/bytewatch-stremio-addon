@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,6 +127,7 @@ class SettingsViewModel(
     fun setPreferredDebrid(id: String) { viewModelScope.launch { settings.setPreferredDebrid(id) } }
     fun setSubtitles(st: SubtitleStyle) { viewModelScope.launch { settings.setSubtitleStyle(st) } }
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
+    fun setPlayer(pp: com.cinemora.app.core.data.settings.PlayerPrefs) { viewModelScope.launch { settings.setPlayer(pp) } }
 }
 
 @Composable
@@ -169,6 +171,7 @@ fun SettingsContent(
     onDismissBackupMessage: () -> Unit = {},
     openSubtitlesConnected: Boolean = false,
     onOpenSubtitles: () -> Unit = {},
+    onPlayer: (com.cinemora.app.core.data.settings.PlayerPrefs) -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -263,6 +266,31 @@ fun SettingsContent(
                 }
                 Divider()
                 NavRow("OpenSubtitles", if (openSubtitlesConnected) "Connected · search subtitles from the player" else "Optional: add your own key to search subtitles", onOpenSubtitles)
+            }
+        }
+        item {
+            val pp = state.player
+            SettingsCard("Player") {
+                Label("Seek step")
+                Segmented(
+                    com.cinemora.app.core.data.settings.PlayerPrefs.SEEK_STEPS, pp.seekStepSec, { "$it s" }, { onPlayer(pp.copy(seekStepSec = it)) },
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                Text(
+                    "Double-tap and the back and forward buttons jump this far",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+                Divider()
+                ToggleRow("Swipe sideways to seek", "A full swipe moves 90 seconds", pp.swipeSeek) { onPlayer(pp.copy(swipeSeek = it)) }
+                ToggleRow("Hold for 2× speed", "Plays faster while your finger is down", pp.holdBoost) { onPlayer(pp.copy(holdBoost = it)) }
+                ToggleRow("Brightness and volume swipes", "Swipe up or down on the left or right half", pp.brightnessVolume) { onPlayer(pp.copy(brightnessVolume = it)) }
+                ToggleRow("Pinch to zoom", "Pinch and drag with two fingers to frame the picture", pp.pinchZoom) { onPlayer(pp.copy(pinchZoom = it)) }
+                ToggleRow("Two-finger tap to pause", null, pp.twoFingerPause) { onPlayer(pp.copy(twoFingerPause = it)) }
+                ToggleRow("Three-finger tap for subtitles", "Turns subtitles on or off", pp.threeFingerSubtitles) { onPlayer(pp.copy(threeFingerSubtitles = it)) }
+                Divider()
+                ToggleRow("Remember speed", "Each series or film keeps its speed; off starts every episode at 1×", pp.rememberSpeed) { onPlayer(pp.copy(rememberSpeed = it)) }
+                ToggleRow("Software decoder", "Slower and uses more battery; for files the phone's hardware decoder shows wrongly", pp.softwareDecoder) { onPlayer(pp.copy(softwareDecoder = it)) }
             }
         }
         item {
@@ -423,6 +451,22 @@ private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
     }
 }
 

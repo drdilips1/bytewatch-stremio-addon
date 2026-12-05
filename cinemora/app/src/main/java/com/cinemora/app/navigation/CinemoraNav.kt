@@ -251,6 +251,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onAutoSubtitles = vm::setAutoSubtitles,
                     openSubtitlesConnected = osConnected,
                     onOpenSubtitles = { nav.navigate("opensubtitles") },
+                    onPlayer = vm::setPlayer,
                     traktUser = traktUser,
                     onTrakt = { nav.navigate("trakt") },
                     onBackup = { uri, include -> vm.backupTo(resolver, uri, include) },
@@ -419,6 +420,8 @@ private fun StreamHost(streamsVm: StreamsViewModel, onShowList: () -> Unit) {
             // "Next episode" starts the next one straight away, the same way as Play.
             PlayerActivity.RESULT_NEXT -> target.next()?.let { streamsVm.autoPlay(it) }
             PlayerActivity.RESULT_SOURCES -> { streamsVm.open(target); showList() }
+            // The link expired: a fresh one from the same source, resuming at the same second.
+            PlayerActivity.RESULT_RELINK -> streamsVm.relink(target, r.data?.getLongExtra(PlayerActivity.EXTRA_POSITION, 0L) ?: 0L)
         }
     }
     LaunchedEffect(streamsVm) {

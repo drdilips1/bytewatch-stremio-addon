@@ -24,3 +24,6 @@
 
 # Keep line numbers in crash traces.
 -keepattributes SourceFile,LineNumberTable
+
+# The FFmpeg audio renderer is created by reflection in DefaultRenderersFactory.
+-keep class androidx.media3.decoder.ffmpeg.** { *; }

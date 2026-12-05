@@ -24,6 +24,7 @@ class PlayerGestureTest {
     private var controls = false
     private var locked = false
     private var childTouches = 0
+    private var lastDrag = 0f
     private lateinit var layer: GestureLayer
 
     @Before fun setUp() {
@@ -36,6 +37,13 @@ class PlayerGestureTest {
             override fun onBrightness(delta: Float) { events += if (delta > 0) "bright+" else "bright-" }
             override fun onVolume(delta: Float) { events += if (delta > 0) "vol+" else "vol-" }
             override fun onGestureEnd() { events += "end" }
+            override fun onSeekDrag(dxFraction: Float) { lastDrag = dxFraction; if ("drag" !in events) events += "drag" }
+            override fun onSeekCommit() { events += "commit" }
+            override fun onHold(start: Boolean) { events += if (start) "hold" else "release" }
+            override fun onPinch(scaleFactor: Float, panX: Float, panY: Float) { if ("pinch" !in events) events += "pinch" }
+            override fun onPinchEnd() { events += "pinchEnd" }
+            override fun onTwoFingerTap() { events += "two" }
+            override fun onThreeFingerTap() { events += "three" }
         })
         layer.addView(object : View(ctx) {
             override fun onTouchEvent(event: MotionEvent): Boolean { childTouches++; return true }
@@ -115,6 +123,62 @@ class PlayerGestureTest {
         assertEquals(MimeTypes.TEXT_VTT, PlayerMath.subtitleMime("https://x/sub.vtt?token=1"))
         assertEquals(MimeTypes.TEXT_SSA, PlayerMath.subtitleMime("anime.ASS"))
         assertNull(PlayerMath.subtitleMime("movie.mkv"))
+    }
+
+    private fun multi(action: Int, xs: List<Float>, y: Float, down: Long) {
+        val props = xs.indices.map { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray()
+        val coords = xs.map { x -> MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f } }.toTypedArray()
+        MotionEvent.obtain(down, t, action, xs.size, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0).also { layer.dispatchTouchEvent(it); it.recycle() }
+    }
+
+    /** Fingers land one after another and lift together quickly, without moving. */
+    private fun fingerTap(n: Int) {
+        val down = t
+        val xs = (0 until n).map { 800f + it * 150f }
+        ev(MotionEvent.ACTION_DOWN, xs[0], 500f, down)
+        for (k in 2..n) { t += 10; multi(MotionEvent.ACTION_POINTER_DOWN or ((k - 1) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), xs.take(k), 500f, down) }
+        t += 60
+        for (k in n downTo 2) { multi(MotionEvent.ACTION_POINTER_UP or ((k - 1) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), xs.take(k), 500f, down); t += 5 }
+        ev(MotionEvent.ACTION_UP, xs[0], 500f, down); t += 400
+    }
+
+    @Test fun horizontalSwipeSeeksOnRelease() {
+        val down = t
+        ev(MotionEvent.ACTION_DOWN, 500f, 500f, down)
+        for (i in 1..10) { t += 16; ev(MotionEvent.ACTION_MOVE, 500f + i * 50, 505f, down) }
+        ev(MotionEvent.ACTION_UP, 1000f, 505f, down); settle()
+        assertEquals(listOf("drag", "commit"), events)
+        assertEquals(0.25f, lastDrag, 0.01f)
+    }
+
+    @Test fun swipeSeekCanBeSwitchedOff() {
+        layer.config = GestureLayer.Config(swipeSeek = false, brightnessVolume = false)
+        val down = t
+        ev(MotionEvent.ACTION_DOWN, 500f, 500f, down)
+        for (i in 1..10) { t += 16; ev(MotionEvent.ACTION_MOVE, 500f + i * 50, 505f, down) }
+        ev(MotionEvent.ACTION_UP, 1000f, 505f, down)
+        swipe(300f, 700f, 300f); settle()
+        assertTrue(events.none { it == "drag" || it.startsWith("bright") })
+    }
+
+    @Test fun multiFingerTaps() {
+        fingerTap(2); settle()
+        fingerTap(3); settle()
+        assertEquals(listOf("two", "three"), events)
+        events.clear()
+        layer.config = GestureLayer.Config(twoFingerTap = false)
+        fingerTap(2); settle()
+        assertTrue("two" !in events && "tap" !in events)
+    }
+
+    @Test fun holdBoostsUntilRelease() {
+        t = SystemClock.uptimeMillis()
+        val down = t
+        ev(MotionEvent.ACTION_DOWN, 1000f, 500f, down)
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        t = SystemClock.uptimeMillis()
+        ev(MotionEvent.ACTION_UP, 1000f, 500f, down); settle()
+        assertEquals(listOf("hold", "release"), events)
     }
 
     @Suppress("unused") private val unused = Duration.ZERO to SystemClock.uptimeMillis()
