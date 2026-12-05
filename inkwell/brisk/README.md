@@ -32,3 +32,4 @@ AllDebrid, Premiumize (any or all), a folder on the phone, and a folded Sources 
 - v1.0.19: real names for books saved under a torrent id.
 - v1.0.21: first release since v1.0.10 — everything since (redesign, Dream mode, names, place kept…).
 - v1.0.22 + iPhone: chapter order fixed for unevenly named files, Now playing on the book page and the Continue card.
+- Screen-off playback (5 Dec): asks once to run in the background (BriskPower, added by rebrand.mjs); TorBox parts queued as torbox:// and fetched by the phone's player.
