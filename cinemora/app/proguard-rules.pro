@@ -27,3 +27,6 @@
 
 # The FFmpeg audio renderer is created by reflection in DefaultRenderersFactory.
 -keep class androidx.media3.decoder.ffmpeg.** { *; }
+
+# The video effect pipeline is created by reflection when colour adjustment is on.
+-keep class androidx.media3.effect.** { *; }

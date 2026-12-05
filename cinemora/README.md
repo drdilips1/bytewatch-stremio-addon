@@ -60,7 +60,7 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 9 | Player: everyday control. Cinema Mode layout, full gestures (customisable), speed system with hold-to-boost and per-show memory, seek step and history, picture modes with pinch/pan, automatic recovery and expired-link refresh, FFmpeg audio (TrueHD/DTS), decoder choice | Done (1.2.0) |
 | 10 | Player: subtitle studio (fonts, colours, outline, position, preview), Subtitle Time Machine, per-file/per-show delays; audio studio via Android audio effects (EQ, bass, Dialogue Focus, night mode, loudness, downmix), track memory, skip silence; audio delay after a prototype | Done (1.3.0) |
 | 11 | Player: chapters and skip intro/recap/credits (from server markers), timeline thumbnails (Jellyfin, Plex), frame stepping, A-B repeat, Dream Timer, next-episode countdown (opt-in), Simple/Cinema/Power modes | Done (1.4.0) |
-| 12 | Player: Expert mode, diagnostics panel, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions | Planned |
+| 12 | Player: Expert mode, playback info and stats overlay, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions | Done (1.5.0) |
 
 ## Technical risks
 

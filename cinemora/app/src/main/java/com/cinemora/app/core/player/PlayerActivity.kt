@@ -145,6 +145,42 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         override fun handleOnBackPressed() { panel.back() }
     }
 
+    // ---------- Phase 12: expert tools ----------
+    private val trail = WatchTrail()
+    private var bookmarks: List<Long> = emptyList()
+    /** Where the last session of this video stopped, when it was resumed from there. */
+    private var lastSessionMs: Long? = null
+    private var color = ColorAdjust()
+    /** True while the GPU colour pipeline runs (set up before prepare, so switching it needs a quick restart). */
+    private var effectsRunning = false
+    private var colorBlocked = false
+    private var videoDecoder: String? = null
+    private var audioDecoder: String? = null
+    private var bandwidth = 0L
+    private lateinit var statsView: TextView
+    private val statsTick = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            val showOverlay = prefs.statsOverlay && !isInPictureInPictureMode && player != null
+            statsView.visibility = if (showOverlay) View.VISIBLE else View.GONE
+            if (showOverlay) statsView.text = statsText()
+            val infoOpen = ::panel.isInitialized && panel.current?.title == INFO_TITLE
+            if (infoOpen) panel.refresh()
+            if (showOverlay || infoOpen) handler.postDelayed(this, 1000)
+        }
+    }
+    private val applyColorSoon = Runnable { applyColorLive() }
+    private val pipReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.getIntExtra(PIP_CMD, 0)) {
+                1 -> seekBy(-seekStepMs)
+                2 -> player?.let { if (it.isPlaying) it.pause() else it.play() }
+                3 -> seekBy(seekStepMs)
+            }
+            updatePipActions()
+        }
+    }
+
     // ---------- Phase 11: navigation and tools ----------
     private val ab = AbRepeat()
     private val dream = DreamTimer()
@@ -222,7 +258,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private val handler = Handler(Looper.getMainLooper())
     private val saveTick = object : Runnable {
-        override fun run() { save(); handler.postDelayed(this, 5000) }
+        override fun run() {
+            save()
+            player?.let { if (it.isPlaying) trail.sample(it.currentPosition) }
+            handler.postDelayed(this, 5000)
+        }
     }
     /**
      * The corner pill: "Skip intro / recap / preview" in marked parts, "Next episode" at the credits (or near the end
@@ -299,6 +339,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             container.settings.settings.map { it.audio }.distinctUntilChanged().collect { applySound(it) }
         }
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
+        androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         lifecycleScope.launch {
             val prefs = container.settings.settings.first()
             applySubtitleStyle(prefs.subtitles)
@@ -315,8 +356,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             val fileDelay = container.settings.fileSubtitleDelay(playable.key)
             delayForFile = fileDelay != null
             subtitleDelay.us = (fileDelay ?: container.settings.subtitleDelay(delayKey)) * 1000
+            color = ColorAdjust.decode(prefs.player.color)
+            bookmarks = container.settings.bookmarks(playable.key)
             val saved = container.playback.get(playable.key)
             val start = playable.startMs ?: saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
+            lastSessionMs = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs
             startPlayback(start)
             // Markers from the user's own server, when it has them; asked once, after playback has started.
             loadMarkers()
@@ -393,7 +437,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         }
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             controlsShowing = v == View.VISIBLE
-            topBar.visibility = if (isLocked) View.GONE else v
+            topBar.visibility = if (isLocked || prefs.immersive) View.GONE else v
             handler.removeCallbacks(progressTick)
             if (controlsShowing) handler.post(progressTick)
             updateSubtitlePosition()
@@ -466,6 +510,16 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             contentDescription = "A-B repeat. Tap to stop"
             setOnClickListener { ab.clear(); updateAb(); flashNote("A-B repeat off") }
         }
+        statsView = TextView(this).apply {
+            setTextColor(0xFFE8E6E1.toInt())
+            textSize = 10.5f
+            typeface = Typeface.MONOSPACE
+            setLineSpacing(0f, 1.1f)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(0xB3000000.toInt()) }
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         previewImage = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
@@ -494,6 +548,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(gestures, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(statsView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = dp(14); marginStart = dp(14) })
             addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
             addView(abPill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(18) })
             addView(nextRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
@@ -657,6 +712,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); playerView.keepScreenOn = true }
+                updatePipActions()
                 if (reportedStart && !isPlaying && !ended) report(com.cinemora.app.core.data.sources.PlaybackEvent.Pause)
             }
             override fun onPlayerError(error: PlaybackException) = handleError(error)
@@ -664,6 +720,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             // A video track that no decoder can handle would otherwise play as sound only.
             override fun onTracksChanged(tracks: Tracks) {
                 showPlaying(tracks)
+                // The colour pipeline would flatten HDR to SDR: drop it for HDR and Dolby Vision video.
+                val vf = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } }
+                if (effectsRunning && !ColorAdjust.supported(vf)) { colorBlocked = true; handler.post { restartPlayer(); flashNote("Colour is off for HDR video") } }
                 val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
                 if (video.isEmpty() || video.any { it.isSelected } || noPictureShown) return
                 noPictureShown = true
@@ -673,12 +732,20 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 showNoPicture(what)
             }
         })
+        effectsRunning = false
+        if (color.active && !colorBlocked) effectsRunning = runCatching { exo.setVideoEffects(colorEffects()) }.isSuccess
+        exo.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) { videoDecoder = decoderName }
+            override fun onAudioDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) { audioDecoder = decoderName }
+            override fun onBandwidthEstimate(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) { bandwidth = bitrateEstimate }
+        })
         exo.setMediaItem(buildItem(), startMs)
         exo.prepare()
         exo.playWhenReady = true
         playerView.requestFocus()
         val opening = listOfNotNull(playable.note, if (startMs > 0) "Resuming at ${formatTime(startMs)}" else null).joinToString("  ·  ")
-        if (opening.isNotEmpty()) flashNote(opening)
+        if (opening.isNotEmpty() && !prefs.immersive) flashNote(opening)
+        handler.post(statsTick)
         handler.postDelayed(saveTick, 5000)
         handler.post(nextTick)
         if (ab.active) handler.post(abTick)
@@ -774,18 +841,24 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private fun refreshPanelSoon() { handler.postDelayed({ panel.refresh() }, 350) }
 
     private fun toolsPage() = CinemaPanel.Page("Cinema Tools") {
-        val history = seekHistory.positions
+        section("Picture and sound")
         row("Speed", Speed.label(speed), R.drawable.ic_speed) { panel.push(speedPage()) }
         row("Picture", picture.label, R.drawable.ic_fit) { panel.push(picturePage()) }
+        row("Colour", if (colorBlocked) "Off for HDR" else color.summary(), R.drawable.ic_palette) { panel.push(colorPage()) }
         row("Sound", soundSummary(), R.drawable.ic_equalizer) { panel.push(soundPage()) }
         row("Subtitle style", subtitleStyle.let { "${it.size.longLabel} · ${it.color.label}" }, R.drawable.ic_style) { panel.push(subtitleStylePage()) }
+        section("Find your place")
+        row("Time Machine", if (bookmarks.isEmpty()) null else "${bookmarks.size} bookmark" + if (bookmarks.size == 1) "" else "s", R.drawable.ic_history) { panel.push(timeMachinePage()) }
         row("Repeat last line", null, R.drawable.ic_repeat_line, chevron = false) { panel.close(); repeatLine() }
         if (markers.chapters.isNotEmpty()) row("Chapters", markers.chapterAt(player?.currentPosition ?: 0)?.title ?: "${markers.chapters.size}", R.drawable.ic_chapters) { panel.push(chaptersPage()) }
-        row("Sleep timer", timerSummary(), R.drawable.ic_timer) { panel.push(timerPage()) }
         row("A-B repeat", abSummary(), R.drawable.ic_ab) { panel.push(abPage()) }
-        row("Frame by frame", null, R.drawable.ic_frame) { panel.push(framePage()) }
+        row("Frame Explorer", null, R.drawable.ic_frame) { panel.push(framePage()) }
+        section("Viewing")
+        row("Sleep timer", timerSummary(), R.drawable.ic_timer) { panel.push(timerPage()) }
+        toggle("Immersive Cinema Mode", "No title bar, controls hide sooner, no info notes", prefs.immersive) { on -> savePlayerPrefs(prefs.copy(immersive = on)) }
         row("Controls", ControlMode.parse(prefs.controls).label, R.drawable.ic_tools) { panel.push(controlsPage()) }
-        row("Seek history", if (history.isEmpty()) "None yet" else "${history.size}", R.drawable.ic_history) { panel.push(historyPage()) }
+        section("Expert")
+        row(INFO_TITLE, null, R.drawable.ic_stats) { panel.push(infoPage()); handler.post(statsTick) }
         row("Decoder", if (softwareDecoder) "Software" else "Hardware", R.drawable.ic_chip) { panel.push(decoderPage()) }
         note("Gestures and the seek step are in Settings → Player.")
     }
@@ -900,13 +973,221 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         handler.postDelayed({ panel.refresh() }, 200)
     }
 
-    private fun framePage() = CinemaPanel.Page("Frame by frame") {
+    private fun framePage() = CinemaPanel.Page("Frame Explorer") {
         val p = player
-        big(preciseTime(p?.currentPosition ?: 0L))
+        val pos = p?.currentPosition ?: 0L
         val fps = p?.videoFormat?.frameRate?.takeIf { it > 0 }
+        big(preciseTime(pos))
+        note("Frame ${"%,d".format((pos / 1000.0 * (fps ?: 24f)).toLong())} · " + (if (fps != null) "%.3f fps".format(fps) else "24 fps assumed (this file doesn't say)") + " · playback pauses while you step")
         chips(listOf("−10", "−1", "+1", "+10"), -1) { stepFrames(listOf(-10, -1, 1, 10)[it]) }
-        note(if (fps != null) "Moves %.3f fps frames. Playback pauses while you step.".format(fps) else "Moves one frame (24 fps assumed: this file doesn't say). Playback pauses while you step.")
+        markers.thumbnails?.let { view(thumbStrip(pos)) }
+        if (android.os.Build.VERSION.SDK_INT >= 29) row("Save frame", "Pictures/Cinemora", R.drawable.ic_camera, chevron = false) { captureFrame(share = false) }
+        row("Share frame", null, R.drawable.ic_share, chevron = false) { captureFrame(share = true) }
     }
+
+    /** Five of the server's timeline pictures around this moment, 10 s apart; tap one to go there. */
+    private fun thumbStrip(pos: Long): View {
+        val source = markers.thumbnails
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(6), 0, dp(6), 0)
+            for (k in -2..2) {
+                val t = (pos / 10_000 * 10_000 + k * 10_000L).coerceAtLeast(0)
+                val img = android.widget.ImageView(this@PlayerActivity).apply {
+                    scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                    background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(0xFF22242B.toInt()); if (k == 0) setStroke(dp(2), 0xFFD6BD91.toInt()) }
+                    clipToOutline = true
+                    setPadding(if (k == 0) dp(2) else 0, if (k == 0) dp(2) else 0, if (k == 0) dp(2) else 0, if (k == 0) dp(2) else 0)
+                    contentDescription = "Go to ${formatTime(t)}"
+                    setOnClickListener { player?.let { pl -> pl.pause(); pl.seekTo(t) }; handler.postDelayed({ panel.refresh() }, 200) }
+                }
+                addView(img, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+                if (source != null) lifecycleScope.launch {
+                    val bmp = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { source.at(t) } }.getOrNull()
+                    if (bmp != null) img.setImageBitmap(bmp)
+                }
+            }
+        }
+    }
+
+    /** Copies the frame on screen (as decoded, with colour if on) and saves or shares it as a JPEG. */
+    private fun captureFrame(share: Boolean) {
+        val sv = playerView.videoSurfaceView as? android.view.SurfaceView
+        val vs = player?.videoSize
+        if (sv == null || vs == null || vs.width <= 0 || vs.height <= 0) { flashNote("No picture to capture yet"); return }
+        val scale = minOf(1f, 3840f / vs.width)
+        val bmp = android.graphics.Bitmap.createBitmap((vs.width * scale).roundToInt(), (vs.height * scale).roundToInt(), android.graphics.Bitmap.Config.ARGB_8888)
+        runCatching {
+            android.view.PixelCopy.request(sv, bmp, { result ->
+                if (result == android.view.PixelCopy.SUCCESS) lifecycleScope.launch { storeFrame(bmp, share) } else flashNote("Couldn't capture this frame")
+            }, handler)
+        }.onFailure { flashNote("Couldn't capture this frame") }
+    }
+
+    private suspend fun storeFrame(bmp: android.graphics.Bitmap, share: Boolean) {
+        val pos = player?.currentPosition ?: 0L
+        val safe = playable.title.replace(Regex("[^A-Za-z0-9 ._-]"), " ").replace(Regex("\\s+"), " ").trim().take(60).ifEmpty { "Frame" }
+        val name = "$safe ${formatTime(pos).replace(':', '.')}.jpg"
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                if (share) {
+                    val dir = java.io.File(cacheDir, "frames").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                    val f = java.io.File(dir, name)
+                    f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+                    androidx.core.content.FileProvider.getUriForFile(this@PlayerActivity, "$packageName.frames", f)
+                } else {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Cinemora")
+                        put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("no uri")
+                    contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+                    contentResolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                    uri
+                }
+            }.getOrNull()
+        }
+        bmp.recycle()
+        if (result == null) { flashNote("Couldn't save the frame"); return }
+        if (share) runCatching {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, result).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share frame"))
+        } else flashNote("Frame saved to Pictures/Cinemora")
+    }
+
+    // ---------- Phase 12 pages ----------
+
+    private fun savePlayerPrefs(updated: com.cinemora.app.core.data.settings.PlayerPrefs) {
+        applyPlayerPrefs(updated)
+        container.appScope.launch { container.settings.setPlayer(updated) }
+    }
+
+    private fun jumpTo(to: Long) {
+        player?.let { p -> seekHistory.record(p.currentPosition, to); p.seekTo(to) }
+        panel.close()
+    }
+
+    private fun timeMachinePage() = CinemaPanel.Page("Time Machine") {
+        val pos = player?.currentPosition ?: 0L
+        section("Back in what you watched")
+        val steps = WatchTrail.STEPS.mapNotNull { (ms, label) -> trail.ago(ms)?.let { label to it } }
+        if (steps.isEmpty()) note("After half a minute of watching, you can go back to where you were, however much you've jumped since.")
+        steps.forEach { (label, at) -> row(label, formatTime(at), R.drawable.ic_history, chevron = false) { jumpTo(at) } }
+        section("Bookmarks")
+        row("Bookmark this moment", formatTime(pos), R.drawable.ic_bookmark, chevron = false) {
+            bookmarks = Bookmarks.add(bookmarks, player?.currentPosition ?: 0L)
+            saveBookmarks(); flashNote("Bookmarked"); panel.refresh()
+        }
+        bookmarks.forEach { b -> row(formatTime(b), markers.chapterAt(b)?.title, R.drawable.ic_bookmark, chevron = false) { jumpTo(b) } }
+        if (bookmarks.isNotEmpty()) row("Clear bookmarks", null, chevron = false) { bookmarks = emptyList(); saveBookmarks(); panel.refresh() }
+        lastSessionMs?.let { last ->
+            section("Last time")
+            row("Where you stopped", formatTime(last), R.drawable.ic_history, chevron = false) { jumpTo(last) }
+        }
+        val jumps = seekHistory.positions
+        if (jumps.isNotEmpty()) {
+            section("Before your jumps")
+            jumps.forEach { j -> row(formatTime(j), null, R.drawable.ic_history, chevron = false) { jumpTo(j) } }
+        }
+        note("For a line of dialogue, long-press Subtitles (or Repeat last line in Tools).")
+    }
+
+    private fun saveBookmarks() { val k = playable.key; val list = bookmarks; container.appScope.launch { container.settings.setBookmarks(k, list) } }
+
+    private fun colorEffects(): List<androidx.media3.common.Effect> = buildList {
+        if (color.brightness != 0) add(androidx.media3.effect.Brightness(color.brightnessEffect))
+        if (color.contrast != 0) add(androidx.media3.effect.Contrast(color.contrastEffect))
+        if (color.saturation != 0) add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(color.saturationEffect).build())
+    }
+
+    private fun applyColorLive() {
+        val p = player ?: return
+        if (effectsRunning && runCatching { p.setVideoEffects(colorEffects()) }.isSuccess) return
+        restartPlayer()
+    }
+
+    /** The pipeline costs GPU time, so it only exists while colour is on and changed; switching it costs a one-second restart. */
+    private fun changeColor(updated: ColorAdjust) {
+        color = updated
+        savePlayerPrefs(prefs.copy(color = updated.encode()))
+        handler.removeCallbacks(applyColorSoon)
+        when {
+            !updated.active -> if (effectsRunning) restartPlayer()
+            effectsRunning -> handler.postDelayed(applyColorSoon, 120)
+            else -> handler.postDelayed({ if (color.active && !effectsRunning) restartPlayer() }, 400)
+        }
+    }
+
+    private fun colorPage() = CinemaPanel.Page("Colour") {
+        val supported = !colorBlocked && ColorAdjust.supported(player?.videoFormat)
+        if (!supported) note("Colour adjustment isn't offered for HDR and Dolby Vision video: it would flatten the picture to SDR.")
+        else {
+            toggle("Adjust colour", "Uses the graphics chip while on: a little more battery", color.on) { on -> changeColor(color.copy(on = on)); panel.refresh() }
+            if (color.on) {
+                fun fmt(v: Float) = v.roundToInt().let { if (it > 0) "+$it" else "$it" }
+                slider("Brightness", color.brightness.toFloat(), -50f, 50f, 5f, ::fmt) { changeColor(color.copy(brightness = it.roundToInt())) }
+                slider("Contrast", color.contrast.toFloat(), -50f, 50f, 5f, ::fmt) { changeColor(color.copy(contrast = it.roundToInt())) }
+                slider("Saturation", color.saturation.toFloat(), -50f, 50f, 5f, ::fmt) { changeColor(color.copy(saturation = it.roundToInt())) }
+                row("Reset", null, chevron = false) { changeColor(color.copy(brightness = 0, contrast = 0, saturation = 0)); panel.refresh() }
+                note("Kept for every video. Turning it on or off restarts the picture for a moment.")
+            }
+        }
+    }
+
+    private fun resolution(f: androidx.media3.common.Format?) = f?.takeIf { it.width > 0 }?.let { "${it.width}×${it.height}" } ?: "—"
+
+    private fun infoPage() = CinemaPanel.Page(INFO_TITLE) {
+        val p = player
+        val v = p?.videoFormat
+        val a = p?.audioFormat
+        val counters = p?.videoDecoderCounters?.also { it.ensureUpdated() }
+        section("Video")
+        stat("Picture", listOf(resolution(v), Diagnostics.codec(v?.sampleMimeType), Diagnostics.hdr(v)).joinToString(" · "))
+        stat("Frame rate", Diagnostics.fps(v))
+        stat("Bitrate", Diagnostics.bitrate(v?.bitrate?.toLong() ?: 0))
+        stat("Decoder", videoDecoder?.let { "$it · ${Diagnostics.decoderKind(it)}" } ?: "—")
+        stat("Dropped frames", counters?.let { Diagnostics.dropped(it.droppedBufferCount, it.renderedOutputBufferCount) } ?: "—")
+        stat("Colour", if (effectsRunning) "Adjusted (GPU)" else "Untouched")
+        section("Audio")
+        stat("Format", listOfNotNull(Diagnostics.codec(a?.sampleMimeType), a?.channelCount?.let { Diagnostics.channels(it) }, a?.sampleRate?.takeIf { it > 0 }?.let { "${it / 1000.0} kHz".replace(".0 ", " ") }).joinToString(" · "))
+        stat("Output", if (sound.downmix && (a?.channelCount ?: 0) >= 6) "Mixed to stereo by Cinemora" else "As decoded")
+        stat("Decoder", audioDecoder?.let { "$it · ${Diagnostics.decoderKind(it)}" } ?: "—")
+        section("Stream")
+        stat("From", "${playable.origin} · ${Diagnostics.host(playable.uri)}")
+        stat("Buffered ahead", p?.let { "${((it.bufferedPosition - it.currentPosition).coerceAtLeast(0) / 1000)} s" } ?: "—")
+        stat("Network", Diagnostics.bitrate(bandwidth))
+        toggle("Stats on screen", "A small live box in the corner", prefs.statsOverlay) { on -> savePlayerPrefs(prefs.copy(statsOverlay = on)); handler.post(statsTick) }
+    }
+
+    private fun statsText(): String {
+        val p = player ?: return ""
+        val v = p.videoFormat
+        val a = p.audioFormat
+        val c = p.videoDecoderCounters?.also { it.ensureUpdated() }
+        return listOf(
+            "${resolution(v)} ${Diagnostics.codec(v?.sampleMimeType)} ${Diagnostics.hdr(v)} ${Diagnostics.fps(v)}",
+            "${Diagnostics.bitrate(v?.bitrate?.toLong() ?: 0)} · ${Diagnostics.decoderKind(videoDecoder)}",
+            "dropped ${c?.droppedBufferCount ?: 0} / ${c?.renderedOutputBufferCount ?: 0}",
+            "buffer ${((p.bufferedPosition - p.currentPosition).coerceAtLeast(0) / 1000)} s · net ${Diagnostics.bitrate(bandwidth)}",
+            "${Diagnostics.codec(a?.sampleMimeType)} ${Diagnostics.channels(a?.channelCount ?: 0)}" + if (sound.downmix && (a?.channelCount ?: 0) >= 6) " → stereo" else "",
+        ).joinToString("\n")
+    }
+
+    private fun applyImmersive() {
+        if (!::playerView.isInitialized) return
+        playerView.controllerShowTimeoutMs = if (prefs.immersive) 2000 else 3500
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_controls_background)?.alpha = if (prefs.immersive) 0.6f else 1f
+        if (::topBar.isInitialized) topBar.visibility = if (prefs.immersive || isLocked || !controlsShowing) View.GONE else View.VISIBLE
+    }
+
+    private fun pipAction(icon: Int, title: String, cmd: Int) = android.app.RemoteAction(
+        android.graphics.drawable.Icon.createWithResource(this, icon), title, title,
+        android.app.PendingIntent.getBroadcast(this, cmd, Intent(PIP_ACTION).setPackage(packageName).putExtra(PIP_CMD, cmd),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT),
+    )
+
+    private fun updatePipActions() { if (isInPictureInPictureMode) runCatching { setPictureInPictureParams(pipParams()) } }
 
     private fun controlsPage() = CinemaPanel.Page("Controls") {
         val now = ControlMode.parse(prefs.controls)
@@ -934,9 +1215,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         show(R.id.cin_speed, m != ControlMode.Simple)
         show(R.id.cin_fit, m != ControlMode.Simple)
         show(R.id.cin_pip, m != ControlMode.Simple && pip)
-        show(R.id.cin_chapters, m == ControlMode.Power && markers.chapters.isNotEmpty())
-        show(R.id.cin_timer, m == ControlMode.Power)
-        show(R.id.cin_ab, m == ControlMode.Power)
+        val power = m == ControlMode.Power || m == ControlMode.Expert
+        show(R.id.cin_chapters, power && markers.chapters.isNotEmpty())
+        show(R.id.cin_timer, power)
+        show(R.id.cin_ab, power)
+        show(R.id.cin_stats, m == ControlMode.Expert)
     }
 
     private fun resetCountdown() {
@@ -1018,16 +1301,6 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         note("Pinch the video to zoom and drag with two fingers to frame it.")
     }
 
-    private fun historyPage() = CinemaPanel.Page("Seek history") {
-        val list = seekHistory.positions
-        if (list.isEmpty()) note("Jumps of 15 seconds or more are listed here, so you can go back.")
-        list.forEach { pos ->
-            row(formatTime(pos), null, R.drawable.ic_history, chevron = false) {
-                player?.let { p -> seekHistory.record(p.currentPosition, pos); p.seekTo(pos) }
-                panel.close()
-            }
-        }
-    }
 
     private fun decoderPage() = CinemaPanel.Page("Decoder") {
         choice("Hardware", "Smooth and light on battery (recommended)", !softwareDecoder) { if (softwareDecoder) { panel.close(); switchDecoder(false) } }
@@ -1438,6 +1711,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         )
         if (stepChanged) updateStepDescriptions()
         applyControlMode()
+        applyImmersive()
+        if (::statsView.isInitialized) handler.post(statsTick)
     }
 
     private fun updateStepDescriptions() {
@@ -1463,6 +1738,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         action(R.id.cin_chapters) { openPanel(chaptersPage()) }
         action(R.id.cin_timer) { openPanel(timerPage()) }
         action(R.id.cin_ab) { pressAb() }
+        action(R.id.cin_stats) { openPanel(infoPage()); handler.post(statsTick) }
         v.findViewById<View>(R.id.cin_ab).setOnLongClickListener { openPanel(abPage()); true }
         action(R.id.cin_pip) { runCatching { enterPictureInPictureMode(pipParams()) } }
         action(R.id.cin_lock) { lock() }
@@ -1717,12 +1993,17 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         val ratio = if (size != null && size.width > 0 && size.height > 0)
             Rational(size.width, size.height).let { r -> if (r.toFloat() > 2.39f) Rational(239, 100) else if (r.toFloat() < 0.42f) Rational(42, 100) else r }
         else Rational(16, 9)
-        return PictureInPictureParams.Builder().setAspectRatio(ratio).build()
+        val playing = player?.isPlaying == true
+        return PictureInPictureParams.Builder().setAspectRatio(ratio).setActions(listOf(
+            pipAction(R.drawable.ic_replay, "Back ${prefs.seekStepSec} seconds", 1),
+            pipAction(if (playing) androidx.media3.ui.R.drawable.exo_icon_pause else androidx.media3.ui.R.drawable.exo_icon_play, if (playing) "Pause" else "Play", 2),
+            pipAction(R.drawable.ic_forward, "Forward ${prefs.seekStepSec} seconds", 3),
+        )).build()
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (player?.isPlaying == true && packageManager.hasSystemFeature("android.software.picture_in_picture")) {
+        if (prefs.pipOnLeave && player?.isPlaying == true && packageManager.hasSystemFeature("android.software.picture_in_picture")) {
             runCatching { enterPictureInPictureMode(pipParams()) }
         }
     }
@@ -1731,8 +2012,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         playerView.useController = !isInPip && !isLocked
         if (isInPip && ::panel.isInitialized) panel.close()
-        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview() }
-        else if (::abPill.isInitialized) updateAb()
+        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview(); statsView.visibility = View.GONE }
+        else if (::abPill.isInitialized) { updateAb(); handler.post(statsTick) }
     }
 
     override fun onPause() { super.onPause(); save() }
@@ -1746,6 +2027,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         handler.removeCallbacksAndMessages(null)
         effects.release()
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(network) }
+        runCatching { unregisterReceiver(pipReceiver) }
         save()
         if (reportedStart) report(com.cinemora.app.core.data.sources.PlaybackEvent.Stop)
         player?.release()
@@ -1771,6 +2053,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         /** Result when the user chose "Next episode". */
         const val RESULT_NEXT = 2
         const val RESULT_SOURCES = 3
+        private const val INFO_TITLE = "Playback info"
+        private const val PIP_ACTION = "com.cinemora.app.PIP"
+        private const val PIP_CMD = "cmd"
 
         fun start(context: Context, p: Playable) { context.startActivity(intent(context, p)) }
 

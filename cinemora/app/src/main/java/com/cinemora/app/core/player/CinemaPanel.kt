@@ -86,6 +86,8 @@ class CinemaPanel(private val context: Context, private val host: FrameLayout) {
     }
 
     val isOpen get() = sheet.visibility == View.VISIBLE
+    /** The page on top, or null when closed. */
+    val current: Page? get() = if (isOpen) stack.lastOrNull() else null
 
     fun open(page: Page) {
         stack.clear()
@@ -160,6 +162,19 @@ class CinemaPanel(private val context: Context, private val host: FrameLayout) {
             if (chevron) r.addView(ImageView(context).apply {
                 setImageResource(androidx.media3.ui.R.drawable.exo_ic_chevron_right); setColorFilter(SECONDARY); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(6) })
+            add(r)
+        }
+
+        /** A read-only fact: label on the left, value on the right (playback info). */
+        fun stat(label: String, value: String) {
+            val r = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(34); setPadding(dp(14), dp(3), dp(14), dp(3))
+                contentDescription = "$label, $value"
+            }
+            r.addView(text(label, 13.5f, SECONDARY), LinearLayout.LayoutParams(dp(118), ViewGroup.LayoutParams.WRAP_CONTENT))
+            r.addView(text(value, 13.5f, TEXT).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.END },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             add(r)
         }
 
@@ -253,6 +268,9 @@ class CinemaPanel(private val context: Context, private val host: FrameLayout) {
         }
 
         /** A large centred value, e.g. the speed. */
+        /** Any view (for example a strip of pictures), laid out full width. */
+        fun view(v: View, top: Int = 6) = add(v, dp(top))
+
         fun big(value: String) = add(text(value, 30f, TEXT, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(4)) })
 
         fun spinner(message: String) {

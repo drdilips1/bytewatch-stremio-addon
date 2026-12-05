@@ -8,7 +8,8 @@ import com.cinemora.app.core.data.sources.SegmentKind
 enum class ControlMode(val label: String, val detail: String) {
     Simple("Simple", "Subtitles, audio, lock and tools"),
     Cinema("Cinema", "Adds speed, picture and picture-in-picture"),
-    Power("Power", "Adds chapters, sleep timer and A-B repeat");
+    Power("Power", "Adds chapters, sleep timer and A-B repeat"),
+    Expert("Expert", "Adds playback info and the stats overlay");
 
     companion object { fun parse(s: String?) = entries.firstOrNull { it.name == s } ?: Cinema }
 }

@@ -117,6 +117,14 @@ data class PlayerPrefs(
     val controls: String = "Cinema",
     /** Count down and open the next episode at the end of one. Off unless the user turns it on. */
     val autoNext: Boolean = false,
+    /** Immersive Cinema Mode: no title bar, quicker-hiding controls, no info notes. */
+    val immersive: Boolean = false,
+    /** Go to picture-in-picture when leaving the player while a video plays. */
+    val pipOnLeave: Boolean = true,
+    /** The small live stats box in the corner (Expert). */
+    val statsOverlay: Boolean = false,
+    /** Picture colour, see ColorAdjust; off by default. */
+    val color: String = "",
 ) {
     companion object { val SEEK_STEPS = listOf(5, 10, 15, 30) }
 }
@@ -159,6 +167,11 @@ class SettingsRepository(private val context: Context) {
     private val pictureKey = stringPreferencesKey("player_picture")
     private val controlsKey = stringPreferencesKey("player_controls")
     private val autoNextKey = bool("player_auto_next")
+    private val immersiveKey = bool("player_immersive")
+    private val pipLeaveKey = bool("player_pip_leave")
+    private val statsKey = bool("player_stats")
+    private val colorKey = stringPreferencesKey("player_color")
+    private fun bookmarksKey(file: String) = stringPreferencesKey("bookmarks_" + file.hashCode())
     private fun speedKey(show: String) = androidx.datastore.preferences.core.floatPreferencesKey("speed_" + show.trim().lowercase().hashCode())
     private fun delayKey(show: String) = androidx.datastore.preferences.core.longPreferencesKey("sub_delay_" + show.trim().lowercase().hashCode())
 
@@ -201,6 +214,10 @@ class SettingsRepository(private val context: Context) {
                 pictureMode = p[pictureKey] ?: "Fit",
                 controls = p[controlsKey] ?: "Cinema",
                 autoNext = p[autoNextKey] ?: false,
+                immersive = p[immersiveKey] ?: false,
+                pipOnLeave = p[pipLeaveKey] ?: true,
+                statsOverlay = p[statsKey] ?: false,
+                color = p[colorKey] ?: "",
             ),
         )
     }
@@ -211,6 +228,17 @@ class SettingsRepository(private val context: Context) {
             it[twoFingerKey] = pp.twoFingerPause; it[threeFingerKey] = pp.threeFingerSubtitles; it[brightVolKey] = pp.brightnessVolume
             it[rememberSpeedKey] = pp.rememberSpeed; it[softwareKey] = pp.softwareDecoder; it[pictureKey] = pp.pictureMode
             it[controlsKey] = pp.controls; it[autoNextKey] = pp.autoNext
+            it[immersiveKey] = pp.immersive; it[pipLeaveKey] = pp.pipOnLeave; it[statsKey] = pp.statsOverlay; it[colorKey] = pp.color
+        }
+    }
+
+    /** Bookmarks the user set in one video (Time Machine), as positions in ms. */
+    suspend fun bookmarks(file: String): List<Long> =
+        com.cinemora.app.core.player.Bookmarks.decode(context.dataStore.data.first()[bookmarksKey(file)])
+
+    suspend fun setBookmarks(file: String, list: List<Long>) {
+        context.dataStore.edit {
+            if (list.isEmpty()) it.remove(bookmarksKey(file)) else it[bookmarksKey(file)] = com.cinemora.app.core.player.Bookmarks.encode(list)
         }
     }
     suspend fun setPictureMode(mode: String) { context.dataStore.edit { it[pictureKey] = mode } }

@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.4.0 (Phase 11: navigation and tools; Phase 12 planned)._
+_Last updated: v1.5.0 (Phase 12: expert tools; all planned player phases done)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 161, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 166, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,32 @@ _Last updated: v1.4.0 (Phase 11: navigation and tools; Phase 12 planned)._
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.5.0: Phase 12, expert tools
+- **Expert mode** (Settings → Player, or Tools → Controls): Power mode's buttons plus **Info**.
+- **Playback info** (Tools → Expert, or Info in Expert mode). Updates every second while open:
+  - video: resolution, codec, HDR type, frame rate, bitrate, decoder name with hardware or software, and dropped frames;
+  - audio: format, channels, sample rate, whether Cinemora mixes it to stereo, and the decoder;
+  - stream: where it comes from (only the server's name, never the link's path or query, which can hold keys), how many seconds are buffered, and the network estimate.
+- **Stats on screen**: a small live box in the top corner, switched on from Playback info. It updates once a second, and only while it's on.
+- **Colour** (Tools → Colour): brightness, contrast and saturation (−50 to +50).
+  - **Off by default.** The GPU effect pipeline (Media3 effect) only runs while colour is on and changed from neutral.
+  - Switching it on or off restarts the picture for a moment. Slider changes apply live.
+  - Not offered for HDR10, HLG or Dolby Vision, because the pipeline would flatten them to SDR. If an HDR stream starts with colour on, colour is dropped automatically.
+  - The setting is kept for every video.
+- **Frame Explorer** (replaces Frame by frame):
+  - exact time with milliseconds, frame number, and steps of −10, −1, +1 and +10 frames;
+  - a strip of five server timeline pictures (Jellyfin/Plex) around the moment, which you can tap to jump;
+  - **Save frame** to Pictures/Cinemora (Android 10 and newer, through MediaStore, no storage permission) and **Share frame** (through the app's own FileProvider, cache folder only).
+- **Playback Time Machine** (replaces Seek history):
+  - "30 s / 1 min / 5 min / 15 min ago" counted in watching time rather than timeline position, so it still works after jumps (about an hour is kept);
+  - bookmarks saved per video, labelled with their chapter;
+  - "Where you stopped last time";
+  - the positions before your recent jumps.
+- **Immersive Cinema Mode** (Settings → Player or Tools): no title bar, controls hide after 2 s instead of 3.5 s, a lighter scrim, and no opening info note. The picture already reaches into the camera cutout.
+- **PiP actions**: back, play or pause, and forward buttons in the picture-in-picture window, following the seek step. "Picture-in-picture when leaving" can now be switched off in Settings (it stays on by default, as before).
+
+**Not tested on a device, said plainly**: the colour pipeline on real GPUs (some phones may fail to start it; the player's error handling then shows the problem), frame capture with PixelCopy, MediaStore saving, PiP buttons, and decoder names and dropped-frame counts on real hardware.
 
 ## v1.4.0: Phase 11, navigation and tools
 **Server markers** (Jellyfin, Emby, Plex: the user's own servers only; nothing is scraped or generated on the phone)
@@ -143,8 +169,8 @@ _Last updated: v1.4.0 (Phase 11: navigation and tools; Phase 12 planned)._
 
 **Not yet tested on a device**: Trakt with a real account (needs your app keys), and backup/restore through the phone's file picker.
 
-## Player phase 12 (planned, not started)
-See the README roadmap: Expert mode, diagnostics panel, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions.
+## Player phases
+All planned player phases (9–12) are done. Next work comes from device feedback.
 
 These are left out on purpose for battery and network reasons: audio while scrubbing, slow-motion scrub preview, automatic scene analysis.
 

@@ -16,8 +16,8 @@ android {
         applicationId = "com.cinemora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (setting("VERSION_CODE") ?: "21").toInt()
-        versionName = setting("VERSION_NAME") ?: "1.4.0"
+        versionCode = (setting("VERSION_CODE") ?: "22").toInt()
+        versionName = setting("VERSION_NAME") ?: "1.5.0"
     }
 
     val releaseStore = setting("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
@@ -86,6 +86,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-ui:$media3")
+    // GPU colour adjustment (brightness, contrast, saturation); only runs while the user has colour on.
+    implementation("androidx.media3:media3-effect:$media3")
     // FFmpeg audio decoder (TrueHD, DTS, and other sound formats phones lack), built for Media3 by Jellyfin.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
     implementation("androidx.room:room-runtime:2.6.1")

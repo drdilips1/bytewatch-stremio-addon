@@ -62,6 +62,10 @@
             <ImageView android:id="@+id/cin_ab_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_ab" android:importantForAccessibility="no" />
             <TextView android:id="@+id/cin_ab_label" style="@style/PlayerActionLabel" android:text="A-B" />
         </LinearLayout>
+        <LinearLayout android:id="@+id/cin_stats" style="@style/PlayerAction" android:contentDescription="Playback info" android:visibility="gone">
+            <ImageView android:id="@+id/cin_stats_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_stats" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/cin_stats_label" style="@style/PlayerActionLabel" android:text="Info" />
+        </LinearLayout>
         <LinearLayout android:id="@+id/cin_tools" style="@style/PlayerAction" android:contentDescription="Tools">
             <ImageView android:id="@+id/cin_tools_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_tools" android:importantForAccessibility="no" />
             <TextView android:id="@+id/cin_tools_label" style="@style/PlayerActionLabel" android:text="Tools" />
