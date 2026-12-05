@@ -97,15 +97,6 @@ class SettingsViewModel(
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
 }
 
-/** Upcoming modules, shown as plain information (nothing here pretends to be a working setting). */
-private val Upcoming = listOf(
-    "Sources" to "SMB, WebDAV, Plex, Jellyfin, Emby, M3U playlists",
-    "More debrid services" to "AllDebrid, Premiumize",
-    "Subtitles" to "Language preferences and subtitle providers",
-    "Watch history sync" to "Trakt",
-    "Backup & sync" to "Optional, local-first",
-)
-
 @Composable
 fun SettingsContent(
     state: AppSettings,
@@ -144,6 +135,7 @@ fun SettingsContent(
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmHistory by remember { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
@@ -245,7 +237,7 @@ fun SettingsContent(
         item {
             SettingsCard("Privacy") {
                 Text(
-                    "No account, no analytics, no background activity. Your watchlist and favourites are stored only on this device.",
+                    "No account, no analytics. Your library stays on this device. Cinemora only contacts the add-ons, debrid services and servers you've connected, including a library sync and progress updates to your own servers.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
                 )
@@ -257,7 +249,7 @@ fun SettingsContent(
                 Divider()
                 Text(
                     "Clear watch history", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth().clickable { onClearHistory() }.padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { confirmHistory = true }.padding(16.dp),
                 )
             }
         }
@@ -269,24 +261,6 @@ fun SettingsContent(
                         Text("Checks the artwork servers and shows what they return", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("Run", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-        item {
-            // A roadmap, styled as information rather than as settings rows.
-            Column(Modifier.padding(horizontal = Cinemora.spacing.screen)) {
-                Text("ON THE ROADMAP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-                Upcoming.forEach { (title, line) ->
-                    Row(Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                        }
-                        Text(
-                            "SOON", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
                 }
             }
         }
@@ -305,6 +279,15 @@ fun SettingsContent(
             title = { Text("Image servers") },
             text = { Text(diagnostic, style = MaterialTheme.typography.bodySmall) },
             confirmButton = { TextButton(onClick = onDismissDiagnostic) { Text("Close") } },
+        )
+    }
+    if (confirmHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmHistory = false },
+            title = { Text("Clear watch history?") },
+            text = { Text("This forgets what you've watched and where you stopped, on this device. Continue Watching and resume points start fresh.") },
+            confirmButton = { TextButton(onClick = { confirmHistory = false; onClearHistory() }) { Text("Clear", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmHistory = false }) { Text("Cancel") } },
         )
     }
     if (confirmClear) {

@@ -56,6 +56,7 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens; Stremio-compatible add-ons | **Done** (v0.11.0): Real-Debrid, TorBox, AllDebrid, Premiumize, add-on streams and catalogs, instant one-tap Play |
 | 6 | Subtitle styling/delay/providers, recommendations, Mood Cinema 2.0, skip intro where chapters exist | **Done** (v0.12.0): subtitle search (add-ons + OpenSubtitles with your key), auto subtitles, per-show delay, Skip intro (Jellyfin/Emby/Plex markers), Picked for you, Mood Cinema 2.0 |
 | 7 | Testing, accessibility, performance, signed production build | **Done** (v1.0.0): R8 shrinking (APK 14.7 → 6.4 MB), deeper playback buffer, accessibility labels and touch targets, 116 tests, CI builds keep the app's version and sign with your release key when its secrets are set |
+| 8 | Trakt watch-history sync (your own Trakt app key, device-code sign-in, scrobbling, watched/watchlist import) and backup & restore (local-first export file of library, history, settings and add-ons; no secrets) | Planned, not started |
 
 ## Technical risks
 

@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: v1.0.0 (Phase 7, the last phase: smaller and faster release build, accessibility, tests; fixes: background library sync, smooth 1080p pick, what's-playing line in the player)._
+_Last updated: v1.0.1 (stale roadmap removed from Settings, privacy wording corrected, confirmation before clearing history; Phase 8 planned)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
@@ -20,6 +20,15 @@ _Last updated: v1.0.0 (Phase 7, the last phase: smaller and faster release build
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.0.1: Settings corrections
+- **"On the roadmap" removed from Settings.** It still listed Sources, More debrid services and Subtitles as "Soon", though Phases 4–6 shipped them. Trakt and Backup were never part of Phases 1–7, so the app no longer lists them; they are now Phase 8 (planned, not started).
+- **Privacy text corrected.** It said "no background activity". It now says the app only contacts the add-ons, debrid services and servers you've connected, including the library sync and progress updates to your own servers.
+- **Clear watch history asks first**, like Clear library.
+
+## Phase 8 (planned, not started)
+- **Trakt**: your own Trakt API app (client id and secret, like the TMDB key), device-code sign-in, tokens Keystore-encrypted. Scrobble start/pause/stop from the player; import watched history and watchlist; mark watched both ways.
+- **Backup & restore**: one export file (library, watch history, settings, add-on list, playlists) saved where you choose and restored on another device. API keys and logins are never included.
 
 ## v1.0.0: device fixes and Phase 7 (the last phase)
 **Fixes from device feedback**
