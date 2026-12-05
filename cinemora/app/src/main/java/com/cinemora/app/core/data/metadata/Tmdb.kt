@@ -230,6 +230,19 @@ class Tmdb(
         ).arr("results").mapNotNull { (it as? JsonObject)?.toTitle(type) }
     }
 
+    /**
+     * Mood Cinema 2.0: well-liked titles in any of the mood's genres (rated 6.8+ by enough people),
+     * most popular first, so a mood page is a short list of good picks rather than everything in a genre.
+     */
+    suspend fun byMood(type: TitleType, genres: List<String>, page: Int): List<Title> {
+        val ids = genres.mapNotNull { GENRES[type]?.get(it) }.distinct()
+        return get(
+            "discover/${path(type)}", "with_genres" to ids.joinToString("|"), "sort_by" to "popularity.desc",
+            "vote_average.gte" to "6.8", "vote_count.gte" to if (type == TitleType.Movie) "300" else "150",
+            "include_adult" to "false", "page" to page.toString(),
+        ).arr("results").mapNotNull { (it as? JsonObject)?.toTitle(type) }
+    }
+
     /** Recommendations for an IMDb-keyed title, for "Because you watched" rows. */
     suspend fun recommendationsFor(type: TitleType, imdbId: String): List<Title> {
         val id = findByImdb(type, imdbId) ?: return emptyList()

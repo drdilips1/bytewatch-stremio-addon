@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v0.11.0 (instant Play, battery work, Phase 4 finished: Emby, Plex, WebDAV, SMB, TV guide; Phase 5: AllDebrid and Premiumize)._
+_Last updated: v0.12.0 (device fixes: trailer removed, cast two to a row, ratings in one row; Phase 6: subtitle search, skip intro, Picked for you, Mood Cinema 2.0, subtitle polish)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 106, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 114, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,22 @@ _Last updated: v0.11.0 (instant Play, battery work, Phase 4 finished: Emby, Plex
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v0.12.0: device fixes and Phase 6
+**Fixes from device feedback**
+- **Trailer backdrop removed** (it blacked out in strips). The Settings switch and its diagnostics are gone too, so no dead setting is left. The black strip it covered went with it. The "Trailer" button still opens YouTube.
+- **Cast and crew two to a row** (up to four on tablets). The 0.11 grid sized boxes so that pixel rounding pushed the second box onto its own line, which is why it still looked like one per row. It now uses fixed rows. Cast boxes show a round photo, name and character.
+- **Ratings in one row**, scrolling sideways if there are many.
+
+**Phase 6**
+- **Find subtitles online** (player → Subtitles), for titles with an IMDb id: searches your installed subtitle add-ons, and OpenSubtitles.com if you add your own API key (Settings → Subtitles → OpenSubtitles; stored Keystore-encrypted, sent only as a header). Results list your languages first, then the most downloaded. Nothing downloads until you pick one. With no source, the player says how to add one.
+- **Subtitles on automatically** (Settings → Subtitles, off by default): picks embedded or add-on subtitles in your languages (Settings → Language).
+- **Subtitle delay remembered per show/film**: set it once for a series and every episode uses it.
+- **Skip intro**: a champagne "Skip intro" pill while the intro plays, when your server marks it: Jellyfin 10.10+ media segments, Emby intro chapters, Plex intro markers. Add-on/debrid streams carry no markers, so the pill doesn't show for them (no guessing).
+- **Picked for you** on Home: titles recommended by two or more of your recent and watchlisted titles. "Because you watched" rows now also seed from your watchlist.
+- **Mood Cinema 2.0**: mood grids use TMDB discover (genres combined, well-rated titles with enough votes) when a TMDB key is set, and leave out films you've finished.
+
+**Not yet tested on a device**: OpenSubtitles (needs your key), intro markers on real Jellyfin/Emby/Plex servers, auto subtitles across stream types.
 
 ## v0.11.0: instant Play, battery, Phase 4 finished, Phase 5 finished
 - **Instant Play**: the title page asks your add-ons for streams as soon as it opens, so the answer is usually ready before you tap. Play no longer opens a "choosing" screen: the first stream that is ready at once (cached or a direct link), 1080p and English (or with no language named) starts the moment it arrives, without waiting for slower add-ons. If none has arrived after 2.5 seconds, the best ready stream so far plays (English before other languages, then 1080p, 4K, 720p). Language settings no longer affect one-tap Play; they only order the manual list. Only when nothing can start does the source list open, with the reason. While starting, the Play button shows a spinner ("Starting…"); tap it again to stop. Results are shared with the source list and kept for 10 minutes (6 titles at most), so opening the list afterwards is instant too.

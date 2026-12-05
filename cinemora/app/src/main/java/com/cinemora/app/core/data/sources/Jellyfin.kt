@@ -58,7 +58,7 @@ class Jellyfin(
     private val secrets: SecretStore,
     private val version: String = "1",
     val kind: MediaServerKind = MediaServerKind.Jellyfin,
-) : BrowsableSource, PlaybackReporter {
+) : BrowsableSource, PlaybackReporter, IntroProvider {
     private val K_SERVER = "${kind.prefix}_server"
     private val K_TOKEN = "${kind.prefix}_token"
     private val K_USER = "${kind.prefix}_user"
@@ -156,6 +156,31 @@ class Jellyfin(
         val url = streamUrl(node.id) ?: throw SourceException("Connect your ${kind.title} server first")
         val title = if (node.style == NodeStyle.Episode) listOfNotNull(node.group, node.label, node.name).joinToString(" · ") else node.name
         return Playable(url, title, "${kind.id}:${node.id}", kind.title, headers = headersFor(url))
+    }
+
+    // ---- IntroProvider
+
+    override fun ownsIntro(key: String) = owns(key)
+
+    override suspend fun intro(key: String): LongRange? {
+        val (base, token, user) = session()
+        val item = key.substringAfter(':')
+        // Jellyfin 10.10+: media segments (filled by the server's intro detection or a plugin).
+        if (kind == MediaServerKind.Jellyfin) {
+            runCatching { call(base, "MediaSegments/$item", token, query = mapOf("includeSegmentTypes" to "Intro")) }.getOrNull()?.let { root ->
+                root.items().firstOrNull { it.s("Type") == "Intro" }?.let { seg ->
+                    val a = seg.l("StartTicks") ?: return@let null
+                    val b = seg.l("EndTicks") ?: return@let null
+                    if (b > a) return (a / 10_000)..(b / 10_000)
+                }
+            }
+        }
+        // Emby (and older Jellyfin plugins): chapters marked IntroStart / IntroEnd.
+        val root = call(base, "Users/$user/Items/$item", token, query = mapOf("Fields" to "Chapters"))
+        val ch = (root["Chapters"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val start = ch.firstOrNull { it.s("MarkerType") == "IntroStart" }?.l("StartPositionTicks") ?: return null
+        val end = ch.firstOrNull { it.s("MarkerType") == "IntroEnd" }?.l("StartPositionTicks") ?: return null
+        return if (end > start) (start / 10_000)..(end / 10_000) else null
     }
 
     // ---- PlaybackReporter

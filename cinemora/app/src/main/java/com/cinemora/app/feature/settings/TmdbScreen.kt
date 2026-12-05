@@ -93,6 +93,42 @@ class MdbListViewModel(private val mdb: com.cinemora.app.core.data.metadata.MdbL
     fun remove() { mdb.signOut(); local.value = TmdbState() }
 }
 
+class OpenSubtitlesViewModel(private val os: com.cinemora.app.core.data.subtitles.OpenSubtitles) : ViewModel() {
+    private val local = MutableStateFlow(TmdbState())
+    val state: StateFlow<TmdbState> = combine(os.connected, local) { c, l -> l.copy(connected = c) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TmdbState(connected = os.isConnected))
+
+    fun connect(key: String) {
+        local.value = TmdbState(busy = true)
+        viewModelScope.launch {
+            local.value = try { os.connect(key); TmdbState(message = "Key accepted") } catch (e: Exception) { TmdbState(error = e.message ?: "Couldn't check the key") }
+        }
+    }
+
+    fun test() {
+        local.value = TmdbState(busy = true)
+        viewModelScope.launch {
+            local.value = try {
+                val q = com.cinemora.app.core.data.subtitles.SubtitleQuery.fromKey("tt0133093")!!
+                val n = os.search(q, listOf("en")).size
+                TmdbState(message = "The key works: $n English subtitles found for The Matrix")
+            } catch (e: Exception) { TmdbState(error = e.message ?: "The key didn't work") }
+        }
+    }
+
+    fun remove() { os.signOut(); local.value = TmdbState() }
+}
+
+@Composable
+fun OpenSubtitlesContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> Unit, onConnect: (String) -> Unit, onTest: () -> Unit, onRemove: () -> Unit) =
+    ApiKeyContent(
+        "OpenSubtitles", state, contentPadding, onBack, onConnect, onTest, onRemove,
+        connectedText = "Stored encrypted on this device. In the player, Subtitles → Find subtitles online searches OpenSubtitles too.",
+        intro = "Create a free account at opensubtitles.com, open your profile → API consumers, create a consumer and copy its API key. It's checked with OpenSubtitles, then stored encrypted on this device.",
+        placeholder = "OpenSubtitles API key",
+        footer = "Subtitle add-ons you install (Settings → Add-ons) are searched as well, with no key needed. OpenSubtitles limits free downloads per day. Cinemora is not affiliated with OpenSubtitles.",
+    )
+
 @Composable
 fun TmdbContent(state: TmdbState, contentPadding: PaddingValues, onBack: () -> Unit, onConnect: (String) -> Unit, onTest: () -> Unit, onRemove: () -> Unit) =
     ApiKeyContent(

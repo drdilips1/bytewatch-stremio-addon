@@ -1,5 +1,7 @@
 package com.cinemora.app.core.data.addons
 
+import kotlinx.coroutines.awaitAll
+
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -200,6 +202,30 @@ class AddonRepository(private val dao: AddonDao, private val http: OkHttpClient)
             }
         }
     }
+
+    suspend fun hasSubtitleAddons(): Boolean = addons.first().any { it.entry.enabled && "subtitles" in it.manifest.resourceNames }
+
+    /** Subtitles from enabled add-ons that offer them (e.g. OpenSubtitles v3), each asked in parallel. */
+    suspend fun subtitles(type: TitleType, videoId: String): List<com.cinemora.app.core.data.subtitles.SubtitleResult> = coroutineScope {
+        addons.first().filter { it.entry.enabled && it.manifest.serves("subtitles", type.key, videoId) }.map { addon ->
+            async {
+                runCatching {
+                    val text = withTimeout(15_000) { http.getText("${addon.base}/subtitles/${type.key}/${enc(videoId)}.json") }
+                    parseSubtitles(addon.manifest.name, text)
+                }.getOrDefault(emptyList())
+            }
+        }.awaitAll().flatten()
+    }
+
+    fun parseSubtitles(addonName: String, text: String): List<com.cinemora.app.core.data.subtitles.SubtitleResult> =
+        (json.parseToJsonElement(text).jsonObject["subtitles"] as? JsonArray).orEmpty().mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            val url = o.str("url")?.takeIf { it.startsWith("http", true) } ?: return@mapNotNull null
+            val lang = com.cinemora.app.core.data.subtitles.SubLang.norm(o.str("lang"))
+            com.cinemora.app.core.data.subtitles.SubtitleResult(
+                label = com.cinemora.app.core.data.subtitles.SubLang.name(lang), lang = lang, source = addonName, url = url,
+            )
+        }
 
     /** Browsable movie/series catalogs of enabled add-ons, in add-on order. Cinemeta's are skipped (Home has them). */
     val catalogs: Flow<List<AddonCatalog>> = addons.map { list ->

@@ -47,7 +47,7 @@ data class HomeFeeds(
 data class UpNext(val show: Title, val episode: Episode, val target: StreamTarget)
 
 /** "Because you watched …" row from TMDB recommendations. */
-data class BecauseRow(val seed: String, val items: List<Title>)
+data class BecauseRow(val seed: String, val items: List<Title>, val heading: String = "Because you watched $seed")
 
 /** A row from an installed add-on's catalog. */
 data class AddonRow(val catalog: AddonCatalog, val items: List<Title>)
@@ -138,8 +138,11 @@ class HomeViewModel(
                         val rows = coroutineScope {
                             seeds.map { (type, id, name) -> async { runCatching { BecauseRow(name, api.recommendationsFor(type, id)) }.getOrNull() } }.awaitAll()
                         }
-                        val seen = HashSet<String>()
-                        because.value = rows.filterNotNull().map { r -> r.copy(items = r.items.filter { seen.add(it.id) }) }.filter { it.items.size >= 4 }
+                        val found = rows.filterNotNull()
+                        val picks = picksFor(found)
+                        val seen = picks.mapTo(HashSet()) { it.id }
+                        val rest = found.map { r -> r.copy(items = r.items.filter { seen.add(it.id) }) }.filter { it.items.size >= 4 }
+                        because.value = (if (picks.size >= 4) listOf(BecauseRow("", picks, heading = "Picked for you")) else emptyList()) + rest
                     }
             }
         }
@@ -182,10 +185,32 @@ class HomeViewModel(
         val out = LinkedHashMap<String, Triple<TitleType, String, String>>()
         recent.forEach { e ->
             val id = e.imdbId ?: return@forEach
-            if (out.size < 2 && id !in out) out[id] = Triple(if (e.episode != null) TitleType.Series else TitleType.Movie, id, e.displayName)
+            if (out.size < 3 && id !in out) out[id] = Triple(if (e.episode != null) TitleType.Series else TitleType.Movie, id, e.displayName)
         }
-        watchlist.firstOrNull { it.id.startsWith("tt") && it.id !in out }?.let { out[it.id] = Triple(it.type, it.id, it.name) }
+        watchlist.filter { it.id.startsWith("tt") && it.id !in out }.take(2).forEach { out[it.id] = Triple(it.type, it.id, it.name) }
         return out.values.toList()
+    }
+
+    companion object {
+        private const val MAX_ADDON_ROWS = 12
+        private const val MAX_SHOWS = 10
+
+        /**
+         * "Picked for you": titles recommended for more than one of the things you watched or saved, the most
+         * shared first, then by how high they ranked. Titles you've seeded from are left out.
+         */
+        fun picksFor(rows: List<BecauseRow>): List<Title> {
+            if (rows.size < 2) return emptyList()
+            val score = LinkedHashMap<String, Pair<Title, Double>>()
+            rows.forEach { r ->
+                r.items.forEachIndexed { rank, t ->
+                    val (title, sc) = score[t.id] ?: (t to 0.0)
+                    score[t.id] = title to (sc + 1.0 + (20 - rank).coerceAtLeast(0) / 40.0)
+                }
+            }
+            val seedNames = rows.map { it.seed }.toSet()
+            return score.values.filter { it.second >= 2.0 && it.first.name !in seedNames }.sortedByDescending { it.second }.map { it.first }.take(20)
+        }
     }
 
     init {
@@ -246,7 +271,6 @@ class HomeViewModel(
 
     fun toggleWatchlist(title: Title) { viewModelScope.launch { library.toggleWatchlist(title) } }
 
-    private companion object { const val MAX_ADDON_ROWS = 12; const val MAX_SHOWS = 10 }
 
     private suspend fun load(feed: Feed): List<Title>? = runCatching { metadata.feed(feed) }.getOrNull()
 }

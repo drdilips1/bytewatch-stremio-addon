@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.cinemora.app.core.design.Accent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 
 /** Obsidian (dark, default), Midnight (navy), Lumière (warm light), or follow the system (Obsidian/Lumière). */
 enum class ThemeMode(val label: String, val line: String) {
@@ -43,12 +44,12 @@ data class AppSettings(
     val subtitles: SubtitleStyle = SubtitleStyle(),
     /** Which debrid service to use for torrents when more than one is connected ("rd" / "tb"). */
     val preferredDebrid: String? = null,
-    /** Title pages play the trailer, muted, behind the artwork. */
-    val trailerBackdrops: Boolean = true,
     /** Country for "where to watch" lists; null means the phone's own country. */
     val watchRegion: String? = null,
     /** Audio languages in order of preference (ISO 639-1): the original, then a dub. */
     val audioLanguages: List<String> = listOf("en", "hi"),
+    /** Turn on subtitles in the preferred languages when a video has them. */
+    val autoSubtitles: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -62,7 +63,8 @@ class SettingsRepository(private val context: Context) {
     private val debridKey = stringPreferencesKey("debrid_pref")
     private val regionKey = stringPreferencesKey("watch_region")
     private val langKey = stringPreferencesKey("audio_languages")
-    private val trailerKey = androidx.datastore.preferences.core.booleanPreferencesKey("trailer_backdrops")
+    private val autoSubKey = androidx.datastore.preferences.core.booleanPreferencesKey("auto_subtitles")
+    private fun delayKey(show: String) = androidx.datastore.preferences.core.longPreferencesKey("sub_delay_" + show.trim().lowercase().hashCode())
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
@@ -74,16 +76,23 @@ class SettingsRepository(private val context: Context) {
                 edge = SubtitleEdge.entries.firstOrNull { it.name == p[subEdgeKey] } ?: SubtitleEdge.Shadow,
             ),
             preferredDebrid = p[debridKey],
-            trailerBackdrops = p[trailerKey] ?: true,
             watchRegion = p[regionKey],
             audioLanguages = p[langKey]?.split(',')?.filter { it.isNotBlank() }?.ifEmpty { null } ?: listOf("en", "hi"),
+            autoSubtitles = p[autoSubKey] ?: false,
         )
+    }
+
+    suspend fun setAutoSubtitles(on: Boolean) { context.dataStore.edit { it[autoSubKey] = on } }
+
+    /** Subtitle delay remembered per show (or film), in milliseconds. */
+    suspend fun subtitleDelay(show: String): Long = context.dataStore.data.first()[delayKey(show)] ?: 0L
+    suspend fun setSubtitleDelay(show: String, ms: Long) {
+        context.dataStore.edit { if (ms == 0L) it.remove(delayKey(show)) else it[delayKey(show)] = ms }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[themeKey] = mode.name } }
     suspend fun setAudioLanguages(codes: List<String>) { context.dataStore.edit { it[langKey] = codes.distinct().joinToString(",") } }
     suspend fun setWatchRegion(code: String) { context.dataStore.edit { it[regionKey] = code } }
-    suspend fun setTrailerBackdrops(on: Boolean) { context.dataStore.edit { it[trailerKey] = on } }
     suspend fun setAccent(accent: Accent) { context.dataStore.edit { it[accentKey] = accent.name } }
     suspend fun setPreferredDebrid(id: String) { context.dataStore.edit { it[debridKey] = id } }
     suspend fun setSubtitleStyle(s: SubtitleStyle) {

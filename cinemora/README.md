@@ -54,7 +54,7 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 3 | TMDB adapter (user key), cast/crew, similar titles, collections, richer series data | **Done** (v0.7.0), plus Continue Series, watched episodes, next episode, audio tracks, subtitle delay |
 | 4 | Source adapters: SMB, WebDAV, Jellyfin, Emby, Plex (official APIs), M3U | **Done** (v0.11.0): Jellyfin (with Quick Connect), Emby, Plex, SMB, WebDAV, M3U with TV guide; progress reported back to servers |
 | 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens; Stremio-compatible add-ons | **Done** (v0.11.0): Real-Debrid, TorBox, AllDebrid, Premiumize, add-on streams and catalogs, instant one-tap Play |
-| 6 | Subtitle styling/delay/providers, recommendations, Mood Cinema 2.0, skip intro where chapters exist | |
+| 6 | Subtitle styling/delay/providers, recommendations, Mood Cinema 2.0, skip intro where chapters exist | **Done** (v0.12.0): subtitle search (add-ons + OpenSubtitles with your key), auto subtitles, per-show delay, Skip intro (Jellyfin/Emby/Plex markers), Picked for you, Mood Cinema 2.0 |
 | 7 | Testing, accessibility, performance, signed production build | |
 
 ## Technical risks

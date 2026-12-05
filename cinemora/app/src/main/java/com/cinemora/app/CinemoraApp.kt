@@ -60,6 +60,8 @@ class AppContainer(context: Context) {
     /** The user's own servers and folders, for the Watch tab, the player (headers, progress) and artwork. */
     val sources = com.cinemora.app.core.data.sources.SourceRegistry(listOf(jellyfin, emby, plex, webDav, smb))
     val epg = com.cinemora.app.core.data.sources.Epg(http)
+    val openSubtitles = com.cinemora.app.core.data.subtitles.OpenSubtitles(http, secrets, version)
+    val subtitleFinder = com.cinemora.app.core.data.subtitles.SubtitleFinder(addons, openSubtitles)
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)

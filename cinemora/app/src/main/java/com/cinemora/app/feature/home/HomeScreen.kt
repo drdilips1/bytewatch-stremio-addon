@@ -160,7 +160,7 @@ fun HomeContent(
                 }
             }
         }
-        state.because.forEach { b -> row("because-" + b.seed, "Because you watched ${b.seed}", b.items, onOpen, s.section) }
+        state.because.forEach { b -> row("because-" + b.heading, b.heading, b.items, onOpen, s.section) }
         if (state.watchlist.isNotEmpty()) row("watchlist", "Your Watchlist", state.watchlist, onOpen, s.section)
         if (f.loading) {
             repeat(3) { i -> item("ph$i") { Column(Modifier.padding(top = s.section)) { Shimmer(Modifier.padding(horizontal = s.screen).size(160.dp, 20.dp)); Spacer(Modifier.height(s.md)); PosterRowPlaceholder() } } }

@@ -58,6 +58,13 @@ interface PlaybackReporter {
 
 enum class PlaybackEvent { Start, Progress, Pause, Stop }
 
+/** Sources whose servers mark where an episode's intro is (Jellyfin media segments, Emby chapters, Plex markers). */
+interface IntroProvider {
+    fun ownsIntro(key: String): Boolean
+    /** Intro start and end in milliseconds, or null when the server has none. */
+    suspend fun intro(key: String): LongRange?
+}
+
 /** Every source, for the player (headers, progress) and the image loader (headers). */
 class SourceRegistry(val sources: List<BrowsableSource>) {
     fun byId(id: String) = sources.firstOrNull { it.id == id }
@@ -66,6 +73,7 @@ class SourceRegistry(val sources: List<BrowsableSource>) {
         return emptyMap()
     }
     fun reporter(key: String): PlaybackReporter? = sources.filterIsInstance<PlaybackReporter>().firstOrNull { it.owns(key) }
+    suspend fun intro(key: String): LongRange? = sources.filterIsInstance<IntroProvider>().firstOrNull { it.ownsIntro(key) }?.let { runCatching { it.intro(key) }.getOrNull() }
 }
 
 /** "1.4 GB", "820 MB". */

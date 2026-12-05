@@ -89,8 +89,8 @@ class SettingsViewModel(
     }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setThemeMode(m) } }
     fun setAccent(a: Accent) { viewModelScope.launch { settings.setAccent(a) } }
+    fun setAutoSubtitles(on: Boolean) { viewModelScope.launch { settings.setAutoSubtitles(on) } }
     fun setAudioLanguages(codes: List<String>) { viewModelScope.launch { settings.setAudioLanguages(codes) } }
-    fun setTrailerBackdrops(on: Boolean) { viewModelScope.launch { settings.setTrailerBackdrops(on) } }
     fun setPreferredDebrid(id: String) { viewModelScope.launch { settings.setPreferredDebrid(id) } }
     fun setSubtitles(st: SubtitleStyle) { viewModelScope.launch { settings.setSubtitleStyle(st) } }
     fun clearLibrary() { viewModelScope.launch { library.clear() } }
@@ -136,8 +136,10 @@ fun SettingsContent(
     onTmdb: () -> Unit = {},
     mdbListConnected: Boolean = false,
     onMdbList: () -> Unit = {},
-    onTrailerBackdrops: (Boolean) -> Unit = {},
     onAudioLanguages: (List<String>) -> Unit = {},
+    onAutoSubtitles: (Boolean) -> Unit = {},
+    openSubtitlesConnected: Boolean = false,
+    onOpenSubtitles: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
     var confirmClear by remember { mutableStateOf(false) }
@@ -157,17 +159,6 @@ fun SettingsContent(
                 Label("Accent")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Accent.entries.forEach { a -> Swatch(a, a == state.accent) { onAccent(a) } }
-                }
-                Divider()
-                Row(
-                    Modifier.fillMaxWidth().clickable { onTrailerBackdrops(!state.trailerBackdrops) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Trailer behind artwork", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Title pages play the trailer muted, from YouTube", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    androidx.compose.material3.Switch(checked = state.trailerBackdrops, onCheckedChange = onTrailerBackdrops)
                 }
             }
         }
@@ -221,6 +212,19 @@ fun SettingsContent(
                 Label("Background")
                 Segmented(SubtitleEdge.entries, st.edge, { it.label }, { onSubtitles(st.copy(edge = it)) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
                 SubtitlePreview(st)
+                Divider()
+                Row(
+                    Modifier.fillMaxWidth().clickable { onAutoSubtitles(!state.autoSubtitles) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Turn on automatically", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text("When a video has subtitles in your languages (Settings → Language)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = state.autoSubtitles, onCheckedChange = onAutoSubtitles)
+                }
+                Divider()
+                NavRow("OpenSubtitles", if (openSubtitlesConnected) "Connected · search subtitles from the player" else "Optional: add your own key to search subtitles", onOpenSubtitles)
             }
         }
         item {
@@ -258,9 +262,6 @@ fun SettingsContent(
         }
         item {
             SettingsCard("Diagnostics") {
-                com.cinemora.app.core.design.components.TrailerLog.last?.let { log ->
-                    Text("Last trailer: $log", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
                 Row(Modifier.fillMaxWidth().clickable(onClick = onTestImages).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Test image loading", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)

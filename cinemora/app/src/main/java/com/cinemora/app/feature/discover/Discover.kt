@@ -164,6 +164,7 @@ class DiscoverViewModel(
     private val tmdb: Tmdb? = null,
     private val addons: AddonRepository? = null,
     private val settings: SettingsRepository? = null,
+    private val seen: (suspend () -> Set<String>)? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DiscoverState(
         languagesAvailable = tmdb?.isConnected == true,
@@ -176,7 +177,7 @@ class DiscoverViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val results: StateFlow<BrowseState> = pager.flatMapLatest { it.state }.stateIn(viewModelScope, SharingStarted.Eagerly, BrowseState(loading = true))
 
-    private fun newPager(spec: BrowseSpec) = BrowsePager(viewModelScope, metadata, spec, addons, tmdb).also { it.loadMore() }
+    private fun newPager(spec: BrowseSpec) = BrowsePager(viewModelScope, metadata, spec, addons, tmdb, seen).also { it.loadMore() }
 
     private fun update(f: (DiscoverState) -> DiscoverState) {
         val before = _state.value.spec

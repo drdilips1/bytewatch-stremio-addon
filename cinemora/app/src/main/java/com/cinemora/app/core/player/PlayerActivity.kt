@@ -110,6 +110,12 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val extraSubtitles = mutableListOf<MediaItem.SubtitleConfiguration>()
     private val subtitleDelay = SubtitleDelay()
     private lateinit var nextButton: TextView
+    private lateinit var skipButton: TextView
+    private var autoSubtitles = false
+    /** The intro's start and end (ms) when the user's server marks it. */
+    private var intro: LongRange? = null
+    /** Shows and episodes share a delay: "Show · S1 E2" → "Show". */
+    private val delayKey by lazy { playable.title.substringBefore(" · ").trim() }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -124,6 +130,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 val d = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
                 val show = d > 0 && (p.currentPosition >= d * 0.9 || d - p.currentPosition <= 90_000) && !isLocked && !isInPictureInPictureMode
                 nextButton.visibility = if (show) View.VISIBLE else View.GONE
+            }
+            val r = intro
+            if (p != null && r != null) {
+                val inIntro = p.currentPosition in r.first until (r.last - 1500) && !isLocked && !isInPictureInPictureMode
+                skipButton.visibility = if (inIntro) View.VISIBLE else View.GONE
             }
             handler.postDelayed(this, 1000)
         }
@@ -167,9 +178,13 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             val prefs = container.settings.settings.first()
             applySubtitleStyle(prefs.subtitles)
             audioLanguages = prefs.audioLanguages
+            autoSubtitles = prefs.autoSubtitles
+            subtitleDelay.us = container.settings.subtitleDelay(delayKey) * 1000
             val saved = container.playback.get(playable.key)
             val start = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
             startPlayback(start)
+            // Intro markers from the user's own server, when it has them; asked once, after playback has started.
+            intro = container.sources.intro(playable.key)?.takeIf { it.last - it.first in 5_000..600_000 }
         }
     }
 
@@ -272,6 +287,16 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             visibility = View.GONE
             setOnClickListener { playNext() }
         }
+        skipButton = TextView(this).apply {
+            text = "Skip intro  ›"
+            setTextColor(0xFF101116.toInt())
+            textSize = 15f
+            typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(22), dp(13), dp(22), dp(13))
+            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFD6BD91.toInt()) }
+            visibility = View.GONE
+            setOnClickListener { intro?.let { r -> player?.seekTo(r.last) }; visibility = View.GONE }
+        }
         playerView.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
             setPlayedColor(0xFFD6BD91.toInt())
             setScrubberColor(0xFFF1EEE7.toInt())
@@ -282,6 +307,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setBackgroundColor(Color.BLACK)
             addView(gestures, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(nextButton, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+                marginEnd = dp(32); bottomMargin = dp(96)
+            })
+            addView(skipButton, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
                 marginEnd = dp(32); bottomMargin = dp(96)
             })
             addView(indicator, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -356,6 +384,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         // Start with the preferred audio language (e.g. English, else the Hindi dub); the audio menu can still switch.
         if (audioLanguages.isNotEmpty()) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setPreferredAudioLanguages(*audioLanguages.toTypedArray()).build()
+        }
+        // Subtitles on from the start, in the user's languages, when they asked for that.
+        if (autoSubtitles && audioLanguages.isNotEmpty()) {
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setPreferredTextLanguages(*audioLanguages.toTypedArray())
+                .setSelectUndeterminedTextLanguage(false)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .build()
         }
         player = exo
         playerView.player = exo
@@ -446,6 +482,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             subtitleDelay.us = if (stepMs == null) 0 else (subtitleDelay.us + stepMs * 1000).coerceIn(-30_000_000, 30_000_000)
             refresh()
             player?.let { it.seekTo(it.currentPosition) } // re-pick cues with the new offset
+            val ms = subtitleDelay.us / 1000
+            container.appScope.launch { container.settings.setSubtitleDelay(delayKey, ms) }
         }
         val buttons = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -471,11 +509,18 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             if (c.moveToFirst()) c.getString(0) else null
         } ?: uri.lastPathSegment.orEmpty()
         val mime = PlayerMath.subtitleMime(name) ?: run { toast("Unsupported subtitle file. Use .srt, .vtt, .ass or .ttml"); return }
+        addSubtitle(uri, name.substringBeforeLast('.'), mime)
+        toast("Subtitles: $name")
+    }
+
+    /** Adds a subtitle (a file or an address) and switches to it, keeping the current position. */
+    private fun addSubtitle(uri: Uri, label: String, mime: String, lang: String? = null) {
         val exo = player ?: return
         extraSubtitles.forEachIndexed { i, s -> extraSubtitles[i] = s.buildUpon().setSelectionFlags(0).build() }
         extraSubtitles += MediaItem.SubtitleConfiguration.Builder(uri)
             .setMimeType(mime)
-            .setLabel(name.substringBeforeLast('.'))
+            .setLabel(label)
+            .setLanguage(lang)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT or C.SELECTION_FLAG_FORCED)
             .build()
         val position = exo.currentPosition
@@ -486,13 +531,54 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         exo.setMediaItem(buildItem(), position)
         exo.prepare()
         exo.playWhenReady = wasPlaying
-        toast("Subtitles: $name")
+    }
+
+    /** Searches subtitle add-ons and (with the user's key) OpenSubtitles for this title, then loads the chosen one. */
+    private fun findSubtitlesOnline() {
+        val q = com.cinemora.app.core.data.subtitles.SubtitleQuery.fromKey(playable.key) ?: return
+        val finder = container.subtitleFinder
+        val progress = AlertDialog.Builder(this).setTitle("Finding subtitles…")
+            .setView(android.widget.ProgressBar(this).apply { setPadding(0, dp(16), 0, dp(16)) })
+            .setNegativeButton("Cancel", null).create()
+        val job = lifecycleScope.launch {
+            if (!finder.available()) {
+                progress.dismiss()
+                AlertDialog.Builder(this@PlayerActivity).setTitle("No subtitle sources")
+                    .setMessage("Install a subtitles add-on (Settings → Add-ons), or add your own OpenSubtitles API key in Settings → Subtitles.")
+                    .setPositiveButton("OK", null).show()
+                return@launch
+            }
+            val found = finder.find(q, audioLanguages.ifEmpty { listOf("en") }).take(60)
+            progress.dismiss()
+            if (found.isEmpty()) { flashNote("No subtitles found for this title"); return@launch }
+            val labels = found.map { r -> "${com.cinemora.app.core.data.subtitles.SubLang.name(r.lang)} · ${r.source}\n${r.label}" }.toTypedArray()
+            AlertDialog.Builder(this@PlayerActivity).setTitle("Subtitles online")
+                .setItems(labels) { _, i -> loadOnline(found[i], finder) }
+                .setNegativeButton("Cancel", null).show()
+        }
+        progress.setOnDismissListener { if (job.isActive) job.cancel() }
+        progress.show()
+    }
+
+    private fun loadOnline(r: com.cinemora.app.core.data.subtitles.SubtitleResult, finder: com.cinemora.app.core.data.subtitles.SubtitleFinder) {
+        lifecycleScope.launch {
+            try {
+                val url = finder.resolve(r)
+                val mime = PlayerMath.subtitleMime(Uri.parse(url).path.orEmpty()) ?: PlayerMath.subtitleMime(r.label) ?: MimeTypes.APPLICATION_SUBRIP
+                addSubtitle(Uri.parse(url), "${com.cinemora.app.core.data.subtitles.SubLang.name(r.lang)} · ${r.source}", mime, r.lang)
+                flashNote("Subtitles: ${com.cinemora.app.core.data.subtitles.SubLang.name(r.lang)}")
+            } catch (e: Exception) {
+                toast(e.message ?: "Couldn't load that subtitle")
+            }
+        }
     }
 
     /** Load a file, or change the subtitle style without leaving the video (saved for next time too). */
     private fun showSubtitleMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
         menu.menu.add(0, 1, 0, "Load subtitle file…")
+        val online = com.cinemora.app.core.data.subtitles.SubtitleQuery.fromKey(playable.key) != null
+        if (online) menu.menu.add(0, 6, 0, "Find subtitles online…")
         val delayMs = subtitleDelay.us / 1000
         menu.menu.add(0, 5, 4, "Delay…" + if (delayMs != 0L) "  (%+.1f s)".format(delayMs / 1000.0) else "")
         val size = menu.menu.addSubMenu(0, 2, 1, "Size")
@@ -508,6 +594,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             val next = when (item.itemId) {
                 1 -> { pickSubtitle.launch(arrayOf("*/*")); null }
                 5 -> { showDelayDialog(); null }
+                6 -> { findSubtitlesOnline(); null }
                 in 100..199 -> subtitleStyle.copy(size = SubtitleSize.entries[item.itemId - 100])
                 in 200..299 -> subtitleStyle.copy(color = SubtitleColor.entries[item.itemId - 200])
                 in 300..399 -> subtitleStyle.copy(edge = SubtitleEdge.entries[item.itemId - 300])
@@ -518,7 +605,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 applySubtitleStyle(next)
                 container.appScope.launch { container.settings.setSubtitleStyle(next) }
             }
-            next != null || item.itemId == 1 || item.itemId == 5
+            next != null || item.itemId in listOf(1, 5, 6)
         }
         menu.show()
     }
@@ -684,7 +771,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         playerView.useController = !isInPip && !isLocked
-        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextButton.visibility = View.GONE }
+        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextButton.visibility = View.GONE; skipButton.visibility = View.GONE }
     }
 
     override fun onPause() { super.onPause(); save() }

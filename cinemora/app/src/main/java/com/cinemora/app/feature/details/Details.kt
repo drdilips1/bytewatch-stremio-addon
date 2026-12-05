@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import com.cinemora.app.core.design.components.AmbientGlow
-import com.cinemora.app.core.design.components.TrailerBackdrop
 import com.cinemora.app.core.design.components.fadeOutBottom
 import com.cinemora.app.core.design.components.rememberArtworkTint
 import kotlin.math.roundToInt
@@ -23,8 +22,8 @@ import com.cinemora.app.core.data.metadata.Tmdb
 import com.cinemora.app.core.data.metadata.TmdbExtras
 import com.cinemora.app.core.data.playback.NextUp
 import com.cinemora.app.core.data.playback.PlaybackRepository
-import com.cinemora.app.core.design.components.PeopleRow
-import com.cinemora.app.core.design.components.PersonItem
+
+
 import com.cinemora.app.core.design.components.PosterRow
 import com.cinemora.app.core.design.components.SectionHeader
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,6 +56,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -251,26 +251,17 @@ fun DetailsContent(
     onOpen: (Title) -> Unit = {},
     onToggleWatched: (Episode) -> Unit = {},
     sharedKey: String? = null,
-    trailerBackdrop: Boolean = false,
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
     val d = state.details
     val art = d?.title?.let { it.background ?: it.poster }
-    // The trailer starts once the page has settled, muted; it shows only once YouTube says it's playing.
-    var armed by remember(d?.trailerYoutubeId) { mutableStateOf(false) }
-    var trailerPlaying by remember(d?.trailerYoutubeId) { mutableStateOf(false) }
-    var muted by remember { mutableStateOf(true) }
-    LaunchedEffect(d?.trailerYoutubeId, trailerBackdrop) {
-        armed = false
-        if (trailerBackdrop && d?.trailerYoutubeId != null) { kotlinx.coroutines.delay(1200); armed = true }
-    }
     Box(Modifier.fillMaxSize()) {
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
-        AmbientGlow(rememberArtworkTint(d?.title?.poster ?: art), moving = !list.isScrollInProgress && !trailerPlaying)
+        AmbientGlow(rememberArtworkTint(d?.title?.poster ?: art), moving = !list.isScrollInProgress)
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl)) {
             item("backdrop") {
-                Backdrop(d?.title, sharedKey, d?.trailerYoutubeId?.takeIf { armed }, muted, trailerPlaying, onTrailerEnded = { armed = false; trailerPlaying = false }) { trailerPlaying = it }
+                Backdrop(d?.title, sharedKey)
             }
             when {
                 state.error != null -> item { ErrorState(state.error, onRetry) }
@@ -371,7 +362,12 @@ fun DetailsContent(
                     }
                     val ex = state.extras
                     if (ex != null && ex.cast.isNotEmpty()) item("cast") {
-                        PeopleRow("Cast", ex.cast.map { PersonItem(it.id, it.name, it.role, it.photo) }, onPerson, Modifier.padding(top = s.section))
+                        Column(Modifier.padding(top = s.section)) {
+                            SectionHeader("Cast")
+                            Box(Modifier.padding(horizontal = s.screen)) {
+                                CrewGrid(ex.cast.take(12).map { CrewItem(it.role.orEmpty(), it.name, it.id, it.photo, cast = true) }, onPerson)
+                            }
+                        }
                     }
                     if (d.episodes.isNotEmpty()) item("episodes") {
                         Episodes(d, state.watched, ex?.seasons.orEmpty(), { onPlay(StreamTarget.forEpisode(t, it, d.episodes)) }, onToggleWatched)
@@ -389,37 +385,18 @@ fun DetailsContent(
             onClick = onBack,
             modifier = Modifier.statusBarsPadding().padding(start = 8.dp, top = 4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
-        // Sound toggle for the background trailer, only while it plays.
-        if (trailerPlaying) IconButton(
-            onClick = { muted = !muted },
-            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 8.dp, top = 4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
-        ) {
-            Icon(
-                ImageVector.vectorResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on),
-                if (muted) "Turn trailer sound on" else "Mute trailer", tint = Color.White,
-            )
-        }
     }
 }
 
 @Composable
-private fun Backdrop(title: Title?, sharedKey: String?, trailerId: String?, muted: Boolean, trailerPlaying: Boolean, onTrailerEnded: () -> Unit = {}, onTrailerPlaying: (Boolean) -> Unit) {
+private fun Backdrop(title: Title?, sharedKey: String?) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val h = if (maxWidth > 600.dp) (maxWidth * 0.45f).coerceAtMost(520.dp) else (maxWidth * 0.95f).coerceIn(320.dp, 460.dp)
-        // The artwork (and trailer) fade out at the bottom into the glowing page behind.
+        // The artwork fades out at the bottom into the glowing page behind.
         Box(Modifier.fillMaxWidth().height(h).sharedArt(sharedKey)) {
             Box(Modifier.fillMaxSize().fadeOutBottom(0.5f)) {
                 if (title != null) Artwork(title.background ?: title.poster, title.name, Modifier.fillMaxSize(), showFallbackText = false)
                 else Shimmer(Modifier.fillMaxSize())
-            }
-            if (trailerId != null) {
-                // Drawn as a plain view (video surfaces don't survive offscreen masks), softened at its lower edge instead.
-                val alpha by animateFloatAsState(if (trailerPlaying) 1f else 0f, tween(800), label = "trailer")
-                val bg = MaterialTheme.colorScheme.background
-                Box(Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
-                    TrailerBackdrop(trailerId, muted, onTrailerPlaying, Modifier.fillMaxSize(), alpha, onEnded = onTrailerEnded)
-                    Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to bg.copy(alpha = 0.9f))))
-                }
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.25f to Color.Transparent)))
         }
@@ -430,7 +407,8 @@ private fun Backdrop(title: Title?, sharedKey: String?, trailerId: String?, mute
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RatingBadges(scores: List<ExternalRating>) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // One line; it scrolls sideways if a title has more scores than fit.
+    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         scores.forEach { r ->
             val (label, labelBg, labelInk, valueInk) = ratingStyle(r)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -464,7 +442,7 @@ private fun ratingStyle(r: ExternalRating): RatingStyle = when (r.source) {
     RatingSource.Mal -> RatingStyle("MAL", Color(0xFF2E51A2), Color.White, Color(0xFF6E8FD8))
 }
 
-private data class CrewItem(val role: String, val name: String, val personId: Int?)
+private data class CrewItem(val role: String, val name: String, val personId: Int?, val photo: String? = null, val cast: Boolean = false)
 
 /** Crew in neat outlined boxes, two (or more on wide screens) to a row; with TMDB, each opens the person's page. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -473,22 +451,43 @@ private fun CrewGrid(items: List<CrewItem>, onPerson: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 10.dp
-        val columns = (maxWidth / 170.dp).toInt().coerceIn(2, 4)
-        val w = (maxWidth - gap * (columns - 1)) / columns
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
-            items.forEach { item ->
+        // At least two boxes a row on a phone, up to four on a tablet.
+        val columns = (maxWidth / 160.dp).toInt().coerceIn(2, 4)
+        // Fixed rows with equal weights: pixel rounding can never push a box onto its own line.
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+          items.chunked(columns).forEach { rowItems ->
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            rowItems.forEach { item ->
                 val id = item.personId
-                Column(
-                    Modifier.width(w).clip(MaterialTheme.shapes.small)
+                Row(
+                    Modifier.weight(1f).height(if (item.cast) 60.dp else 56.dp).clip(MaterialTheme.shapes.small)
                         .border(1.dp, c.outline.copy(alpha = 0.7f), MaterialTheme.shapes.small)
                         .then(if (id != null) Modifier.clickable { onPerson(id) } else Modifier)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = if (item.cast) 8.dp else 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(item.role.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(3.dp))
-                    Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (item.cast) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(c.surfaceVariant), contentAlignment = Alignment.Center) {
+                            if (item.photo != null) Artwork(item.photo, item.name, Modifier.fillMaxSize(), showFallbackText = false)
+                            else Text(item.name.split(' ').mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        if (item.cast) {
+                            Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (item.role.isNotBlank()) Text(item.role, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else {
+                            Text(item.role.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(3.dp))
+                            Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
+            repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
+            }
+          }
         }
     }
 }

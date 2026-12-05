@@ -37,7 +37,7 @@ class Plex(
     private val secrets: SecretStore,
     private val version: String = "1",
     private val account: String = "https://plex.tv",
-) : BrowsableSource, PlaybackReporter {
+) : BrowsableSource, PlaybackReporter, IntroProvider {
     override val id = "plex"
     override val title = "Plex"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -196,6 +196,20 @@ class Plex(
         if (secrets.get(K_TOKEN) == null) return emptyMap()
         val s = servers.firstOrNull { srv -> (listOfNotNull(reachable[srv.id]) + srv.uris).any { url.startsWith(it.trimEnd('/') + "/") } } ?: return emptyMap()
         return mapOf("X-Plex-Token" to s.token, "X-Plex-Client-Identifier" to clientId, "X-Plex-Product" to "Cinemora")
+    }
+
+    // ---- intro markers
+
+    override fun ownsIntro(key: String) = owns(key)
+
+    override suspend fun intro(key: String): LongRange? {
+        val s = current ?: servers.firstOrNull() ?: return null
+        val base = address(s)
+        val meta = container(base, "/library/metadata/${key.removePrefix("plex:")}?includeMarkers=1", s.token)["Metadata"].objects().firstOrNull() ?: return null
+        val m = meta["Marker"].objects().firstOrNull { it.s("type") == "intro" } ?: return null
+        val a = m.l("startTimeOffset") ?: return null
+        val b = m.l("endTimeOffset") ?: return null
+        return if (b > a) a..b else null
     }
 
     // ---- progress

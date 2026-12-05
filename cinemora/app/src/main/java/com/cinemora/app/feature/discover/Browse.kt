@@ -95,8 +95,13 @@ class BrowsePager(
     val spec: BrowseSpec,
     private val addons: AddonRepository? = null,
     private val tmdb: Tmdb? = null,
+    /** IMDb ids of titles the user has finished, left out of mood pages. */
+    private val seen: (suspend () -> Set<String>)? = null,
 ) {
     private val _state = MutableStateFlow(BrowseState())
+    private val mood = if (spec.kind == "mood") Mood.entries.firstOrNull { it.name == spec.value } else null
+    /** Mood Cinema 2.0 with a TMDB key: one quality-filtered discover query across the mood's genres. */
+    private val tmdbMood get() = mood != null && tmdb?.connected?.value == true
     val state: StateFlow<BrowseState> = _state
     /** For an add-on catalog page: the catalog, rebuilt from the route. */
     private val addonCatalog: AddonCatalog? = if (spec.kind == "addon") AddonCatalog.keyParts(spec.value)?.let { (name, id, type, url) ->
@@ -127,6 +132,7 @@ class BrowsePager(
                                 }
                                 spec.kind == "language" -> (tmdb ?: throw IllegalStateException("Add your TMDB key in Settings → Metadata"))
                                     .byLanguage(spec.type, spec.value, tmdbPage + 1).also { tmdbPage++ }
+                                tmdbMood -> if (i == 0) tmdb!!.byMood(spec.type, mood!!.genres, tmdbPage + 1).also { tmdbPage++ } else emptyList<Title>().also { exhausted[i] = true }
                                 else -> metadata.feed(feeds[i], skips[i])
                             }
                         }
@@ -135,10 +141,13 @@ class BrowsePager(
                 pages.forEachIndexed { i, p -> skips[i] += p.size; if (p.isEmpty()) exhausted[i] = true }
                 val merged = interleave(pages)
                 val seen = _state.value.items.mapTo(HashSet()) { it.id }
-                val fresh = merged.filter { seen.add(it.id) }
+                // Moods: good films only (rated 6.5+ where a rating is known), and nothing already watched.
+                val skip = if (mood != null) runCatching { this@BrowsePager.seen?.invoke() }.getOrNull().orEmpty() else emptySet()
+                val unique = merged.filter { seen.add(it.id) }
+                val fresh = unique.filter { mood == null || ((it.rating ?: 10.0) >= 6.5 && it.id !in skip) }
                 _state.value = BrowseState(
                     items = _state.value.items + fresh,
-                    endReached = exhausted.all { it } || fresh.isEmpty(),
+                    endReached = exhausted.all { it } || unique.isEmpty(),
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "Network error")
@@ -160,8 +169,9 @@ class BrowseViewModel(
     val spec: BrowseSpec,
     addons: AddonRepository? = null,
     tmdb: Tmdb? = null,
+    seen: (suspend () -> Set<String>)? = null,
 ) : ViewModel() {
-    private val pager = BrowsePager(viewModelScope, metadata, spec, addons, tmdb)
+    private val pager = BrowsePager(viewModelScope, metadata, spec, addons, tmdb, seen)
     val state: StateFlow<BrowseState> = pager.state
     init { pager.loadMore() }
     fun loadMore() = pager.loadMore()

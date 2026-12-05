@@ -81,6 +81,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.cinemora.app.container
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.cinemora.app.core.data.debrid.DebridAccount
@@ -176,7 +177,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 }
             }
             screen(Tab.Discover.route) {
-                val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb, container.addons, container.settings) }
+                val vm = viewModel { DiscoverViewModel(container.metadata, container.tmdb, container.addons, container.settings, seenTitles(container)) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val results by vm.results.collectAsStateWithLifecycle()
                 val catalogs by container.addons.catalogs.collectAsStateWithLifecycle(emptyList())
@@ -214,6 +215,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                 val pmAccount by container.premiumize.account.collectAsStateWithLifecycle()
                 val tmdbConnected by container.tmdb.connected.collectAsStateWithLifecycle()
                 val mdbConnected by container.mdbList.connected.collectAsStateWithLifecycle()
+                val osConnected by container.openSubtitles.connected.collectAsStateWithLifecycle()
                 val addons by container.addons.addons.collectAsStateWithLifecycle(emptyList())
                 SettingsContent(
                     state, container.metadata.name, version, padding, vm::setTheme, vm::setAccent, vm::clearLibrary,
@@ -242,8 +244,10 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     mdbListConnected = mdbConnected,
                     onMdbList = { nav.navigate("mdblist") },
                     onTmdb = { nav.navigate("tmdb") },
-                    onTrailerBackdrops = vm::setTrailerBackdrops,
                     onAudioLanguages = vm::setAudioLanguages,
+                    onAutoSubtitles = vm::setAutoSubtitles,
+                    openSubtitlesConnected = osConnected,
+                    onOpenSubtitles = { nav.navigate("opensubtitles") },
                 )
             }
             screen("details/{type}/{id}") { e ->
@@ -269,7 +273,6 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onOpen = open,
                     onToggleWatched = vm::toggleWatched,
                     sharedKey = SharedArt.key(id),
-                    trailerBackdrop = appSettings?.trailerBackdrops == true,
                 )
             }
             screen("person/{id}") { e ->
@@ -307,6 +310,11 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     state, padding, { if (!vm.back()) nav.popBackStack() }, vm::add, vm::remove, vm::open, vm::setQuery,
                     { e -> play(vm.playable(e)) }, onGuide = vm::loadGuide,
                 )
+            }
+            screen("opensubtitles") {
+                val vm = viewModel { com.cinemora.app.feature.settings.OpenSubtitlesViewModel(container.openSubtitles) }
+                val state by vm.state.collectAsStateWithLifecycle()
+                com.cinemora.app.feature.settings.OpenSubtitlesContent(state, padding, { nav.popBackStack() }, vm::connect, vm::test, vm::remove)
             }
             screen("mdblist") {
                 val vm = viewModel { com.cinemora.app.feature.settings.MdbListViewModel(container.mdbList) }
@@ -371,7 +379,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     e.arguments?.getString("kind").orEmpty(),
                     e.arguments?.getString("value").orEmpty().let { if (it == "-") "" else it },
                 )
-                val vm = viewModel { BrowseViewModel(container.metadata, spec, container.addons, container.tmdb) }
+                val vm = viewModel { BrowseViewModel(container.metadata, spec, container.addons, container.tmdb, seenTitles(container)) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 BrowseContent(spec.title, state, padding, { nav.popBackStack() }, open, vm::loadMore, vm::loadMore)
             }
@@ -446,6 +454,11 @@ private fun BottomBar(route: String?, nav: NavHostController) {
             }
         }
     }
+}
+
+/** IMDb ids of titles finished in Cinemora, so mood pages don't suggest them again. */
+private fun seenTitles(container: com.cinemora.app.AppContainer): suspend () -> Set<String> = {
+    container.playback.recent.first().filter { it.finished && it.episode == null }.mapNotNull { it.imdbId }.toSet()
 }
 
 private fun DebridAccount.statusLine() = when (this) {
