@@ -23,6 +23,7 @@ import { persisted } from '../src/lib/store.js';
 import { searchCovers, setFix, fixFor } from '../src/lib/meta.js';
 import { searchTitle } from '../src/lib/match.js';
 import * as phone from '../src/sources/local.js';
+import { powerAvailable, powerNow, askPower, openPowerSettings, checkPower } from './power.js';
 
 /** A cover, or a quiet typographic one when there's no picture. */
 export function Cover({ book, class: cls = '', px = 0 }) {
@@ -1168,6 +1169,23 @@ function Copies({ copies, provider, onPick, busy, open: opened = false }) {
 }
 
 /** This version, and the newest: check, then download (with its %) and install, in the app. */
+/** Keep playing with the screen off: Android's battery setting for Audibrisk (power.js). */
+function PowerRow() {
+  const { free } = useStore(powerNow);
+  useEffect(() => void checkPower(), []);
+  return (
+    <div class="b-set-row">
+      <div>
+        <b>Keep playing with the screen off</b>
+        <small>{free ? 'On — Android leaves Audibrisk running while you listen' : 'Off — Android may stop your book a few minutes after the screen goes off'}</small>
+      </div>
+      <button class="b-pill" onClick={free ? openPowerSettings : askPower}>
+        {free ? 'Change' : 'Allow'}
+      </button>
+    </div>
+  );
+}
+
 function UpdateRow() {
   const u = useStore(updState);
   const [note, setNote] = useState('');
@@ -1420,6 +1438,12 @@ function SettingsSheet({ close }) {
                 </button>
               )}
             </div>
+          </>
+        )}
+        {powerAvailable && (
+          <>
+            <h4 class="b-sheet-h">Playback</h4>
+            <PowerRow />
           </>
         )}
         <Sources />

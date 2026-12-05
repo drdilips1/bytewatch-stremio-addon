@@ -447,3 +447,20 @@ export function nowFirst(list, now, same = () => false) {
   if (i > 0) return [list[i], ...list.slice(0, i), ...list.slice(i + 1)];
   return [now, ...list];
 }
+
+/**
+ * Keep playing with the screen off (power.js): ask now? A streamed book (not saved or on the
+ * phone) is playing, Android's battery is still "Optimized", and the question wasn't shown yet.
+ */
+export function offerKeepPlaying(s, { available, free, asked }) {
+  if (!available || asked || free !== false || !s?.playing || !s.book || s.book.offline) return false;
+  const where = placeOf(s.book);
+  return !!where && where.key !== 'phone' && where.key !== 'saved';
+}
+
+/** torbox://kind/param/id/fileId for a finished TorBox part (the phone fetches its link), or null. */
+export function torboxAddress(t, book) {
+  const tb = t?.tb;
+  if (!tb || book?.offline || book?.fetching || !tb.kind || !tb.param || tb.id == null || tb.fileId == null) return null;
+  return `torbox://${tb.kind}/${tb.param}/${encodeURIComponent(tb.id)}/${encodeURIComponent(tb.fileId)}`;
+}

@@ -99,6 +99,51 @@ describe('Audibrisk public build (Android side)', () => {
   });
 });
 
+describe('Audibrisk keeps playing with the screen off', () => {
+  it("patches the shared player's link resolver for torbox:// parts (and the real file still matches)", async () => {
+    const fs = await import('node:fs');
+    const { torboxResolver } = await import('./publicjava.mjs');
+    const java = fs.readFileSync(new URL('../android/app/src/main/java/app/inkwell/books/InkwellPlayerPlugin.java', import.meta.url), 'utf8');
+    const out = torboxResolver(java);
+    expect(out).toContain('"torbox".equals(given.uri.getScheme()) ? given.withUri(CarTorbox.resolve(getContext(), given.uri)) : given;');
+    expect(out).toContain('return dataSpec.withAdditionalHeaders(new HashMap<>(requestHeaders));');
+    expect(() => torboxResolver('class A {}')).toThrow(/moved/);
+  });
+  it('rebrand adds the battery permission and registers its own plugin', async () => {
+    const fs = await import('node:fs');
+    const src = fs.readFileSync(new URL('./rebrand.mjs', import.meta.url), 'utf8');
+    expect(src).toContain('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS');
+    expect(src).toContain('registerPlugin(BriskPowerPlugin.class)');
+    const manifest = fs.readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+    expect(manifest).toContain('<uses-permission android:name="android.permission.WAKE_LOCK" />');
+    expect(manifest).not.toContain('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'); // shared app unchanged
+    const main = fs.readFileSync(new URL('../android/app/src/main/java/app/inkwell/books/MainActivity.java', import.meta.url), 'utf8');
+    expect(main).toContain('registerPlugin(InkwellPlayerPlugin.class);');
+  });
+  it('a TorBox part becomes an address the phone fetches itself; unfinished ones do not', async () => {
+    const { torboxAddress } = await import('./logic.js');
+    const t = { tb: { kind: 'torrents', param: 'torrent_id', id: '123', fileId: 7 } };
+    expect(torboxAddress(t, { uid: 'tb:t:123' })).toBe('torbox://torrents/torrent_id/123/7');
+    expect(torboxAddress(t, { uid: 'tb:t:123', fetching: { progress: 0.4 } })).toBe(null);
+    expect(torboxAddress({ url: 'https://x' }, { uid: 'rd:1' })).toBe(null);
+    expect(torboxAddress(t, { uid: 'tb:t:123', offline: true })).toBe(null);
+  });
+  it('asks once, only for a streamed book that plays, only while the battery is optimised', async () => {
+    const { offerKeepPlaying: shouldOffer } = await import('./logic.js');
+    const tb = { playing: true, book: { uid: 'tb:t:1', title: 'Dune' } };
+    const o = { available: true, free: false, asked: false };
+    expect(shouldOffer(tb, o)).toBe(true);
+    expect(shouldOffer({ ...tb, book: { uid: 'lv:9' } }, o)).toBe(true);
+    expect(shouldOffer(tb, { ...o, asked: true })).toBe(false);
+    expect(shouldOffer(tb, { ...o, free: true })).toBe(false);
+    expect(shouldOffer(tb, { ...o, free: null })).toBe(false);
+    expect(shouldOffer(tb, { ...o, available: false })).toBe(false);
+    expect(shouldOffer({ ...tb, playing: false }, o)).toBe(false);
+    expect(shouldOffer({ playing: true, book: { uid: 'loc:x' } }, o)).toBe(false);
+    expect(shouldOffer({ playing: true, book: { uid: 'tb:t:1', offline: true } }, o)).toBe(false);
+  });
+});
+
 describe('Audibrisk updates', () => {
   it('compares versions as numbers', async () => {
     const { newer } = await import('./logic.js');

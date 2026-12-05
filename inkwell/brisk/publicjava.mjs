@@ -39,3 +39,21 @@ export function publicJava(code) {
     .replace(/annas-archive/g, 'site-b.invalid')
     .replace(/Bookshare/g, 'the site');
 }
+
+/**
+ * The app's own player: a torbox://kind/param/id/fileId part is turned into a fresh TorBox link
+ * right when the player opens it (CarTorbox, as the car-only player does). Audibrisk only.
+ */
+export function torboxResolver(code) {
+  const old = `dataSpec -> {
+            if (requestHeaders.isEmpty()) return dataSpec;
+            return dataSpec.withAdditionalHeaders(new HashMap<>(requestHeaders));`;
+  if (!code.includes(old)) throw new Error("InkwellPlayerPlugin's link resolver has moved — update torboxResolver in brisk/publicjava.mjs");
+  return code.replace(
+    old,
+    `given -> {
+            androidx.media3.datasource.DataSpec dataSpec = "torbox".equals(given.uri.getScheme()) ? given.withUri(CarTorbox.resolve(getContext(), given.uri)) : given;
+            if (requestHeaders.isEmpty()) return dataSpec;
+            return dataSpec.withAdditionalHeaders(new HashMap<>(requestHeaders));`,
+  );
+}

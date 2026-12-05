@@ -268,6 +268,9 @@ async function tbDetails(book) {
       mime: mimeFor(f.name),
       index: i,
       size: Number(f.size || f.bytes) || 0, // estimates the part's length before it plays
+      // Which TorBox file this is (finished downloads only): lets an app hand the phone's player
+      // an address it turns into a fresh link by itself (Audibrisk's screen-off queue).
+      ...(pending ? {} : { tb: { kind, param, id, fileId: f.id } }),
       // Download links expire, so they're requested right before playback.
       resolve: async () => {
         // Still downloading on TorBox: the link would be a partial file, so report progress instead.

@@ -755,19 +755,29 @@ async function loadTrack(i, startAt = 0, autoplay = true) {
 // the app asleep (the app's own code may not run then to start the next part).
 let queueBase = 0; // the track the phone's player list starts with
 const AHEAD = 3;
+// Opt-in (Audibrisk only): an address the phone's player turns into a fresh link by itself
+// (e.g. torbox://…), so queued parts need no link from the app and never expire, and how many
+// parts to queue then. Unset: the parts' links are fetched here, as before.
+let nativeQueue = null; // { address(track, book) -> string | null, ahead }
+export const setNativeQueue = (o) => (nativeQueue = o || null);
 async function queueAhead(token) {
   if (!engine.queue || state.sleepEndOfTrack) return;
   const b = state.book;
   const items = [];
-  for (let k = state.index + 1; k < Math.min(state.tracks.length, state.index + 1 + AHEAD); k++) {
+  const ahead = nativeQueue?.ahead || AHEAD;
+  let art;
+  for (let k = state.index + 1; k < Math.min(state.tracks.length, state.index + 1 + ahead); k++) {
     const t = state.tracks[k];
+    const addr = nativeQueue?.address?.(t, b) || null;
+    if (!addr && k > state.index + AHEAD) break; // only the usual few need the app's links
     try {
-      if (!t.url && t.resolve) t.url = await t.resolve();
+      if (!addr && !t.url && t.resolve) t.url = await t.resolve();
     } catch {
       break; // e.g. still downloading on TorBox: the app starts it itself later
     }
-    if (token !== loadToken || !t.url) break;
-    items.push({ url: t.url, title: b.title || t.title, artist: b.author || '', album: b.title, artwork: await lockArtNow(b), ...(t.mime ? { mime: t.mime } : {}) });
+    const url = addr || t.url;
+    if (token !== loadToken || !url) break;
+    items.push({ url, title: b.title || t.title, artist: b.author || '', album: b.title, artwork: art || (art = await lockArtNow(b)), ...(t.mime ? { mime: t.mime } : {}) });
   }
   if (token === loadToken) engine.queue(items).catch?.(() => {});
 }

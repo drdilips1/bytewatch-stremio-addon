@@ -315,6 +315,19 @@
   next window = playback audit (report only) + this fix. If that fixes it: Audibrisk asks for
   "ignore battery optimisation" once (shared native?) and/or keep 0.5 s ticks for Brisk. Fix needs
   shared android/ code → warn the user first (Audiohub+ uses it).
+- DONE 5 Dec (committed + pushed, NOT built; user "Build 1 & 2 and only for Audibrisk"): fix options 1 + 2.
+  (1) brisk/power.js + brisk/android-java/BriskPowerPlugin.java (Audibrisk-only plugin "BriskPower":
+  isFree / askFree / openAppSettings), copied in and registered by rebrand.mjs, which also adds
+  REQUEST_IGNORE_BATTERY_OPTIMIZATIONS to the manifest. One-time sheet "Keep playing with the
+  screen off?" (app.jsx KeepPlaying) the first time a streamed book plays while battery is
+  Optimized; Settings → Playback row (Allow / Change). (2) rebrand.mjs patches InkwellPlayerPlugin's
+  link resolver (publicjava.mjs torboxResolver) so torbox:// parts get a fresh link natively
+  (CarTorbox); power.js sends the TorBox key (setCarTorbox) and turns on player.setNativeQueue
+  { address: torboxAddress, ahead: 40 }. Shared JS touched but changes nothing for other apps:
+  player.js setNativeQueue (opt-in, default off) and debrid.js tracks carry tb {kind,param,id,fileId}
+  (finished downloads only). Shared android/ untouched. What's new EDITION 4. Java checked with
+  stub classes only (no Android SDK here). To test after Build: Optimized battery, a TorBox book,
+  screen off for 30+ min.
 - AUDIT 5 Dec (report only, no code changed). Likely cause of the screen-off stop: Android 12+ won't
   let an app restart its foreground (playing) service from the background unless battery is
   "Unrestricted". Media3 drops the service out of the foreground whenever the player is ENDED or IDLE

@@ -9,6 +9,9 @@ import * as player from '../src/lib/player.js';
 import { Home, BookPage, PeoplePage } from './screens.jsx';
 import { MiniPlayer, FullPlayer } from './player.jsx';
 import './update.js';
+import { useStore } from '../src/lib/store.js';
+import { useBackClose } from '../src/lib/nav.js';
+import { powerNow, askPower, notNow } from './power.js';
 
 const ROUTES = { book: BookPage, people: PeoplePage };
 
@@ -41,7 +44,37 @@ export function App() {
       </main>
       {hasBook && route.overlay !== 'player' && <MiniPlayer />}
       {route.overlay === 'player' && <FullPlayer />}
+      <KeepPlaying />
       <Toaster />
+    </div>
+  );
+}
+
+// Asked once, the first time a streamed book plays (Android, battery still "Optimized"): with
+// it, Android keeps the book playing with the screen off. Settings → Playback changes it later.
+function KeepPlaying() {
+  const { offer } = useStore(powerNow);
+  if (!offer) return null;
+  return <KeepPlayingSheet />;
+}
+
+function KeepPlayingSheet() {
+  useBackClose(true, notNow);
+  return (
+    <div class="b-sheet-bg" onClick={notNow}>
+      <div class="b-sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>Keep playing with the screen off?</h3>
+        <p class="b-sheet-sub">Android can put Audibrisk to sleep a few minutes after the screen goes off, and your book stops. Let it run in the background and the book plays on — it only works while you listen.</p>
+        <p class="b-sheet-sub">You can change this any time in Settings.</p>
+        <div class="b-upnext-actions">
+          <button class="b-pill" onClick={notNow}>
+            Not now
+          </button>
+          <button class="b-pill b-pill-go" onClick={askPower}>
+            Allow
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

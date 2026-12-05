@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { emptyMethods, publicJava } from './publicjava.mjs';
+import { emptyMethods, publicJava, torboxResolver } from './publicjava.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.join(here, '../android/app');
@@ -33,6 +33,17 @@ edit('src/main/AndroidManifest.xml', (s) =>
     .replace(/\s*<meta-data android:name="android\.app\.shortcuts"[^>]*\/>/, '')
     .replace(/\s*<!-- Home-screen widget[\s\S]*?<\/receiver>/, ''),
 );
+
+// Audibrisk only — keep playing with the screen off:
+// (1) its own plugin (BriskPowerPlugin) asks Android, once, to leave the app's battery alone;
+// (2) the phone's player opens torbox:// parts itself (a fresh link each time, as the car-only
+//     player already does), so queued parts never wait for the app's page or expire.
+fs.copyFileSync(path.join(here, 'android-java/BriskPowerPlugin.java'), path.join(app, 'src/main/java/app/inkwell/books/BriskPowerPlugin.java'));
+edit('src/main/java/app/inkwell/books/MainActivity.java', (s) => s.replace('registerPlugin(InkwellPlayerPlugin.class);', 'registerPlugin(InkwellPlayerPlugin.class);\n        registerPlugin(BriskPowerPlugin.class);'));
+edit('src/main/AndroidManifest.xml', (s) =>
+  s.replace('<uses-permission android:name="android.permission.WAKE_LOCK" />', '<uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />'),
+);
+edit('src/main/java/app/inkwell/books/InkwellPlayerPlugin.java', (s) => torboxResolver(s));
 
 // Public build: the shared Android code's helpers for Audiohub+-only sites (the tracker,
 // qBittorrent, Bookshare) do nothing in Audibrisk, and their site names are gone from the app.
