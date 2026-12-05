@@ -306,7 +306,13 @@
   Ruled out: Brisk B1–B3 (failure swap / next part use player.subscribe, not usePlayer). Suspects:
   the page's JS throttled / frozen after ~5 min hidden, so queueAhead (TorBox links for the next 3
   parts, player.js ~753) or advanced() doesn't run; or Android freezing the app (Optimized).
-  Asked the user to test with battery "Unrestricted". If that fixes it: Audibrisk asks for
+  5 Dec: user tested battery "Unrestricted" → it KEEPS PLAYING. So Android puts the app to sleep.
+  Nothing in the code asks for it yet (no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS anywhere). Plan (shared
+  android/, warn first): manifest permission + a player-plugin method isBatteryFree / askBatteryFree
+  (Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS); Audibrisk asks once, the first time a
+  cloud book plays (calm sheet: "Keep playing with the screen off?"), plus a Settings row. Also
+  find in the audit why v1.0.23 didn't need it (3 s away ticks?). User said OK to the audit (5 Dec):
+  next window = playback audit (report only) + this fix. If that fixes it: Audibrisk asks for
   "ignore battery optimisation" once (shared native?) and/or keep 0.5 s ticks for Brisk. Fix needs
   shared android/ code → warn the user first (Audiohub+ uses it).
 - DONE 4 Dec (committed, NOT pushed / built; user "build whatever you recommended"): B1 brisk.css
