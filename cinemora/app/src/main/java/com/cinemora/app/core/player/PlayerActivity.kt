@@ -119,8 +119,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     /** Under the title: what is playing ("1080p · WEB-DL · 4.2 GB · TorBox"), then what the decoder really gets. */
     private lateinit var streamLine: TextView
     private var autoSubtitles = false
-    /** The intro's start and end (ms) when the user's server marks it. */
-    private var intro: LongRange? = null
+    /** Intro, recap, credits, chapters and timeline pictures from the user's own server, when it has them. */
+    private var markers = com.cinemora.app.core.data.sources.PlaybackMarkers()
+    private var skipTarget: com.cinemora.app.core.data.sources.Segment? = null
     /** Shows and episodes share a delay: "Show · S1 E2" → "Show". */
     private val delayKey by lazy { playable.title.substringBefore(" · ").trim() }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
@@ -142,6 +143,51 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private var onlineJob: kotlinx.coroutines.Job? = null
     private val panelBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { panel.back() }
+    }
+
+    // ---------- Phase 11: navigation and tools ----------
+    private val ab = AbRepeat()
+    private val dream = DreamTimer()
+    private lateinit var abPill: TextView
+    private lateinit var nextRow: LinearLayout
+    private lateinit var stayButton: TextView
+    private lateinit var preview: LinearLayout
+    private lateinit var previewImage: android.widget.ImageView
+    private lateinit var previewTime: TextView
+    private var previewJob: kotlinx.coroutines.Job? = null
+    private var previewWanted = -1L
+    /** Seconds left on the next-episode countdown, or −1 when none is running. */
+    private var countdown = -1
+    private var countdownDismissed = false
+    private val nextText by lazy { "Next episode · ${playable.nextLabel.orEmpty()}  ›" }
+    private val abTick = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (!ab.active) return
+            ab.loopTarget(p.currentPosition)?.let { p.seekTo(it) }
+            handler.postDelayed(this, 100)
+        }
+    }
+    private val dreamTick = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (dream.choice == null) { p.volume = 1f; updateTimerLabel(); return }
+            val rem = dreamRemaining()
+            if (dream.due(rem)) {
+                p.volume = 1f
+                p.pause()
+                dream.set(null, android.os.SystemClock.elapsedRealtime())
+                save()
+                updateTimerLabel()
+                // Let the phone sleep: nothing is playing any more.
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); playerView.keepScreenOn = false
+                flashNote("Dream Timer · paused")
+                return
+            }
+            p.volume = dream.volume(rem)
+            updateTimerLabel()
+            handler.postDelayed(this, if (rem != null && rem < DreamTimer.FADE_MS) 250 else 1000)
+        }
     }
 
     // ---------- Phase 9: everyday control ----------
@@ -178,19 +224,32 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val saveTick = object : Runnable {
         override fun run() { save(); handler.postDelayed(this, 5000) }
     }
-    /** Shows "Next episode" once the credits are likely rolling (90% in, or the last 90 seconds). */
+    /**
+     * The corner pill: "Skip intro / recap / preview" in marked parts, "Next episode" at the credits (or near the end
+     * when nothing is marked), and the opt-in countdown.
+     */
     private val nextTick = object : Runnable {
         override fun run() {
             val p = player
-            if (p != null && playable.nextLabel != null) {
+            if (p != null) {
                 val d = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
-                val show = d > 0 && (p.currentPosition >= d * 0.9 || d - p.currentPosition <= 90_000) && !isLocked && !isInPictureInPictureMode
-                nextButton.visibility = if (show) View.VISIBLE else View.GONE
-            }
-            val r = intro
-            if (p != null && r != null) {
-                val inIntro = p.currentPosition in r.first until (r.last - 1500) && !isLocked && !isInPictureInPictureMode
-                skipButton.visibility = if (inIntro) View.VISIBLE else View.GONE
+                val pos = p.currentPosition
+                val hidden = isLocked || isInPictureInPictureMode || (::panel.isInitialized && panel.isOpen)
+                when (val action = if (hidden) null else CornerLogic.at(markers, pos, d, playable.nextLabel != null)) {
+                    is CornerAction.Skip -> {
+                        skipTarget = action.segment
+                        skipButton.text = action.segment.kind.skipLabel + "  ›"
+                        skipButton.visibility = View.VISIBLE
+                        nextRow.visibility = View.GONE
+                        resetCountdown()
+                    }
+                    CornerAction.Next -> {
+                        skipButton.visibility = View.GONE
+                        nextRow.visibility = View.VISIBLE
+                        updateCountdown(p, d, pos)
+                    }
+                    null -> { skipButton.visibility = View.GONE; nextRow.visibility = View.GONE; resetCountdown() }
+                }
             }
             handler.postDelayed(this, 1000)
         }
@@ -259,8 +318,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             val saved = container.playback.get(playable.key)
             val start = playable.startMs ?: saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
             startPlayback(start)
-            // Intro markers from the user's own server, when it has them; asked once, after playback has started.
-            intro = container.sources.intro(playable.key)?.takeIf { it.last - it.first in 5_000..600_000 }
+            // Markers from the user's own server, when it has them; asked once, after playback has started.
+            loadMarkers()
         }
     }
 
@@ -356,7 +415,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             visibility = View.GONE
         }
         nextButton = TextView(this).apply {
-            text = "Next episode · ${playable.nextLabel.orEmpty()}  ›"
+            text = nextText
             setTextColor(0xFF101116.toInt())
             textSize = 15f
             typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
@@ -374,12 +433,70 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setPadding(dp(22), dp(13), dp(22), dp(13))
             background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xFFD6BD91.toInt()) }
             visibility = View.GONE
-            setOnClickListener { intro?.let { r -> player?.let { p -> seekHistory.record(p.currentPosition, r.last); p.seekTo(r.last) } }; visibility = View.GONE }
+            setOnClickListener {
+                skipTarget?.let { seg -> player?.let { p -> seekHistory.record(p.currentPosition, seg.endMs); p.seekTo(seg.endMs) } }
+                visibility = View.GONE
+            }
+        }
+        stayButton = TextView(this).apply {
+            text = "Stay"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(20), dp(13), dp(20), dp(13))
+            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xCC101116.toInt()); setStroke(dp(1), 0x40F1EEE7) }
+            visibility = View.GONE
+            setOnClickListener { countdownDismissed = true; resetCountdown() }
+        }
+        nextRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            addView(stayButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) })
+            addView(nextButton)
+        }
+        nextButton.visibility = View.VISIBLE
+        abPill = TextView(this).apply {
+            setTextColor(0xFF101116.toInt())
+            textSize = 13f
+            typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xE6D6BD91.toInt()) }
+            visibility = View.GONE
+            contentDescription = "A-B repeat. Tap to stop"
+            setOnClickListener { ab.clear(); updateAb(); flashNote("A-B repeat off") }
+        }
+        previewImage = android.widget.ImageView(this).apply {
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) { outline.setRoundRect(0, 0, view.width, view.height, dp(10).toFloat()) }
+            }
+            visibility = View.GONE
+        }
+        previewTime = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            typeface = uiFont?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            maxLines = 2
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
+        preview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(4), dp(4), dp(4), dp(2))
+            background = GradientDrawable().apply { cornerRadius = dp(13).toFloat(); setColor(0xE6121318.toInt()) }
+            visibility = View.INVISIBLE
+            addView(previewImage, LinearLayout.LayoutParams(dp(176), dp(99)))
+            addView(previewTime, LinearLayout.LayoutParams(dp(184), ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         return FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(gestures, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(nextButton, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
+            addView(abPill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(18) })
+            addView(nextRow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
                 marginEnd = dp(32); bottomMargin = dp(96)
             })
             addView(skipButton, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
@@ -464,6 +581,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private fun startPlayback(startMs: Long) {
         handler.removeCallbacks(saveTick); handler.removeCallbacks(nextTick); handler.removeCallbacks(retry)
+        handler.removeCallbacks(abTick); handler.removeCallbacks(dreamTick)
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(Http.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
@@ -531,9 +649,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY && retries > 0) { retries = 0; flashNote("Back on") }
                 if (state == Player.STATE_READY && !reportedStart) { reportedStart = true; report(com.cinemora.app.core.data.sources.PlaybackEvent.Start) }
-                if (state == Player.STATE_ENDED) { ended = true; save(); finish() }
+                if (state == Player.STATE_ENDED) {
+                    // The opt-in countdown carries on to the next episode; the Dream Timer's "end of video" stops here.
+                    if (prefs.autoNext && !countdownDismissed && playable.nextLabel != null && dream.choice != DreamTimer.END_OF_VIDEO) playNext()
+                    else { ended = true; save(); finish() }
+                }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); playerView.keepScreenOn = true }
                 if (reportedStart && !isPlaying && !ended) report(com.cinemora.app.core.data.sources.PlaybackEvent.Pause)
             }
             override fun onPlayerError(error: PlaybackException) = handleError(error)
@@ -558,6 +681,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         if (opening.isNotEmpty()) flashNote(opening)
         handler.postDelayed(saveTick, 5000)
         handler.post(nextTick)
+        if (ab.active) handler.post(abTick)
+        if (dream.choice != null) handler.post(dreamTick)
     }
 
     /** Adds what the player actually decodes ("playing 1080p HEVC") to the stream line, so the truth is always on screen. */
@@ -655,10 +780,218 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         row("Sound", soundSummary(), R.drawable.ic_equalizer) { panel.push(soundPage()) }
         row("Subtitle style", subtitleStyle.let { "${it.size.longLabel} · ${it.color.label}" }, R.drawable.ic_style) { panel.push(subtitleStylePage()) }
         row("Repeat last line", null, R.drawable.ic_repeat_line, chevron = false) { panel.close(); repeatLine() }
+        if (markers.chapters.isNotEmpty()) row("Chapters", markers.chapterAt(player?.currentPosition ?: 0)?.title ?: "${markers.chapters.size}", R.drawable.ic_chapters) { panel.push(chaptersPage()) }
+        row("Sleep timer", timerSummary(), R.drawable.ic_timer) { panel.push(timerPage()) }
+        row("A-B repeat", abSummary(), R.drawable.ic_ab) { panel.push(abPage()) }
+        row("Frame by frame", null, R.drawable.ic_frame) { panel.push(framePage()) }
+        row("Controls", ControlMode.parse(prefs.controls).label, R.drawable.ic_tools) { panel.push(controlsPage()) }
         row("Seek history", if (history.isEmpty()) "None yet" else "${history.size}", R.drawable.ic_history) { panel.push(historyPage()) }
         row("Decoder", if (softwareDecoder) "Software" else "Hardware", R.drawable.ic_chip) { panel.push(decoderPage()) }
         note("Gestures and the seek step are in Settings → Player.")
     }
+
+    // ---------- Phase 11 pages ----------
+
+    private fun loadMarkers() {
+        lifecycleScope.launch {
+            val m = runCatching { container.sources.markers(playable.key) }.getOrNull() ?: return@launch
+            // Very short or very long "intro" segments are usually wrong; credits can be any length.
+            markers = m.copy(segments = m.segments.filter {
+                it.kind == com.cinemora.app.core.data.sources.SegmentKind.Credits || (it.endMs - it.startMs) in 3_000..900_000
+            })
+            val starts = markers.chapters.map { it.startMs }.filter { it > 0 }
+            playerView.setExtraAdGroupMarkers(starts.toLongArray(), BooleanArray(starts.size))
+            applyControlMode()
+        }
+    }
+
+    private fun chaptersPage() = CinemaPanel.Page("Chapters") {
+        val pos = player?.currentPosition ?: 0L
+        val current = markers.chapterAt(pos)
+        markers.chapters.forEach { c ->
+            choice(c.title, formatTime(c.startMs), selected = c == current) {
+                player?.let { p -> seekHistory.record(p.currentPosition, c.startMs); p.seekTo(c.startMs) }
+                panel.close()
+            }
+        }
+    }
+
+    private fun dreamRemaining(): Long? {
+        val p = player ?: return null
+        val left = p.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { it - p.currentPosition } ?: -1L
+        return dream.remaining(android.os.SystemClock.elapsedRealtime(), left, speed)
+    }
+
+    private fun timerSummary(): String = when (dream.choice) {
+        null -> "Off"
+        DreamTimer.END_OF_VIDEO -> "End of video"
+        else -> dreamRemaining()?.let { DreamTimer.clock(it) + " left" } ?: "On"
+    }
+
+    private fun updateTimerLabel() {
+        val label = playerView.findViewById<TextView>(R.id.cin_timer_label) ?: return
+        label.text = when (dream.choice) {
+            null -> "Sleep"
+            DreamTimer.END_OF_VIDEO -> "End"
+            else -> dreamRemaining()?.let { DreamTimer.clock(it) } ?: "Sleep"
+        }
+    }
+
+    private fun timerPage() = CinemaPanel.Page("Sleep timer") {
+        if (dream.choice != null) big(timerSummary())
+        DreamTimer.choices.forEach { c ->
+            choice(DreamTimer.label(c), if (c == DreamTimer.END_OF_VIDEO) "Stops when this video ends" else null, selected = dream.choice == c) { setDreamTimer(c) }
+        }
+        note("Dream Timer lowers the sound over the last 30 seconds, then pauses and saves your place.")
+    }
+
+    private fun setDreamTimer(c: Int?) {
+        dream.set(c, android.os.SystemClock.elapsedRealtime())
+        handler.removeCallbacks(dreamTick)
+        player?.volume = 1f
+        if (c != null) handler.post(dreamTick) else updateTimerLabel()
+        flashNote(if (c == null) "Sleep timer off" else "Sleep timer · ${DreamTimer.label(c)}")
+        panel.refresh()
+    }
+
+    private fun abSummary(): String {
+        val a = ab.a ?: return "Off"
+        val b = ab.b ?: return "A ${formatTime(a)}"
+        return "${formatTime(a)} – ${formatTime(b)}"
+    }
+
+    private fun updateAb() {
+        abPill.text = when {
+            ab.active -> "A-B  ${formatTime(ab.a!!)} – ${formatTime(ab.b!!)}   ✕"
+            ab.a != null -> "A  ${formatTime(ab.a!!)}  · set B"
+            else -> ""
+        }
+        abPill.visibility = if (ab.a != null && !isInPictureInPictureMode) View.VISIBLE else View.GONE
+        playerView.findViewById<TextView>(R.id.cin_ab_label)?.text = when { ab.active -> "A-B on"; ab.a != null -> "Set B"; else -> "A-B" }
+        handler.removeCallbacks(abTick)
+        if (ab.active) handler.post(abTick)
+    }
+
+    private fun pressAb() {
+        val p = player ?: return
+        flashNote(ab.press(p.currentPosition))
+        updateAb()
+    }
+
+    private fun abPage() = CinemaPanel.Page("A-B repeat") {
+        val pos = player?.currentPosition ?: 0L
+        if (ab.a != null) big(abSummary())
+        row("Set A here", formatTime(pos), chevron = false) { ab.setA(player?.currentPosition ?: 0L); updateAb(); panel.refresh() }
+        row("Set B here", formatTime(pos), chevron = false) {
+            if (ab.setB(player?.currentPosition ?: 0L)) { updateAb(); panel.close(); flashNote("Repeating A-B") }
+            else flashNote(if (ab.a == null) "Set A first" else "B must be at least 1 s after A")
+        }
+        if (ab.a != null) row("Clear", null, chevron = false) { ab.clear(); updateAb(); panel.refresh() }
+        note("Plays the part between A and B over and over: for a scene, a song or a line you want to catch.")
+    }
+
+    private fun preciseTime(ms: Long) = formatTime(ms) + ".%03d".format(ms % 1000)
+
+    private fun stepFrames(n: Int) {
+        val p = player ?: return
+        p.pause()
+        val d = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        p.seekTo(FrameStep.target(p.currentPosition, n, p.videoFormat?.frameRate ?: -1f, d))
+        handler.postDelayed({ panel.refresh() }, 200)
+    }
+
+    private fun framePage() = CinemaPanel.Page("Frame by frame") {
+        val p = player
+        big(preciseTime(p?.currentPosition ?: 0L))
+        val fps = p?.videoFormat?.frameRate?.takeIf { it > 0 }
+        chips(listOf("−10", "−1", "+1", "+10"), -1) { stepFrames(listOf(-10, -1, 1, 10)[it]) }
+        note(if (fps != null) "Moves %.3f fps frames. Playback pauses while you step.".format(fps) else "Moves one frame (24 fps assumed: this file doesn't say). Playback pauses while you step.")
+    }
+
+    private fun controlsPage() = CinemaPanel.Page("Controls") {
+        val now = ControlMode.parse(prefs.controls)
+        ControlMode.entries.forEach { m ->
+            choice(m.label, m.detail, selected = m == now) {
+                val updated = prefs.copy(controls = m.name)
+                applyPlayerPrefs(updated)
+                container.appScope.launch { container.settings.setPlayer(updated) }
+                panel.refresh()
+            }
+        }
+        if (playable.nextLabel != null) toggle("Next episode countdown", "Counts down 10 s at the credits, then opens the next episode", prefs.autoNext) { on ->
+            val updated = prefs.copy(autoNext = on)
+            applyPlayerPrefs(updated)
+            container.appScope.launch { container.settings.setPlayer(updated) }
+        }
+        note("Also in Settings → Player.")
+    }
+
+    private fun applyControlMode() {
+        if (!::playerView.isInitialized) return
+        val m = ControlMode.parse(prefs.controls)
+        fun show(id: Int, on: Boolean) { playerView.findViewById<View>(id)?.visibility = if (on) View.VISIBLE else View.GONE }
+        val pip = packageManager.hasSystemFeature("android.software.picture_in_picture")
+        show(R.id.cin_speed, m != ControlMode.Simple)
+        show(R.id.cin_fit, m != ControlMode.Simple)
+        show(R.id.cin_pip, m != ControlMode.Simple && pip)
+        show(R.id.cin_chapters, m == ControlMode.Power && markers.chapters.isNotEmpty())
+        show(R.id.cin_timer, m == ControlMode.Power)
+        show(R.id.cin_ab, m == ControlMode.Power)
+    }
+
+    private fun resetCountdown() {
+        if (countdown < 0 && stayButton.visibility == View.GONE) return
+        countdown = -1
+        nextButton.text = nextText
+        stayButton.visibility = View.GONE
+    }
+
+    /** Opt-in only (Settings → Player): 10 s at the credits, or as the episode ends; "Stay" cancels it. */
+    private fun updateCountdown(p: Player, d: Long, pos: Long) {
+        val inCredits = markers.segments.any { it.kind == com.cinemora.app.core.data.sources.SegmentKind.Credits && pos >= it.startMs }
+        val eligible = prefs.autoNext && !countdownDismissed && dream.choice != DreamTimer.END_OF_VIDEO && p.isPlaying && (inCredits || d - pos <= 12_000)
+        if (!eligible) { resetCountdown(); return }
+        countdown = if (countdown < 0) 10 else countdown - 1
+        if (countdown <= 0) { playNext(); return }
+        nextButton.text = "Next episode in $countdown  ›"
+        stayButton.visibility = View.VISIBLE
+    }
+
+    /** The card above the timeline while dragging: the server's picture for that moment (when it has them), time and chapter. */
+    private fun showPreview(timeBar: View, position: Long) {
+        val p = player ?: return
+        val d = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
+        val chapter = markers.chapterAt(position)?.title
+        previewTime.text = if (chapter != null) "${formatTime(position)}\n$chapter" else formatTime(position)
+        if (markers.thumbnails == null) previewImage.visibility = View.GONE
+        val root = preview.parent as View
+        val rootLoc = IntArray(2).also { root.getLocationInWindow(it) }
+        val barLoc = IntArray(2).also { timeBar.getLocationInWindow(it) }
+        val w = preview.width.takeIf { it > 0 } ?: dp(184)
+        val h = preview.height.takeIf { it > 0 } ?: dp(130)
+        val x = barLoc[0] - rootLoc[0] + timeBar.width * (position.toFloat() / d) - w / 2f
+        preview.x = x.coerceIn(dp(8).toFloat(), (root.width - w - dp(8)).toFloat().coerceAtLeast(dp(8).toFloat()))
+        preview.y = (barLoc[1] - rootLoc[1] - h - dp(10)).toFloat()
+        preview.visibility = View.VISIBLE
+        requestThumbnail(position)
+    }
+
+    /** Only the newest request is fetched; earlier ones that are still loading are skipped, not queued. */
+    private fun requestThumbnail(position: Long) {
+        previewWanted = position
+        val source = markers.thumbnails ?: return
+        if (previewJob?.isActive == true) return
+        previewJob = lifecycleScope.launch {
+            var done = -1L
+            while (previewWanted != done && preview.visibility == View.VISIBLE) {
+                done = previewWanted
+                val bmp = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { source.at(done) } }.getOrNull()
+                if (bmp != null && preview.visibility == View.VISIBLE) { previewImage.setImageBitmap(bmp); previewImage.visibility = View.VISIBLE }
+            }
+        }
+    }
+
+    private fun hidePreview() { preview.visibility = View.INVISIBLE; previewWanted = -1 }
 
     private fun speedPage() = CinemaPanel.Page("Speed") {
         big(Speed.label(speed))
@@ -1104,6 +1437,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             twoFingerTap = pp.twoFingerPause, threeFingerTap = pp.threeFingerSubtitles, brightnessVolume = pp.brightnessVolume,
         )
         if (stepChanged) updateStepDescriptions()
+        applyControlMode()
     }
 
     private fun updateStepDescriptions() {
@@ -1126,21 +1460,25 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         action(R.id.cin_audio) { openPanel(audioPage()) }
         action(R.id.cin_fit) { setPicture(PictureMode.cycle[(PictureMode.cycle.indexOf(picture) + 1) % PictureMode.cycle.size]) }
         v.findViewById<View>(R.id.cin_fit).setOnLongClickListener { openPanel(picturePage()); true }
-        val pip = packageManager.hasSystemFeature("android.software.picture_in_picture")
-        v.findViewById<View>(R.id.cin_pip).visibility = if (pip) View.VISIBLE else View.GONE
+        action(R.id.cin_chapters) { openPanel(chaptersPage()) }
+        action(R.id.cin_timer) { openPanel(timerPage()) }
+        action(R.id.cin_ab) { pressAb() }
+        v.findViewById<View>(R.id.cin_ab).setOnLongClickListener { openPanel(abPage()); true }
         action(R.id.cin_pip) { runCatching { enterPictureInPictureMode(pipParams()) } }
         action(R.id.cin_lock) { lock() }
         action(R.id.cin_tools) { openPanel(toolsPage()) }
         remaining.setOnClickListener { showTotal = !showTotal; updateTimes() }
         v.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
-            override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubFrom = player?.currentPosition ?: -1 }
-            override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {}
+            override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubFrom = player?.currentPosition ?: -1; showPreview(timeBar as View, position) }
+            override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) { showPreview(timeBar as View, position) }
             override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) {
+                hidePreview()
                 if (!canceled && scrubFrom >= 0) seekHistory.record(scrubFrom, position)
                 scrubFrom = -1
             }
         })
         updateStepDescriptions()
+        applyControlMode()
         speedLabel.text = Speed.label(speed)
         updateFitLabel()
     }
@@ -1393,7 +1731,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         playerView.useController = !isInPip && !isLocked
         if (isInPip && ::panel.isInitialized) panel.close()
-        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextButton.visibility = View.GONE; skipButton.visibility = View.GONE }
+        if (isInPip) { topBar.visibility = View.GONE; unlockButton.visibility = View.GONE; indicator.visibility = View.GONE; nextRow.visibility = View.GONE; skipButton.visibility = View.GONE; abPill.visibility = View.GONE; hidePreview() }
+        else if (::abPill.isInitialized) updateAb()
     }
 
     override fun onPause() { super.onPause(); save() }

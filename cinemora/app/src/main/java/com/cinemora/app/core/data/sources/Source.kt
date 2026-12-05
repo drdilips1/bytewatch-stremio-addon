@@ -74,6 +74,9 @@ class SourceRegistry(val sources: List<BrowsableSource>) {
     }
     fun reporter(key: String): PlaybackReporter? = sources.filterIsInstance<PlaybackReporter>().firstOrNull { it.owns(key) }
     suspend fun intro(key: String): LongRange? = sources.filterIsInstance<IntroProvider>().firstOrNull { it.ownsIntro(key) }?.let { runCatching { it.intro(key) }.getOrNull() }
+    /** Intro, recap and credits, chapters and timeline pictures for a video from the user's own server. */
+    suspend fun markers(key: String): PlaybackMarkers =
+        sources.filterIsInstance<MarkerProvider>().firstOrNull { it.ownsMarkers(key) }?.let { runCatching { it.markers(key) }.getOrNull() } ?: PlaybackMarkers()
 }
 
 /** "1.4 GB", "820 MB". */

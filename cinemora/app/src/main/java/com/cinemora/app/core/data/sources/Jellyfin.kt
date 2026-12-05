@@ -58,7 +58,7 @@ class Jellyfin(
     private val secrets: SecretStore,
     private val version: String = "1",
     val kind: MediaServerKind = MediaServerKind.Jellyfin,
-) : BrowsableSource, PlaybackReporter, IntroProvider {
+) : BrowsableSource, PlaybackReporter, IntroProvider, MarkerProvider {
     private val K_SERVER = "${kind.prefix}_server"
     private val K_TOKEN = "${kind.prefix}_token"
     private val K_USER = "${kind.prefix}_user"
@@ -181,6 +181,25 @@ class Jellyfin(
         val start = ch.firstOrNull { it.s("MarkerType") == "IntroStart" }?.l("StartPositionTicks") ?: return null
         val end = ch.firstOrNull { it.s("MarkerType") == "IntroEnd" }?.l("StartPositionTicks") ?: return null
         return if (end > start) (start / 10_000)..(end / 10_000) else null
+    }
+
+    // ---- MarkerProvider
+
+    override fun ownsMarkers(key: String) = owns(key)
+
+    override suspend fun markers(key: String): PlaybackMarkers {
+        val (base, token, user) = session()
+        val item = key.substringAfter(':')
+        val segments = if (kind == MediaServerKind.Jellyfin)
+            runCatching { MarkerParsing.jellyfinSegments(call(base, "MediaSegments/$item", token)) }.getOrDefault(emptyList()) else emptyList()
+        val meta = call(base, "Users/$user/Items/$item", token, query = mapOf("Fields" to "Chapters,Trickplay"))
+        val (chapters, chapterSegments) = MarkerParsing.jellyfinChapters(meta)
+        val thumbs = MarkerParsing.jellyfinTrickplay(meta)?.let { t ->
+            TrickplayThumbnails(http, t, { sheet -> "$base/Videos/$item/Trickplay/${t.width}/$sheet.jpg?MediaSourceId=${t.mediaSourceId}" }, mapOf("Authorization" to authHeader(token)))
+        }
+        // Media segments win; Emby-style chapter markers fill in what they don't cover.
+        val merged = segments + chapterSegments.filter { c -> segments.none { it.kind == c.kind } }
+        return PlaybackMarkers(merged.sortedBy { it.startMs }, chapters, thumbs)
     }
 
     // ---- PlaybackReporter

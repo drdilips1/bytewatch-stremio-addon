@@ -59,8 +59,8 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 8 | Trakt watch-history sync and backup & restore | **Done** (v1.1.0): Trakt with your own app key (device-code sign-in, scrobbling, history and watchlist both ways); backup file of library, history and settings (keys never included) |
 | 9 | Player: everyday control. Cinema Mode layout, full gestures (customisable), speed system with hold-to-boost and per-show memory, seek step and history, picture modes with pinch/pan, automatic recovery and expired-link refresh, FFmpeg audio (TrueHD/DTS), decoder choice | Done (1.2.0) |
 | 10 | Player: subtitle studio (fonts, colours, outline, position, preview), Subtitle Time Machine, per-file/per-show delays; audio studio via Android audio effects (EQ, bass, Dialogue Focus, night mode, loudness, downmix), track memory, skip silence; audio delay after a prototype | Done (1.3.0) |
-| 11 | Player: chapters and skip intro/recap/credits (from server markers), timeline thumbnails (local, Jellyfin, Plex), frame stepping, A-B repeat, Dream Timer, next-episode countdown, Cinema/Power/Expert modes | Planned |
-| 12 | Player: diagnostics panel, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions | Planned |
+| 11 | Player: chapters and skip intro/recap/credits (from server markers), timeline thumbnails (Jellyfin, Plex), frame stepping, A-B repeat, Dream Timer, next-episode countdown (opt-in), Simple/Cinema/Power modes | Done (1.4.0) |
+| 12 | Player: Expert mode, diagnostics panel, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions | Planned |
 
 ## Technical risks
 

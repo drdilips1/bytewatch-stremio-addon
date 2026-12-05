@@ -310,6 +310,18 @@ fun SettingsContent(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 )
+                Label("Player buttons")
+                val mode = com.cinemora.app.core.player.ControlMode.parse(pp.controls)
+                Segmented(
+                    com.cinemora.app.core.player.ControlMode.entries, mode, { it.label }, { onPlayer(pp.copy(controls = it.name)) },
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                Text(
+                    mode.detail,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+                ToggleRow("Next episode countdown", "At the credits, counts down 10 seconds and then plays the next episode. Off: you choose", pp.autoNext) { onPlayer(pp.copy(autoNext = it)) }
                 Divider()
                 ToggleRow("Swipe sideways to seek", "A full swipe moves 90 seconds", pp.swipeSeek) { onPlayer(pp.copy(swipeSeek = it)) }
                 ToggleRow("Hold for 2× speed", "Plays faster while your finger is down", pp.holdBoost) { onPlayer(pp.copy(holdBoost = it)) }

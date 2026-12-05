@@ -37,7 +37,7 @@ class Plex(
     private val secrets: SecretStore,
     private val version: String = "1",
     private val account: String = "https://plex.tv",
-) : BrowsableSource, PlaybackReporter, IntroProvider {
+) : BrowsableSource, PlaybackReporter, IntroProvider, MarkerProvider {
     override val id = "plex"
     override val title = "Plex"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -210,6 +210,21 @@ class Plex(
         val a = m.l("startTimeOffset") ?: return null
         val b = m.l("endTimeOffset") ?: return null
         return if (b > a) a..b else null
+    }
+
+    // ---- markers, chapters, timeline pictures
+
+    override fun ownsMarkers(key: String) = owns(key)
+
+    override suspend fun markers(key: String): PlaybackMarkers {
+        val s = current ?: servers.firstOrNull() ?: return PlaybackMarkers()
+        val base = address(s)
+        val meta = container(base, "/library/metadata/${key.removePrefix("plex:")}?includeMarkers=1&includeChapters=1", s.token)["Metadata"].objects().firstOrNull()
+            ?: return PlaybackMarkers()
+        val (chapters, segments) = MarkerParsing.plex(meta)
+        val partId = meta["Media"].objects().firstOrNull()?.get("Part").objects().firstOrNull()?.l("id")
+        val thumbs = partId?.let { BifThumbnails(http, "$base/library/parts/$it/indexes/sd", mapOf("X-Plex-Token" to s.token)) }
+        return PlaybackMarkers(segments.sortedBy { it.startMs }, chapters, thumbs)
     }
 
     // ---- progress

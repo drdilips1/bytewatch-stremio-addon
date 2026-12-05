@@ -310,7 +310,7 @@ class ScreenshotTest {
     }
 
     @Test fun settingsPlayer() = shot("settings_player") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3600.dp).offset(y = (-1900).dp)) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(3800.dp).offset(y = (-2420).dp)) {
             SettingsContent(AppSettings(), "Cinemeta", "1.2.0", pad, {}, {}, {})
         }
     }

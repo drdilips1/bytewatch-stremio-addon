@@ -20,7 +20,8 @@
             <TextView android:id="@id/exo_position" style="@style/PlayerTime" />
             <androidx.media3.ui.DefaultTimeBar android:id="@id/exo_progress" android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1"
                 android:layout_marginStart="10dp" android:layout_marginEnd="10dp"
-                app:played_color="#FFD6BD91" app:scrubber_color="#FFF1EEE7" app:buffered_color="#66F1EEE7" app:unplayed_color="#33F1EEE7" app:bar_height="3dp" />
+                app:played_color="#FFD6BD91" app:scrubber_color="#FFF1EEE7" app:buffered_color="#66F1EEE7" app:unplayed_color="#33F1EEE7" app:bar_height="3dp"
+                app:ad_marker_color="#B3D6BD91" app:played_ad_marker_color="#80F1EEE7" app:ad_marker_width="3dp" />
             <TextView android:id="@+id/cin_remaining" style="@style/PlayerTime" android:contentDescription="Time remaining. Tap for total time" />
         </LinearLayout>
         <LinearLayout android:id="@+id/cin_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
@@ -48,6 +49,18 @@
         <LinearLayout android:id="@+id/cin_lock" style="@style/PlayerAction" android:contentDescription="Lock">
             <ImageView android:id="@+id/cin_lock_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_lock" android:importantForAccessibility="no" />
             <TextView android:id="@+id/cin_lock_label" style="@style/PlayerActionLabel" android:text="Lock" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cin_chapters" style="@style/PlayerAction" android:contentDescription="Chapters" android:visibility="gone">
+            <ImageView android:id="@+id/cin_chapters_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_chapters" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/cin_chapters_label" style="@style/PlayerActionLabel" android:text="Chapters" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cin_timer" style="@style/PlayerAction" android:contentDescription="Sleep" android:visibility="gone">
+            <ImageView android:id="@+id/cin_timer_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_timer" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/cin_timer_label" style="@style/PlayerActionLabel" android:text="Sleep" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/cin_ab" style="@style/PlayerAction" android:contentDescription="A-B" android:visibility="gone">
+            <ImageView android:id="@+id/cin_ab_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_ab" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/cin_ab_label" style="@style/PlayerActionLabel" android:text="A-B" />
         </LinearLayout>
         <LinearLayout android:id="@+id/cin_tools" style="@style/PlayerAction" android:contentDescription="Tools">
             <ImageView android:id="@+id/cin_tools_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_tools" android:importantForAccessibility="no" />

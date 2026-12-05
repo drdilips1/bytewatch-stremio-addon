@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.3.0 (one-tap Play order and sizes, Cinema panel; Phase 10: subtitle and sound studio; Phases 11–12 planned)._
+_Last updated: v1.4.0 (Phase 11: navigation and tools; Phase 12 planned)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 151, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 161, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,24 @@ _Last updated: v1.3.0 (one-tap Play order and sizes, Cinema panel; Phase 10: sub
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.4.0: Phase 11, navigation and tools
+**Server markers** (Jellyfin, Emby, Plex: the user's own servers only; nothing is scraped or generated on the phone)
+- Jellyfin 10.10+ media segments: Intro, Recap, Credits (Outro), Preview. Emby-style chapter markers (IntroStart, IntroEnd, CreditsStart) fill in what segments don't cover. Plex markers: intro and credits.
+- The corner pill: "Skip intro / recap / preview / credits" inside a marked part. At marked credits, "Next episode" (when there is one). With no markers, "Next episode" near the end, as before.
+- Chapters (Jellyfin/Emby names, Plex chapter tags): ticks on the timeline, a Chapters page in Tools, and a Chapters button in Power mode. Single-chapter files show no chapters.
+- Timeline pictures while dragging the timeline: Jellyfin trickplay tile sheets (the width closest to 320, four sheets cached) and Plex BIF index files (downloaded once, the first time the timeline is dragged). Only the newest picture request is fetched. Without server pictures, the card shows the time and chapter name only. Local files and debrid streams get no pictures: making them on the phone would cost battery and data.
+
+**Tools** (Tools panel; Power mode adds buttons)
+- **Sleep timer (Dream Timer)**: Off, 15, 30, 45, 60, 90 min, or end of video. The sound fades over the last 30 s, then playback pauses, your place is saved and the screen is allowed to sleep. The time left shows in Tools and on the Power-mode button.
+- **A-B repeat**: set A, set B (at least 1 s apart), loops until cleared. A pill at the top shows it; tap the pill to stop. In Power mode the A-B button cycles A → B → off, and a long press opens the page.
+- **Frame by frame**: pauses, then steps −10, −1, +1 or +10 frames using the stream's frame rate (24 fps when the file doesn't say), with millisecond time shown.
+- **Next-episode countdown**: **off by default** (the rule: nothing plays without the user's intent). When turned on in Settings → Player or Tools → Controls, a 10 s countdown with a "Stay" button starts at marked credits, or in the last 12 s. It then opens the next episode the same way the Next episode button does.
+- **Control modes**: Simple (Subtitles, Audio, Lock, Tools), Cinema (adds Speed, Picture, PiP; the default), Power (adds Chapters, Sleep, A-B). Set in Settings → Player or Tools → Controls.
+
+**Not done in this phase, said plainly**
+- **Expert mode** moved to Phase 12, together with the diagnostics it would show.
+- Untested on a device (no emulator here): marker and thumbnail endpoints against real Jellyfin, Emby and Plex servers; frame stepping on real hardware decoders (stepping back can take a moment on HEVC, which has to decode from the previous keyframe); the volume fade.
 
 ## v1.3.0: one-tap Play fixes, Cinema panel, Phase 10
 **One-tap Play (the user's order)**
@@ -125,10 +143,8 @@ _Last updated: v1.3.0 (one-tap Play order and sizes, Cinema panel; Phase 10: sub
 
 **Not yet tested on a device**: Trakt with a real account (needs your app keys), and backup/restore through the phone's file picker.
 
-## Player phases 11–12 (planned, not started)
-See the README roadmap. The plan is capability-aware: an option shows only where the phone and the stream support it.
-- **Phase 11**: navigation and tools.
-- **Phase 12**: expert tools and diagnostics.
+## Player phase 12 (planned, not started)
+See the README roadmap: Expert mode, diagnostics panel, colour controls (off by default), Frame Explorer, Playback Time Machine, Immersive Cinema Mode, PiP actions.
 
 These are left out on purpose for battery and network reasons: audio while scrubbing, slow-motion scrub preview, automatic scene analysis.
 

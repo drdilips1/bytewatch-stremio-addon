@@ -113,6 +113,10 @@ data class PlayerPrefs(
     val softwareDecoder: Boolean = false,
     /** Fit, Fill, Zoom, Stretch, 16:9, 4:3, Original size or Custom. */
     val pictureMode: String = "Fit",
+    /** Simple, Cinema or Power: how many buttons the player shows. */
+    val controls: String = "Cinema",
+    /** Count down and open the next episode at the end of one. Off unless the user turns it on. */
+    val autoNext: Boolean = false,
 ) {
     companion object { val SEEK_STEPS = listOf(5, 10, 15, 30) }
 }
@@ -153,6 +157,8 @@ class SettingsRepository(private val context: Context) {
     private val rememberSpeedKey = bool("player_remember_speed")
     private val softwareKey = bool("player_software")
     private val pictureKey = stringPreferencesKey("player_picture")
+    private val controlsKey = stringPreferencesKey("player_controls")
+    private val autoNextKey = bool("player_auto_next")
     private fun speedKey(show: String) = androidx.datastore.preferences.core.floatPreferencesKey("speed_" + show.trim().lowercase().hashCode())
     private fun delayKey(show: String) = androidx.datastore.preferences.core.longPreferencesKey("sub_delay_" + show.trim().lowercase().hashCode())
 
@@ -193,6 +199,8 @@ class SettingsRepository(private val context: Context) {
                 rememberSpeed = p[rememberSpeedKey] ?: true,
                 softwareDecoder = p[softwareKey] ?: false,
                 pictureMode = p[pictureKey] ?: "Fit",
+                controls = p[controlsKey] ?: "Cinema",
+                autoNext = p[autoNextKey] ?: false,
             ),
         )
     }
@@ -202,6 +210,7 @@ class SettingsRepository(private val context: Context) {
             it[seekStepKey] = pp.seekStepSec; it[swipeSeekKey] = pp.swipeSeek; it[holdBoostKey] = pp.holdBoost; it[pinchKey] = pp.pinchZoom
             it[twoFingerKey] = pp.twoFingerPause; it[threeFingerKey] = pp.threeFingerSubtitles; it[brightVolKey] = pp.brightnessVolume
             it[rememberSpeedKey] = pp.rememberSpeed; it[softwareKey] = pp.softwareDecoder; it[pictureKey] = pp.pictureMode
+            it[controlsKey] = pp.controls; it[autoNextKey] = pp.autoNext
         }
     }
     suspend fun setPictureMode(mode: String) { context.dataStore.edit { it[pictureKey] = mode } }
