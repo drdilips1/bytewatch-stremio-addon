@@ -1,0 +1,24 @@
+# Cinemora startup profile (hand-written: no device here to record one with Macrobenchmark).
+# H = hot, S = used at startup, P = used after startup. ART compiles these ahead of time, so the first
+# launches and the first Play don't run this code interpreted. Library profiles (Compose, Media3) are merged in.
+
+# Launch: app, container, first screen
+HSPLcom/cinemora/app/CinemoraApp;->**(**)**
+HSPLcom/cinemora/app/AppContainer;->**(**)**
+HSPLcom/cinemora/app/MainActivity;->**(**)**
+HSPLcom/cinemora/app/navigation/**;->**(**)**
+HSPLcom/cinemora/app/core/design/**;->**(**)**
+HSPLcom/cinemora/app/core/network/**;->**(**)**
+HSPLcom/cinemora/app/core/security/**;->**(**)**
+HSPLcom/cinemora/app/core/data/settings/**;->**(**)**
+HSPLcom/cinemora/app/core/data/metadata/**;->**(**)**
+HSPLcom/cinemora/app/core/data/library/**;->**(**)**
+HSPLcom/cinemora/app/core/data/playback/**;->**(**)**
+HSPLcom/cinemora/app/feature/home/**;->**(**)**
+
+# One-tap Play and the player
+HSPLcom/cinemora/app/core/data/addons/**;->**(**)**
+HSPLcom/cinemora/app/core/data/debrid/**;->**(**)**
+HSPLcom/cinemora/app/feature/details/**;->**(**)**
+HSPLcom/cinemora/app/feature/streams/**;->**(**)**
+HSPLcom/cinemora/app/core/player/**;->**(**)**

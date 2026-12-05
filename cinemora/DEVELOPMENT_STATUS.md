@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.5.0 (Phase 12: expert tools; all planned player phases done)._
+_Last updated: v1.6.0 (Phases 13 and 14: network folders and servers; speed and battery)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 166, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 173, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,34 @@ _Last updated: v1.5.0 (Phase 12: expert tools; all planned player phases done)._
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.6.0: Phases 13 and 14
+**Phase 14: speed and battery**
+- **Fixed: the screen never slept while a video was paused.** "Keep screen on" was set when playback started and only the sleep timer ever cleared it. Now the screen stays on only while a video is playing or buffering; paused, it follows the phone's normal timeout.
+- **Fewer wake-ups while playing:**
+  - **Saving your place:** every 15 s while playing (was every 5 s, even when paused), and once on every pause.
+  - **The skip/next check:** sleeps until the next marked part or the end-of-episode point (up to 30 s; every second only while a pill shows). It doesn't run while paused or when nothing could show.
+  - **A-B repeat:** wakes exactly when B is due (was 10 times a second), and only while playing.
+  - **Sleep timer:** wakes just before the fade while the controls are hidden (was every second).
+  - **The remaining-time label:** updates only while playing.
+- **Faster launch:**
+  - **Secrets:** the Keystore key handle is looked up once and decrypted secrets are cached in memory (storage stays Keystore-encrypted). Before, every secret read was a Keystore round trip, and artwork requests read secrets for each image whenever a server was connected.
+  - **Lazy start-up:** almost everything in the app container is now created on first use. Launch builds only the HTTP client and settings, and the user's servers are opened on a background thread.
+  - **Startup profile:** a hand-written profile (`baseline-prof.txt`) covers launch, Home, title pages, one-tap Play and the player; about 2,400 entries survive into the APK. It wasn't recorded with Macrobenchmark, because there's no device here.
+- **Quicker first frame:** playback starts after 1 s is buffered (Media3's default; was 2 s). After a stall it still waits for 4 s. The resume position is read from the database alongside the settings instead of after them.
+
+**Phase 13: network folders and servers**
+- **Resume from your server:** for Jellyfin, Emby and Plex videos, the player asks the server where you stopped (Jellyfin and Emby `UserData`, Plex `viewOffset`), at the same time as its own database read. It waits 0.8 s at most, then uses whichever place is more recent, so a film started on the TV continues on the phone. The opening note says "(from Jellyfin)" and so on. This also works when resuming from Cinemora's own history.
+- **SMB share list:** "Find shared folders" lists the computer's ordinary shares with the login entered (hidden, admin and printer shares are left out). Tap one to choose it, or still type the name. This uses rapid7 `dcerpc` (SRVSVC). That library uses `java.rmi`, which Android lacks, for malformed replies, so listing catches that and shows a friendly message.
+- **Several SMB shares and WebDAV folders:**
+  - **Adding and removing:** "Add another folder" adds a location; "Remove …" removes one.
+  - **Browsing:** with two or more, the top level lists them; with one, it opens straight into it as before.
+  - **Logins:** all logins are kept in one encrypted list per kind. Files find their login by address (WebDAV) or by computer and share (SMB), so history keeps working after changes.
+  - **Upgrading:** a folder saved by 1.5 moves into the list automatically. A crash in this migration was caught by the new tests and fixed before release.
+
+**Not tested on a device, said plainly**:
+- **Not measured:** the real launch time and time-to-first-frame gains (no device here).
+- **Not tried against real servers:** share listing on real Windows, Samba and NAS machines; server resume against real Jellyfin, Emby and Plex servers; the screen sleeping after a pause.
 
 ## v1.5.0: Phase 12, expert tools
 - **Expert mode** (Settings → Player, or Tools → Controls): Power mode's buttons plus **Info**.
@@ -170,7 +198,7 @@ _Last updated: v1.5.0 (Phase 12: expert tools; all planned player phases done)._
 **Not yet tested on a device**: Trakt with a real account (needs your app keys), and backup/restore through the phone's file picker.
 
 ## Player phases
-All planned player phases (9–12) are done. Next work comes from device feedback.
+All planned phases (through 14) are done. Next work comes from device feedback.
 
 These are left out on purpose for battery and network reasons: audio while scrubbing, slow-motion scrub preview, automatic scene analysis.
 

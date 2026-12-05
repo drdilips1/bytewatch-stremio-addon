@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +88,11 @@ data class SourceBrowserState(
     val pendingCode: String? = null,
     /** Opening a file to play (a spinner on that row). */
     val opening: String? = null,
+    /** Adding another folder while already connected (WebDAV, SMB). */
+    val adding: Boolean = false,
+    /** A computer's shared folders, found for the SMB form; null until asked. */
+    val shares: List<String>? = null,
+    val findingShares: Boolean = false,
 )
 
 sealed interface SourceEvent {
@@ -171,6 +177,26 @@ class SourceBrowserViewModel(val source: BrowsableSource) : ViewModel() {
 
     fun signOut() { waitJob?.cancel(); source.signOut(); _state.value = SourceBrowserState() }
 
+    fun addAnother() { _state.value = _state.value.copy(adding = true, error = null, shares = null) }
+    fun cancelAdd() { _state.value = _state.value.copy(adding = false, error = null, busy = false) }
+
+    fun removeLocation(index: Int) {
+        (source as? com.cinemora.app.core.data.sources.MultiLocation)?.removeLocation(index)
+        if (source.status.value == null) _state.value = SourceBrowserState() else connected()
+    }
+
+    fun findShares(host: String, user: String, password: String, domain: String) {
+        _state.value = _state.value.copy(findingShares = true, error = null)
+        viewModelScope.launch {
+            _state.value = try {
+                _state.value.copy(findingShares = false, shares = (source as Smb).listShares(host, user, password, domain))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.value.copy(findingShares = false, shares = null, error = e.message)
+            }
+        }
+    }
+
     // ---- browsing
 
     fun open(node: SourceNode) {
@@ -225,8 +251,8 @@ fun SourceBrowserContent(
     onBack: () -> Unit,
     vm: SourceBrowserViewModel,
 ) {
-    if (state.status == null) {
-        SignIn(source, state, contentPadding, onBack, vm)
+    if (state.status == null || state.adding) {
+        SignIn(source, state, contentPadding, if (state.adding) vm::cancelAdd else onBack, vm)
         return
     }
     val s = Cinemora.spacing
@@ -308,7 +334,15 @@ fun SourceBrowserContent(
             Column {
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider(color = c.outline.copy(alpha = 0.4f))
-                TextButton(onClick = vm::signOut) { Text(if (source is WebDav || source is Smb) "Remove this folder" else "Sign out", color = c.error) }
+                val multi = source as? com.cinemora.app.core.data.sources.MultiLocation
+                if (multi != null) {
+                    val locations by multi.locations.collectAsState()
+                    TextButton(onClick = vm::addAnother) { Text("Add another folder") }
+                    if (locations.size <= 1) TextButton(onClick = vm::signOut) { Text("Remove this folder", color = c.error) }
+                    else locations.forEachIndexed { i, label ->
+                        TextButton(onClick = { vm.removeLocation(i) }) { Text("Remove $label", color = c.error, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                } else TextButton(onClick = vm::signOut) { Text("Sign out", color = c.error) }
             }
         }
     }
@@ -420,10 +454,33 @@ private fun SmbForm(state: SourceBrowserState, vm: SourceBrowserViewModel) {
     var domain by remember { mutableStateOf("") }
     Explain("A shared folder on your home network (Windows, Mac, NAS or Samba). Leave the user name empty for a guest share. The login is stored encrypted on this phone.")
     Field(host, { host = it }, "Computer or NAS", "192.168.1.20 or nas.local", uri = true)
-    Field(share, { share = it }, "Shared folder", "Movies")
     Field(user, { user = it }, "User name (optional)")
     Field(password, { password = it }, "Password", secret = true)
     Field(domain, { domain = it }, "Workgroup or domain (optional)")
+    Field(share, { share = it }, "Shared folder", "Movies")
+    // Lists the computer's folders with the login above, so nobody has to know the share's exact name.
+    if (state.findingShares) Row(verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(10.dp))
+        Text("Looking for shared folders…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else OutlinedButton(onClick = { vm.findShares(host, user, password, domain) }, enabled = host.isNotBlank()) { Text("Find shared folders") }
+    state.shares?.let { found ->
+        if (found.isEmpty()) Text("No shared folders found with this login.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        found.forEach { name ->
+            val chosen = name.equals(share, ignoreCase = true)
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                    .background(if (chosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    .clickable { share = name }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_folder), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                if (chosen) Text("Chosen", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
     if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
     else Button(onClick = { vm.connectSmb(host, share, user, password, domain) }, enabled = host.isNotBlank() && share.isNotBlank()) { Text("Connect") }
 }

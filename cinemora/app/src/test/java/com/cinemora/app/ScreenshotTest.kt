@@ -179,6 +179,14 @@ class ScreenshotTest {
         com.cinemora.app.feature.sources.SourceBrowserContent(smb, com.cinemora.app.feature.sources.SourceBrowserState(), pad, {}, com.cinemora.app.feature.sources.SourceBrowserViewModel(smb))
     }
 
+    @Test fun smbFindShares() = shot("smb_shares") {
+        val smb = com.cinemora.app.core.data.sources.Smb(com.cinemora.app.core.security.MemorySecretStore())
+        com.cinemora.app.feature.sources.SourceBrowserContent(
+            smb, com.cinemora.app.feature.sources.SourceBrowserState(shares = listOf("Films", "Music", "TV Shows")), pad, {},
+            com.cinemora.app.feature.sources.SourceBrowserViewModel(smb),
+        )
+    }
+
     @Test fun traktSetup() = shot("trakt_setup") {
         com.cinemora.app.feature.settings.TraktContent(com.cinemora.app.feature.settings.TraktState(), pad, {}, { _, _ -> }, {}, {}, {}, {}, {})
     }

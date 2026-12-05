@@ -54,6 +54,14 @@ interface PlaybackReporter {
     /** Whether [key] (a [Playable.key]) belongs to this source. */
     fun owns(key: String): Boolean
     suspend fun report(key: String, event: PlaybackEvent, positionMs: Long, durationMs: Long)
+    /** Where the server says the user stopped (watched on another device), if it keeps that. */
+    suspend fun resumePoint(key: String): ServerResume? = null
+}
+
+/** Sources that can hold several folders (WebDAV, SMB): labels in order, and removing one. */
+interface MultiLocation {
+    val locations: StateFlow<List<String>>
+    fun removeLocation(index: Int)
 }
 
 enum class PlaybackEvent { Start, Progress, Pause, Stop }
@@ -72,6 +80,8 @@ class SourceRegistry(val sources: List<BrowsableSource>) {
         for (s in sources) s.headersFor(url).takeIf { it.isNotEmpty() }?.let { return it }
         return emptyMap()
     }
+    /** The server's resume point for [key]; null for anything not from a server, or when it can't be reached. */
+    suspend fun resumePoint(key: String): ServerResume? = reporter(key)?.let { r -> runCatching { r.resumePoint(key) }.getOrNull() }
     fun reporter(key: String): PlaybackReporter? = sources.filterIsInstance<PlaybackReporter>().firstOrNull { it.owns(key) }
     suspend fun intro(key: String): LongRange? = sources.filterIsInstance<IntroProvider>().firstOrNull { it.ownsIntro(key) }?.let { runCatching { it.intro(key) }.getOrNull() }
     /** Intro, recap and credits, chapters and timeline pictures for a video from the user's own server. */

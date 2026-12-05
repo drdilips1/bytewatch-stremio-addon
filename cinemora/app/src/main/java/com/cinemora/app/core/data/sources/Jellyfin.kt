@@ -222,6 +222,11 @@ class Jellyfin(
         runCatching { call(base, path, token, post = body, expectJson = false) }
     }
 
+    override suspend fun resumePoint(key: String): ServerResume? {
+        val (base, token, user) = runCatching { session() }.getOrNull() ?: return null
+        return ResumeParsing.jellyfin(call(base, "Users/$user/Items/${key.substringAfter(':')}", token))
+    }
+
     suspend fun libraries(): List<JellyfinLibrary> {
         val (base, token, user) = session()
         return call(base, "Users/$user/Views", token).items().mapNotNull { o ->

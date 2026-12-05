@@ -30,3 +30,7 @@
 
 # The video effect pipeline is created by reflection when colour adjustment is on.
 -keep class androidx.media3.effect.** { *; }
+
+# dcerpc (share listing) builds java.rmi.UnmarshalException only for malformed server replies; Android has no
+# java.rmi, so that path raises NoClassDefFoundError, which Smb.listShares catches as a Throwable.
+-dontwarn java.rmi.**

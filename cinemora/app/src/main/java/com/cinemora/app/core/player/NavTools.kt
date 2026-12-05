@@ -117,3 +117,23 @@ object CornerLogic {
         return if (positionMs >= durationMs * 0.9 || durationMs - positionMs <= 90_000) CornerAction.Next else null
     }
 }
+
+object CornerSchedule {
+    /**
+     * How long until the corner pill could change, in real milliseconds; null when it never can (no markers and
+     * no next episode), so the check can sleep instead of waking every second. While a pill shows: 1 s (countdown).
+     */
+    fun nextCheckIn(markers: PlaybackMarkers, positionMs: Long, durationMs: Long, hasNext: Boolean, speed: Float): Long? {
+        if (markers.segments.isEmpty() && !hasNext) return null
+        if (CornerLogic.at(markers, positionMs, durationMs, hasNext) != null) return 1_000
+        val boundaries = buildList {
+            markers.segments.forEach { add(it.startMs) }
+            if (hasNext && durationMs > 0) {
+                val credits = markers.segments.firstOrNull { it.kind == SegmentKind.Credits }
+                add(credits?.startMs ?: minOf((durationMs * 0.9).toLong(), durationMs - 90_000))
+            }
+        }.filter { it > positionMs }
+        val until = boundaries.minOrNull() ?: return 30_000
+        return ((until - positionMs) / speed.coerceAtLeast(0.25f)).toLong().coerceIn(500, 30_000)
+    }
+}

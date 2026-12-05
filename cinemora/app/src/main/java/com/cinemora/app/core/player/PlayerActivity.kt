@@ -64,6 +64,7 @@ import com.cinemora.app.core.network.Http
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -199,9 +200,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val abTick = object : Runnable {
         override fun run() {
             val p = player ?: return
-            if (!ab.active) return
+            if (!ab.active || !p.isPlaying) return
             ab.loopTarget(p.currentPosition)?.let { p.seekTo(it) }
-            handler.postDelayed(this, 100)
+            // Sleep until B is due instead of checking ten times a second.
+            val toB = ((ab.b!! - p.currentPosition) / p.playbackParameters.speed).toLong()
+            handler.postDelayed(this, toB.coerceIn(16, 1000))
         }
     }
     private val dreamTick = object : Runnable {
@@ -222,7 +225,13 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             }
             p.volume = dream.volume(rem)
             updateTimerLabel()
-            handler.postDelayed(this, if (rem != null && rem < DreamTimer.FADE_MS) 250 else 1000)
+            val delay = when {
+                rem != null && rem < DreamTimer.FADE_MS -> 250L
+                // The countdown label is only on screen with the controls; otherwise wake just before the fade.
+                !controlsShowing && rem != null -> (rem - DreamTimer.FADE_MS).coerceIn(1_000, 60_000)
+                else -> 1_000L
+            }
+            handler.postDelayed(this, delay)
         }
     }
 
@@ -249,7 +258,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val contentFrame by lazy { playerView.findViewById<androidx.media3.ui.AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame) }
     private val retry = Runnable { player?.let { if (it.playerError != null) it.prepare() } }
     private val progressTick = object : Runnable {
-        override fun run() { updateTimes(); if (controlsShowing) handler.postDelayed(this, 500) }
+        override fun run() { updateTimes(); if (controlsShowing && player?.isPlaying == true) handler.postDelayed(this, 500) }
     }
     private val network = object : android.net.ConnectivityManager.NetworkCallback() {
         // Back online: try straight away instead of waiting for the next retry.
@@ -259,8 +268,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     private val handler = Handler(Looper.getMainLooper())
     private val saveTick = object : Runnable {
         override fun run() {
-            save()
-            player?.let { if (it.isPlaying) trail.sample(it.currentPosition) }
+            val p = player ?: return
+            if (!p.isPlaying) return
+            trail.sample(p.currentPosition)
+            // The database write is the costly part: every 15 s while playing, and once on every pause.
+            if (android.os.SystemClock.elapsedRealtime() - lastSaveAt >= 15_000) save()
             handler.postDelayed(this, 5000)
         }
     }
@@ -291,7 +303,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                     null -> { skipButton.visibility = View.GONE; nextRow.visibility = View.GONE; resetCountdown() }
                 }
             }
-            handler.postDelayed(this, 1000)
+            handler.removeCallbacks(this)
+            // Only while playing, and only as often as something can change: seeks and play/pause re-run it.
+            if (p != null && p.isPlaying) {
+                val d = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+                val hidden = isLocked || isInPictureInPictureMode || (::panel.isInitialized && panel.isOpen)
+                val wait = if (hidden) 1_000L else CornerSchedule.nextCheckIn(markers, p.currentPosition, d, playable.nextLabel != null, p.playbackParameters.speed)
+                if (wait != null) handler.postDelayed(this, wait)
+            }
         }
     }
     private val hideIndicator = Runnable { indicator.visibility = View.GONE; seekTotal = 0 }
@@ -341,6 +360,12 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         lifecycleScope.launch {
+            // The resume position comes from the database: ask for it now, alongside the settings reads.
+            val savedAsync = async(kotlinx.coroutines.Dispatchers.IO) { container.playback.get(playable.key) }
+            // Where the user's own server says they stopped (e.g. on the TV): asked at the same time, waited for 0.8 s at most.
+            val serverAsync = async(kotlinx.coroutines.Dispatchers.IO) {
+                if (playable.startMs != null) null else kotlinx.coroutines.withTimeoutOrNull(800) { container.sources.resumePoint(playable.key) }
+            }
             val prefs = container.settings.settings.first()
             applySubtitleStyle(prefs.subtitles)
             audioLanguages = prefs.audioLanguages
@@ -358,8 +383,10 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             subtitleDelay.us = (fileDelay ?: container.settings.subtitleDelay(delayKey)) * 1000
             color = ColorAdjust.decode(prefs.player.color)
             bookmarks = container.settings.bookmarks(playable.key)
-            val saved = container.playback.get(playable.key)
-            val start = playable.startMs ?: saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs ?: 0L
+            val saved = savedAsync.await()
+            val choice = com.cinemora.app.core.data.sources.ResumeChoice.pick(playable.startMs, saved?.positionMs, saved?.finished == true, saved?.updatedAt, serverAsync.await())
+            val start = choice.positionMs
+            if (choice.fromServer) resumeFrom = playable.origin
             lastSessionMs = saved?.takeIf { !it.finished && it.positionMs > 30_000 }?.positionMs
             startPlayback(start)
             // Markers from the user's own server, when it has them; asked once, after playback has started.
@@ -440,6 +467,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             topBar.visibility = if (isLocked || prefs.immersive) View.GONE else v
             handler.removeCallbacks(progressTick)
             if (controlsShowing) handler.post(progressTick)
+            if (controlsShowing && dream.choice != null) { handler.removeCallbacks(dreamTick); handler.post(dreamTick) }
             updateSubtitlePosition()
         })
         gestures = GestureLayer(this, this).apply {
@@ -651,10 +679,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay, softwareDecoder, sound))
             .setMediaSourceFactory(DefaultMediaSourceFactory(data))
             // A deeper buffer than the default rides out slow patches on debrid and server streams. Memory stays
-            // capped by the default byte limit, so big REMUX files simply buffer fewer seconds.
+            // capped by the default byte limit, so big REMUX files simply buffer fewer seconds. Playback starts after
+            // 1 s is buffered (Media3's default; was 2 s) for a quicker first frame; after a stall it waits for 4 s.
             .setLoadControl(
                 androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(30_000, 90_000, 2_000, 4_000)
+                    .setBufferDurationsMs(30_000, 90_000, 1_000, 4_000)
                     .build()
             )
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -702,6 +731,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             }
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { handler.post { applyPicture() } }
             override fun onPlaybackStateChanged(state: Int) {
+                updateScreenOn()
                 if (state == Player.STATE_READY && retries > 0) { retries = 0; flashNote("Back on") }
                 if (state == Player.STATE_READY && !reportedStart) { reportedStart = true; report(com.cinemora.app.core.data.sources.PlaybackEvent.Start) }
                 if (state == Player.STATE_ENDED) {
@@ -711,11 +741,19 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); playerView.keepScreenOn = true }
                 updatePipActions()
+                handler.removeCallbacks(saveTick)
+                if (isPlaying) handler.postDelayed(saveTick, 5000) else save()
+                handler.post(nextTick)
+                if (isPlaying && ab.active) { handler.removeCallbacks(abTick); handler.post(abTick) }
+                if (isPlaying && controlsShowing) { handler.removeCallbacks(progressTick); handler.post(progressTick) }
                 if (reportedStart && !isPlaying && !ended) report(com.cinemora.app.core.data.sources.PlaybackEvent.Pause)
             }
             override fun onPlayerError(error: PlaybackException) = handleError(error)
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateScreenOn()
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) { handler.removeCallbacks(nextTick); handler.post(nextTick) }
+            }
 
             // A video track that no decoder can handle would otherwise play as sound only.
             override fun onTracksChanged(tracks: Tracks) {
@@ -743,7 +781,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         exo.prepare()
         exo.playWhenReady = true
         playerView.requestFocus()
-        val opening = listOfNotNull(playable.note, if (startMs > 0) "Resuming at ${formatTime(startMs)}" else null).joinToString("  ·  ")
+        val resumeLine = if (startMs > 0) "Resuming at ${formatTime(startMs)}" + (resumeFrom?.let { " (from $it)" } ?: "") else null
+        resumeFrom = null
+        val opening = listOfNotNull(playable.note, resumeLine).joinToString("  ·  ")
         if (opening.isNotEmpty() && !prefs.immersive) flashNote(opening)
         handler.post(statsTick)
         handler.postDelayed(saveTick, 5000)
@@ -875,6 +915,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             val starts = markers.chapters.map { it.startMs }.filter { it > 0 }
             playerView.setExtraAdGroupMarkers(starts.toLongArray(), BooleanArray(starts.size))
             applyControlMode()
+            handler.removeCallbacks(nextTick); handler.post(nextTick)
         }
     }
 
@@ -1883,8 +1924,24 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
+    private var lastSaveAt = 0L
+    /** Set when playback resumes from the server's position, for the opening note. */
+    private var resumeFrom: String? = null
+
+    /**
+     * The screen stays on only while a video is meant to be playing (playing or buffering). Paused, it sleeps on
+     * the phone's normal timeout; before, a paused video kept the screen lit indefinitely.
+     */
+    private fun updateScreenOn() {
+        val p = player
+        val on = p != null && p.playWhenReady && (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        playerView.keepScreenOn = on
+    }
+
     private fun save() {
         val p = player ?: return
+        lastSaveAt = android.os.SystemClock.elapsedRealtime()
         val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
         val position = p.currentPosition
         val pl = playable

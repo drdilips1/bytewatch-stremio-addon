@@ -15,7 +15,6 @@ import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
-import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import kotlinx.coroutines.Dispatchers
@@ -30,109 +29,181 @@ import java.util.concurrent.TimeUnit
  * A shared folder on the home network (Windows share, NAS, Samba), over SMB 2/3. The login is stored
  * encrypted on the phone. Videos stream straight from the share; nothing is copied.
  */
-class Smb(private val secrets: SecretStore) : BrowsableSource {
+class Smb(private val secrets: SecretStore) : BrowsableSource, MultiLocation {
     override val id = "smb"
     override val title = "Network folder"
-    private val _status = MutableStateFlow(config()?.let { label(it) })
+
+    data class Config(val host: String, val share: String, val user: String, val password: String, val domain: String) {
+        /** One saved share per computer and share name. */
+        val key get() = "${host.lowercase()}/${share.lowercase()}"
+    }
+
+    private var locs: List<Config> = load()
+    private val _locations = MutableStateFlow(locs.map(::label))
+    override val locations: StateFlow<List<String>> = _locations
+    private val _status = MutableStateFlow(statusOf(locs))
     override val status: StateFlow<String?> = _status
 
-    data class Config(val host: String, val share: String, val user: String, val password: String, val domain: String)
-
     private fun label(c: Config) = (if (c.user.isNotBlank()) "${c.user} · " else "Guest · ") + "\\\\${c.host}\\${c.share}"
+    private fun statusOf(list: List<Config>) = when (list.size) { 0 -> null; 1 -> label(list[0]); else -> "${list.size} shared folders" }
 
-    private fun config(): Config? {
-        val host = secrets.get(K_HOST) ?: return null
-        return Config(host, secrets.get(K_SHARE).orEmpty(), secrets.get(K_USER).orEmpty(), secrets.get(K_PASS).orEmpty(), secrets.get(K_DOMAIN).orEmpty())
+    private fun load(): List<Config> {
+        secrets.get(K_LIST)?.let { text ->
+            return LocationCodec.decode(text).map { m -> Config(m["h"].orEmpty(), m["s"].orEmpty(), m["u"].orEmpty(), m["p"].orEmpty(), m["d"].orEmpty()) }
+                .filter { it.host.isNotEmpty() && it.share.isNotEmpty() }
+        }
+        // Before 1.6: one share in five secrets. Moved into the list once.
+        val host = secrets.get(K_HOST) ?: return emptyList()
+        val list = listOf(Config(host, secrets.get(K_SHARE).orEmpty(), secrets.get(K_USER).orEmpty(), secrets.get(K_PASS).orEmpty(), secrets.get(K_DOMAIN).orEmpty()))
+        persist(list) // only the stored list: this runs while the object is being built
+        listOf(K_HOST, K_SHARE, K_USER, K_PASS, K_DOMAIN).forEach(secrets::remove)
+        return list
+    }
+
+    private fun persist(list: List<Config>) {
+        if (list.isEmpty()) secrets.remove(K_LIST) else secrets.put(K_LIST, LocationCodec.encode(list.map { mapOf("h" to it.host, "s" to it.share, "u" to it.user, "p" to it.password, "d" to it.domain) }))
+    }
+
+    private fun save(list: List<Config>) {
+        locs = list
+        persist(list)
+        _locations.value = list.map(::label)
+        _status.value = statusOf(list)
     }
 
     private val client by lazy { SMBClient(SmbConfig.builder().withTimeout(15, TimeUnit.SECONDS).withSoTimeout(30, TimeUnit.SECONDS).build()) }
-    private var connection: Connection? = null
-    private var session: Session? = null
-    private var disk: DiskShare? = null
+    /** Open shares by [Config.key]. Connections to the same computer are shared by SMBClient. */
+    private val open = HashMap<String, Pair<Session, DiskShare>>()
 
-    /** Opens the share with this login, then keeps it. */
+    private fun auth(user: String, password: String, domain: String) =
+        if (user.isBlank()) AuthenticationContext.guest() else AuthenticationContext(user, password.toCharArray(), domain.ifBlank { null })
+
+    private fun cleanHost(host: String) = host.trim().removePrefix("smb://").removePrefix("\\\\").trimEnd('/', '\\')
+
+    /** Opens the share with this login, then adds it (replacing a saved login for the same share). */
     suspend fun connect(host: String, share: String, user: String, password: String, domain: String) {
-        val h = host.trim().removePrefix("smb://").removePrefix("\\\\").trimEnd('/', '\\')
+        val h = cleanHost(host)
         val s = share.trim().trim('/', '\\')
         if (h.isEmpty()) throw SourceException("Enter the computer or NAS name, or its address (e.g. 192.168.1.20)")
-        if (s.isEmpty()) throw SourceException("Enter the shared folder's name (e.g. Movies)")
+        if (s.isEmpty()) throw SourceException("Enter the shared folder's name, or tap Find shared folders")
         val c = Config(h, s, user.trim(), password, domain.trim())
-        withContext(Dispatchers.IO) { close(); open(c); list(c, "") }
-        secrets.put(K_HOST, c.host); secrets.put(K_SHARE, c.share); secrets.put(K_USER, c.user); secrets.put(K_PASS, c.password); secrets.put(K_DOMAIN, c.domain)
-        _status.value = label(c)
+        withContext(Dispatchers.IO) { close(c.key); share(c); list(c, "") }
+        save(locs.filter { it.key != c.key } + c)
+    }
+
+    /** The computer's ordinary shared folders (hidden and system shares like C$ and IPC$ left out), to pick from. */
+    suspend fun listShares(host: String, user: String, password: String, domain: String): List<String> = withContext(Dispatchers.IO) {
+        val h = cleanHost(host)
+        if (h.isEmpty()) throw SourceException("Enter the computer or NAS name first")
+        try {
+            val ses = client.connect(h).authenticate(auth(user.trim(), password, domain.trim()))
+            try {
+                val transport = com.rapid7.client.dcerpc.transport.SMBTransportFactories.SRVSVC.getTransport(ses)
+                com.rapid7.client.dcerpc.mssrvs.ServerService(transport).shares1
+                    .filter { isBrowsableShare(it.type, it.netName) }.map { it.netName }.sortedBy { it.lowercase() }
+            } finally { runCatching { ses.close() } }
+        } catch (e: SourceException) {
+            throw e
+        } catch (e: Throwable) {
+            // Also catches NoClassDefFoundError from the RPC library's java.rmi use on a malformed reply.
+            throw SourceException(if (e is Exception) friendly(e, null) else "Couldn't list this computer's shared folders. You can still type the folder's name.")
+        }
     }
 
     override fun signOut() {
-        close()
-        listOf(K_HOST, K_SHARE, K_USER, K_PASS, K_DOMAIN).forEach(secrets::remove)
-        _status.value = null
+        locs.forEach { close(it.key) }
+        save(emptyList())
     }
 
-    @Synchronized private fun close() {
-        runCatching { disk?.close() }; runCatching { session?.close() }; runCatching { connection?.close() }
-        disk = null; session = null; connection = null
+    override fun removeLocation(index: Int) {
+        val c = locs.getOrNull(index) ?: return
+        close(c.key)
+        save(locs.filterIndexed { i, _ -> i != index })
+    }
+
+    @Synchronized private fun close(key: String) {
+        open.remove(key)?.let { (ses, disk) -> runCatching { disk.close() }; runCatching { ses.close() } }
+    }
+
+    private fun friendly(e: Exception, share: String?): String {
+        val m = e.message.orEmpty()
+        return when {
+            "LOGON_FAILURE" in m || "ACCESS_DENIED" in m -> if (share == null) "Wrong user name or password for this computer" else "Wrong user name or password for this folder"
+            "BAD_NETWORK_NAME" in m -> "There's no shared folder called “$share” on that computer"
+            e is java.net.UnknownHostException -> "Couldn't find that computer on the network"
+            share == null -> "Couldn't list this computer's shared folders. You can still type the folder's name."
+            else -> "Couldn't connect to the shared folder. Check the address, and that your phone is on the same network."
+        }
     }
 
     /** The open share, reconnecting if the connection dropped (e.g. after the phone slept). */
-    @Synchronized private fun open(c: Config): DiskShare {
-        disk?.takeIf { it.isConnected }?.let { return it }
-        close()
+    @Synchronized private fun share(c: Config): DiskShare {
+        open[c.key]?.second?.takeIf { it.isConnected }?.let { return it }
+        close(c.key)
         try {
-            val conn = client.connect(c.host)
-            val auth = if (c.user.isBlank()) AuthenticationContext.guest() else AuthenticationContext(c.user, c.password.toCharArray(), c.domain.ifBlank { null })
-            val ses = conn.authenticate(auth)
-            val share = ses.connectShare(c.share) as? DiskShare ?: throw SourceException("“${c.share}” isn't a shared folder")
-            connection = conn; session = ses; disk = share
+            val ses = client.connect(c.host).authenticate(auth(c.user, c.password, c.domain))
+            val share = ses.connectShare(c.share) as? DiskShare ?: run { runCatching { ses.close() }; throw SourceException("“${c.share}” isn't a shared folder") }
+            open[c.key] = ses to share
             return share
         } catch (e: SourceException) {
             throw e
         } catch (e: Exception) {
-            close()
-            val m = e.message.orEmpty()
-            throw SourceException(when {
-                "LOGON_FAILURE" in m || "ACCESS_DENIED" in m -> "Wrong user name or password for this folder"
-                "BAD_NETWORK_NAME" in m -> "There's no shared folder called “${c.share}” on that computer"
-                e is java.net.UnknownHostException -> "Couldn't find that computer on the network"
-                else -> "Couldn't connect to the shared folder. Check the address, and that your phone is on the same network."
-            })
+            close(c.key)
+            throw SourceException(friendly(e, c.share))
         }
     }
 
+    /** Node ids are "computer/share|path", so a folder knows which saved share it is on. */
     private fun list(c: Config, path: String): List<SourceNode> {
-        val share = open(c)
+        val share = share(c)
         return share.list(path).asSequence()
             .filter { it.fileName != "." && it.fileName != ".." && !it.fileName.startsWith(".") }
             .map { f ->
                 val dir = f.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L
                 val p = if (path.isEmpty()) f.fileName else "$path\\${f.fileName}"
-                SourceNode(p, f.fileName, dir, NodeStyle.File, if (dir) "dir" else "file", detail = if (dir) null else formatBytes(f.endOfFile))
+                SourceNode("${c.key}|$p", f.fileName, dir, NodeStyle.File, if (dir) "dir" else "file", detail = if (dir) null else formatBytes(f.endOfFile))
             }
             .filter { it.folder || isVideoFile(it.name) }
             .sortedWith(compareBy<SourceNode>({ !it.folder }, { it.name.lowercase() }))
             .toList()
     }
 
-    override suspend fun root(): List<SourceNode> = children(SourceNode("", "", true, NodeStyle.File))
+    private fun locate(nodeId: String): Pair<Config, String> {
+        val key = nodeId.substringBefore('|')
+        val c = locs.firstOrNull { it.key == key } ?: throw SourceException("This shared folder was removed")
+        return c to nodeId.substringAfter('|', "")
+    }
+
+    override suspend fun root(): List<SourceNode> = when (locs.size) {
+        0 -> throw SourceException("Connect a network folder first")
+        1 -> children(SourceNode("${locs[0].key}|", "", true, NodeStyle.File))
+        else -> locs.map { SourceNode("${it.key}|", it.share, folder = true, style = NodeStyle.Row, kind = "location", detail = label(it)) }
+    }
+
     override suspend fun children(node: SourceNode): List<SourceNode> {
-        val c = config() ?: throw SourceException("Connect a network folder first")
+        val (c, path) = locate(node.id)
         return withContext(Dispatchers.IO) {
-            try { list(c, node.id) } catch (e: SourceException) { throw e } catch (e: Exception) { close(); list(c, node.id) }
+            try { list(c, path) } catch (e: SourceException) { throw e } catch (e: Exception) { close(c.key); list(c, path) }
         }
     }
 
     override suspend fun playable(node: SourceNode): Playable {
-        val c = config() ?: throw SourceException("Connect a network folder first")
-        val uri = uriFor(c.host, c.share, node.id)
-        return Playable(uri, node.name.substringBeforeLast('.'), "smb:${c.host}/${c.share}/${node.id}", title)
+        val (c, path) = locate(node.id)
+        val uri = uriFor(c.host, c.share, path)
+        return Playable(uri, node.name.substringBeforeLast('.'), "smb:${c.host}/${c.share}/$path", title)
     }
 
     override fun headersFor(url: String): Map<String, String> = emptyMap()
 
-    /** Opens a file on the configured share for the player. */
-    internal fun openFile(path: String): com.hierynomus.smbj.share.File {
-        val c = config() ?: throw IOException("Connect a network folder first")
-        fun attempt() = open(c).openFile(path, EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
-        return try { attempt() } catch (e: Exception) { close(); attempt() }
+    /** Opens a file for the player: the smb:// address says which saved share it is on. */
+    internal fun openFile(uri: Uri): com.hierynomus.smbj.share.File {
+        val host = uri.host.orEmpty()
+        val shareName = uri.pathSegments.firstOrNull().orEmpty()
+        val c = locs.firstOrNull { it.host.equals(host, true) && it.share.equals(shareName, true) }
+            ?: throw IOException("This network folder isn't saved any more. Add it again in Watch.")
+        val path = pathOf(uri)
+        fun attempt() = share(c).openFile(path, EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
+        return try { attempt() } catch (e: Exception) { close(c.key); attempt() }
     }
 
     companion object {
@@ -141,6 +212,11 @@ class Smb(private val secrets: SecretStore) : BrowsableSource {
         private const val K_USER = "smb_user"
         private const val K_PASS = "smb_pass"
         private const val K_DOMAIN = "smb_domain"
+        private const val K_LIST = "smb_locations"
+
+        /** Ordinary folder shares only: not printers, IPC or the hidden admin shares ending in $. */
+        fun isBrowsableShare(type: Int, name: String?): Boolean =
+            !name.isNullOrBlank() && !name.endsWith("$") && (type and 0x0FFFFFFF) == 0 && (type and 0x80000000.toInt()) == 0
 
         /** smb://host/share/folder/file.mkv, for the player and history. No login in it. */
         fun uriFor(host: String, share: String, path: String): String =
@@ -169,7 +245,7 @@ class SmbDataSource(private val smb: Smb) : BaseDataSource(true) {
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
         uri = dataSpec.uri
-        val f = try { smb.openFile(Smb.pathOf(dataSpec.uri)) } catch (e: Exception) { throw IOException(e.message ?: "Couldn't open the file", e) }
+        val f = try { smb.openFile(dataSpec.uri) } catch (e: Exception) { throw IOException(e.message ?: "Couldn't open the file", e) }
         file = f
         val size = f.fileInformation.standardInformation.endOfFile
         position = dataSpec.position

@@ -16,8 +16,8 @@ android {
         applicationId = "com.cinemora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (setting("VERSION_CODE") ?: "22").toInt()
-        versionName = setting("VERSION_NAME") ?: "1.5.0"
+        versionCode = (setting("VERSION_CODE") ?: "23").toInt()
+        versionName = setting("VERSION_NAME") ?: "1.6.0"
     }
 
     val releaseStore = setting("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
@@ -78,6 +78,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // SMB 2/3 client for network folders (Phase 4).
     implementation("com.hierynomus:smbj:0.13.0")
+    // Lists a computer's shared folders (SRVSVC over SMB), so the user can pick one instead of typing it.
+    implementation("com.rapid7.client:dcerpc:0.12.13") { exclude(group = "com.hierynomus", module = "smbj") }
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
 

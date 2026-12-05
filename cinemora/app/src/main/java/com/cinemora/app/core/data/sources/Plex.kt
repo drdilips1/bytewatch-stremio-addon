@@ -240,6 +240,13 @@ class Plex(
         runCatching { call(Request.Builder().url(url).plex(s.token), expectJson = false) }
     }
 
+    override suspend fun resumePoint(key: String): ServerResume? {
+        val s = current ?: servers.firstOrNull() ?: return null
+        val base = reachable[s.id] ?: address(s)
+        val meta = container(base, "/library/metadata/${enc(key.removePrefix("plex:"))}", s.token)["Metadata"].objects().firstOrNull() ?: return null
+        return ResumeParsing.plex(meta)
+    }
+
     // ---- plumbing
 
     private suspend fun container(base: String, path: String, token: String): JsonObject =
