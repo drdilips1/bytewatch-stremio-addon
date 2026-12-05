@@ -12,7 +12,7 @@ import * as player from '../src/lib/player.js';
 import * as bk from './books.js';
 import { VERSION, checkUpdate, installUpdate, updState, newer, isIphone } from './update.js';
 import { Scene, rollScene, modeChoice, diceAll } from './scenes.jsx';
-import { copyFacts, thumb, placeOf, fmtRating, libraryMatches, sortBooks, reportUrl, listeningLine, makeBackup, readBackup, finishText, awayText, seriesOf, hueOf, nowFirst } from './logic.js';
+import { copyFacts, thumb, placeOf, fmtRating, libraryMatches, sortBooks, reportUrl, listeningLine, makeBackup, readBackup, finishText, awayText, seriesOf, hueOf, nowFirst, tileDetail } from './logic.js';
 import { summary as listenSummary, finishGuess } from '../src/lib/stats.js';
 import { audible } from '../src/sources/catalogs.js';
 import { bookmarks } from '../src/lib/store.js';
@@ -153,6 +153,7 @@ function Grid({ items, onOpen, empty, list = false }) {
   const [all, setAll] = useState(false);
   const opening = useOpening();
   const dls = useStore(downloads);
+  const prog = useStore(progress);
   if (!items.length) return <p class="b-quiet">{empty}</p>;
   const shown = all ? items : items.slice(0, 30);
   if (list)
@@ -212,6 +213,10 @@ function Grid({ items, onOpen, empty, list = false }) {
           </div>
           <span>{b.title}</span>
           <small>{String(b.author || '').split(',')[0]}</small>
+          {(() => {
+            const d = tileDetail(prog[b.uid]);
+            return d && <small class="b-tile-det">{d}</small>;
+          })()}
         </button>
       ))}
     </div>

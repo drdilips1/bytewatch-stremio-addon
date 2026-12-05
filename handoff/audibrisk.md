@@ -315,6 +315,11 @@
   next window = playback audit (report only) + this fix. If that fixes it: Audibrisk asks for
   "ignore battery optimisation" once (shared native?) and/or keep 0.5 s ticks for Brisk. Fix needs
   shared android/ code → warn the user first (Audiohub+ uses it).
+- DONE 5 Dec (committed + pushed, NOT built): boxed library tiles, user picked sample C
+  (handoff/samples/brisk-covers-*.png): brisk.css `.b-grid .b-tile` frame (light line + shadow,
+  dark glow, no glow on iPhone), rows same height, cover at top; gold `.b-tile-det` line from
+  logic.js tileDetail(progress) — "6h 10m left" / "Finished", nothing for unstarted books.
+  What's new EDITION 5 (repeats the screen-off line, since v1.0.25 may not have been opened yet).
 - v1.0.25 RELEASED (5 Dec, run #25 OK; public APK checked 200; no iPhone build — nothing changed there). WAITING: user tests screen-off playback.
 - DONE 5 Dec (user "Build 1 & 2 and only for Audibrisk"): fix options 1 + 2.
   (1) brisk/power.js + brisk/android-java/BriskPowerPlugin.java (Audibrisk-only plugin "BriskPower":

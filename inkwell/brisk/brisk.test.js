@@ -144,6 +144,20 @@ describe('Audibrisk keeps playing with the screen off', () => {
   });
 });
 
+describe('Audibrisk library tiles', () => {
+  it('shows time left for started books, Finished for finished ones, nothing otherwise', async () => {
+    const { tileDetail } = await import('./logic.js');
+    expect(tileDetail({ percent: 0.5, total: 7200 })).toBe('1h left');
+    expect(tileDetail({ percent: 0.5, total: 7170 })).toBe('1h left');
+    expect(tileDetail({ percent: 0.25, total: 33000 })).toBe('6h 53m left');
+    expect(tileDetail({ percent: 0.9, total: 3000 })).toBe('5m left');
+    expect(tileDetail({ percent: 0.4, total: 0 })).toBe('');
+    expect(tileDetail({ percent: 0, total: 9000 })).toBe('');
+    expect(tileDetail({ finished: true, percent: 1, total: 9000 })).toBe('Finished');
+    expect(tileDetail(undefined)).toBe('');
+  });
+});
+
 describe('Audibrisk updates', () => {
   it('compares versions as numbers', async () => {
     const { newer } = await import('./logic.js');

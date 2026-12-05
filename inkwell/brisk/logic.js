@@ -464,3 +464,16 @@ export function torboxAddress(t, book) {
   if (!tb || book?.offline || book?.fetching || !tb.kind || !tb.param || tb.id == null || tb.fileId == null) return null;
   return `torbox://${tb.kind}/${tb.param}/${encodeURIComponent(tb.id)}/${encodeURIComponent(tb.fileId)}`;
 }
+
+/** The gold line on a library tile: "6h 10m left", "Finished", or '' (not started / length unknown). */
+export function tileDetail(p) {
+  if (!p) return '';
+  if (p.finished) return 'Finished';
+  const pc = Number(p.percent) || 0;
+  const total = Number(p.total) || 0;
+  if (pc <= 0.002 || !total) return '';
+  const mins = Math.max(1, Math.round((total * (1 - Math.min(1, pc))) / 60));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${[h && `${h}h`, (m || !h) && `${m}m`].filter(Boolean).join(' ')} left`;
+}

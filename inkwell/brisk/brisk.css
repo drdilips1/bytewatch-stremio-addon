@@ -465,6 +465,17 @@ button, a, .b-cont, .b-job-text { touch-action: manipulation; -webkit-tap-highli
 .b-grid .b-tile-bar { left: 7px; right: 7px; bottom: 7px; height: 3px; }
 .b-grid .b-cover-blank b { font-size: 11px; }
 .b-grid .b-cover-blank small { font-size: 8.5px; }
+/* Each book one boxed tile (as in Audiohub+; user picked sample C, 5 Dec): cover at the top, a
+   row's boxes the same height, a gold line with time left / Finished for books you've started.
+   Light: a thin warm line and a soft shadow. Dark: a faint glow. iPhone: no glow (slow to draw). */
+.b-grid { gap: 12px 10px; align-items: stretch; }
+.b-grid .b-tile { display: flex; flex-direction: column; justify-content: flex-start; padding: 5px 5px 9px; border-radius: 15px; border: 1px solid color-mix(in srgb, var(--b-acc) 22%, var(--b-line)); background: color-mix(in srgb, var(--b-card) 80%, transparent); box-shadow: 0 8px 18px -14px var(--b-shade); }
+.b-grid .b-tile .b-cover { border-radius: 11px; box-shadow: none; }
+.b-grid .b-tile .b-tile-wait { border-radius: 11px; }
+.b-grid .b-tile > span, .b-grid .b-tile > small { padding: 0 4px; }
+.b-grid .b-tile > small.b-tile-det { margin-top: 4px; color: var(--b-acc); font-weight: 600; font-size: 10.5px; }
+:root[data-mode='dark'] .b-grid .b-tile { border-color: color-mix(in srgb, var(--b-acc) 28%, transparent); box-shadow: 0 0 14px -6px color-mix(in srgb, var(--b-acc) 45%, transparent); background: color-mix(in srgb, var(--b-acc) 4%, transparent); }
+html.ios .b-grid .b-tile { box-shadow: none; }
 
 /* Scrolled: a fade in the page's own colour under the status bar. */
 .b-topfade { position: fixed; z-index: 35; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 18px); pointer-events: none; background: linear-gradient(180deg, var(--b-bg) 0%, var(--b-bg) 55%, color-mix(in srgb, var(--b-bg) 0%, transparent) 100%); opacity: 0; transition: opacity 0.2s; }
