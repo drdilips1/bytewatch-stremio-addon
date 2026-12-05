@@ -50,6 +50,15 @@ data class DeviceProfile(
         private const val PREFS = "cinemora_device"
         private const val K_ID = "id"
 
+        /** Just the id and name, cheaply (no decoder list), for Cinemora Connect. */
+        fun identity(context: Context): ConnectIdentity {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val id = prefs.getString(K_ID, null) ?: UUID.randomUUID().toString().also { prefs.edit().putString(K_ID, it).apply() }
+            val name = runCatching { Settings.Global.getString(context.contentResolver, "device_name") }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: listOf(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, Build.MODEL).distinct().joinToString(" ")
+            return ConnectIdentity(id, name.take(60))
+        }
+
         /** Reads the profile; this lists the decoders, so call it off the main thread. */
         fun read(context: Context): DeviceProfile {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

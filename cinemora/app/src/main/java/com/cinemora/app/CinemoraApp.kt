@@ -73,6 +73,17 @@ class AppContainer(context: Context) {
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)
+    /** Chromecast; started on first use (main thread). Progress while casting is saved like local playback. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    val cast by lazy {
+        com.cinemora.app.core.cast.CastHub(context.applicationContext) { m, pos, dur, ended ->
+            appScope.launch { playback.save(m.key, m.uri, m.title, m.origin, pos, dur, ended) }
+        }
+    }
+    /** Cinemora Connect: remote, handoff and sync between the user's own devices on the same Wi-Fi. */
+    val connect by lazy { com.cinemora.app.core.connect.Connect(context.applicationContext, secrets, appScope, { playback }, { backup }) }
+    /** Continuity sync through an encrypted file in the user's own WebDAV folder. */
+    val syncFile by lazy { com.cinemora.app.core.data.sync.SyncFile(http, secrets) { backup } }
     /** Stream answers shared by title pages, one-tap Play and the source list. */
     val streamPrefetch by lazy { com.cinemora.app.core.data.addons.StreamPrefetch(addons, debrid, settings, appScope) }
 }
@@ -89,6 +100,24 @@ class CinemoraApp : Application(), SingletonImageLoader.Factory {
         container.appScope.launch { container.sources; container.debrid }
         // Covers Cinemeta's image server lacks come from TMDB when the user has added a key.
         com.cinemora.app.core.design.components.ArtworkFallback.resolver = { id, kind -> container.tmdb.artworkFor(id, kind) }
+        // Cinemora Connect listens only while the app is on screen; the sync file is checked when it opens.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityStarted(a: android.app.Activity) {
+                if (started++ == 0) {
+                    container.appScope.launch {
+                        container.connect.onForeground()
+                        runCatching { container.syncFile.syncIfDue() }
+                    }
+                }
+            }
+            override fun onActivityStopped(a: android.app.Activity) { if (--started == 0) container.appScope.launch { container.connect.onBackground() } }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
         // Trakt history and watchlist, at most every six hours, only when signed in.
         container.appScope.launch { container.traktSync.importIfDue() }
     }

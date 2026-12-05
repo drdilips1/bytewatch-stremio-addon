@@ -180,6 +180,9 @@ fun SettingsContent(
     onAudio: (com.cinemora.app.core.data.settings.AudioPrefs) -> Unit = {},
     /** What this device can play, as Android reports it; null while it is being read. */
     device: com.cinemora.app.core.connect.DeviceProfile? = null,
+    /** One line about Cinemora Connect (devices and sync); opens its screen. */
+    connectSummary: String = "Phone as remote, handoff and sync between your devices",
+    onConnect: () -> Unit = {},
     /** Sections to show open (screenshots and tests); null uses what the user opened last time. */
     openSections: Set<String>? = null,
 ) {
@@ -367,7 +370,9 @@ fun SettingsContent(
             }
         }
         item {
-            Section("Sync & backup", "Trakt, back up and restore") {
+            Section("Sync & backup", "Your devices, Trakt, back up and restore") {
+                NavRow("Cinemora Connect", connectSummary, onConnect)
+                Divider()
                 NavRow("Trakt", traktUser?.let { "Signed in as $it · history and watchlist sync" } ?: "Optional: sync watched history and watchlist", onTrakt)
                 Divider()
                 Row(Modifier.fillMaxWidth().clickable { askBackup = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

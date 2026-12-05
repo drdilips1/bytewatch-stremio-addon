@@ -73,6 +73,8 @@ import com.cinemora.app.feature.person.PersonViewModel
 import com.cinemora.app.feature.settings.TmdbContent
 import com.cinemora.app.feature.settings.TmdbViewModel
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -152,13 +154,25 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
 
     // Tablets and wide screens get a side rail instead of the bottom bar, so posters use the full height.
     val rail = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= RAIL_MIN_WIDTH_DP
+    // Chromecast: a mini bar while casting, the full controls on tap.
+    val castState by container.cast.state.collectAsStateWithLifecycle()
+    var castOpen by remember { mutableStateOf(false) }
+    val appSettings by container.settings.settings.collectAsStateWithLifecycle(com.cinemora.app.core.data.settings.AppSettings())
+    if (castState != null) LaunchedEffect(castOpen) { while (true) { container.cast.refresh(); kotlinx.coroutines.delay(if (castOpen) 1_000 else 5_000) } }
+    if (castState == null) castOpen = false
+    Box(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     if (rail && showBar) SideRail(route, nav)
     Scaffold(
         modifier = Modifier.weight(1f),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0.dp),
-        bottomBar = { if (showBar && !rail) BottomBar(route, nav) },
+        bottomBar = {
+            Column {
+                castState?.let { cs -> com.cinemora.app.feature.cast.CastMiniBar(cs, onOpen = { castOpen = true }, onToggle = container.cast::togglePlay) }
+                if (showBar && !rail) BottomBar(route, nav)
+            }
+        },
     ) { scaffoldPadding ->
         val padding = if (showBar) scaffoldPadding else WindowInsets.navigationBars.asPaddingValues()
         SharedTransitionLayout {
@@ -268,6 +282,7 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     onAudio = vm::setAudio,
                     traktUser = traktUser,
                     onTrakt = { nav.navigate("trakt") },
+                    onConnect = { nav.navigate("connect") },
                     onBackup = { uri, include -> vm.backupTo(resolver, uri, include) },
                     onRestore = { uri -> vm.restoreFrom(resolver, uri) },
                     backupMessage = backupMessage,
@@ -335,6 +350,28 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
                     state, padding, { if (!vm.back()) nav.popBackStack() }, vm::add, vm::remove, vm::open, vm::setQuery,
                     { e -> play(vm.playable(e)) }, onGuide = vm::loadGuide,
                 )
+            }
+            screen("connect") {
+                val vm = viewModel { com.cinemora.app.feature.connect.ConnectViewModel(container.connect, container.syncFile) }
+                val local by vm.local.collectAsStateWithLifecycle()
+                val c = container.connect
+                val enabled by c.enabled.collectAsStateWithLifecycle()
+                val pairing by c.pairing.collectAsStateWithLifecycle()
+                val nearby by c.nearby.collectAsStateWithLifecycle()
+                val paired by c.paired.collectAsStateWithLifecycle()
+                com.cinemora.app.feature.connect.ConnectContent(
+                    local.copy(enabled = enabled, deviceName = c.identity.name, pairing = pairing, nearby = nearby, paired = paired),
+                    padding, { nav.popBackStack() }, c::setEnabled, c::openPairing, c::closePairing, vm::pair, vm::submitCode, vm::cancelCode,
+                    onRemote = { nav.navigate("remote/${Uri.encode(it)}") }, onSync = vm::sync, onForget = c::forget,
+                    onSetUpFile = vm::setUpFile, onSyncFile = vm::syncFileNow, onTurnOffFile = vm::turnOffFile,
+                )
+            }
+            screen("remote/{id}") { e ->
+                val id = e.arguments?.getString("id").orEmpty()
+                val vm = viewModel { com.cinemora.app.feature.connect.RemoteViewModel(container.connect, id) }
+                val ui by vm.ui.collectAsStateWithLifecycle()
+                val st by container.settings.settings.collectAsStateWithLifecycle(com.cinemora.app.core.data.settings.AppSettings())
+                com.cinemora.app.feature.connect.RemoteContent(vm.name, ui.session, ui.error, st.player.seekStepSec * 1000L, { nav.popBackStack() }, vm::command)
             }
             screen("trakt") {
                 val vm = viewModel { com.cinemora.app.feature.settings.TraktViewModel(container.trakt, container.traktSync) }
@@ -417,6 +454,29 @@ fun CinemoraNav(version: String, onRouteChange: (String?) -> Unit) {
         }
         }
     }
+    }
+    // Screen Handoff: another device asked this one to continue a title.
+    val handoff by container.connect.incoming.collectAsStateWithLifecycle()
+    val handoffVm = viewModel(key = "handoff") { StreamsViewModel(container.addons, container.debrid, container.settings, container.streamPrefetch) }
+    StreamHost(handoffVm, onShowList = {
+        handoffVm.state.value.target?.let { t -> nav.navigate(detailsRoute(Title(t.videoId.substringBefore(':'), t.type, t.showName ?: t.title))) }
+    })
+    handoff?.let { h ->
+        com.cinemora.app.feature.connect.HandoffCard(h.session.title, h.fromName, onCancel = container.connect::clearIncoming) {
+            if (container.connect.incoming.value == null) return@HandoffCard
+            container.connect.clearIncoming()
+            val s = h.session
+            val target = if (s.season != null && s.episode != null) com.cinemora.app.feature.streams.StreamTarget(
+                TitleType.Series, s.contentId, s.title, s.season!! to s.episode!!, showName = s.title.substringBefore(" · "),
+            ) else com.cinemora.app.feature.streams.StreamTarget(TitleType.Movie, s.contentId, s.title, showName = s.title)
+            handoffVm.autoPlay(target)
+        }
+    }
+    val cs = castState
+    if (castOpen && cs != null) com.cinemora.app.feature.cast.CastController(
+        cs, appSettings.player.seekStepSec * 1000L, onClose = { castOpen = false }, onToggle = container.cast::togglePlay,
+        onSeekBy = container.cast::seekBy, onSeekTo = container.cast::seekTo, onStop = { container.cast.stop(); castOpen = false },
+    )
     }
 }
 

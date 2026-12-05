@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v1.7.1 (layout and people fixes, age ratings)._
+_Last updated: v1.8.0 (Phases 16–19: TV, Cast, Connect, Continuity sync)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 194, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 214, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -20,6 +20,31 @@ _Last updated: v1.7.1 (layout and people fixes, age ratings)._
 
 ## Product rules (from the user)
 - **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v1.8.0: Phases 16–19, TV, Cast, Connect and sync
+Details and limits per device are in DEVICE_COMPATIBILITY.md.
+- **Phase 16, Android TV / Google TV / Fire TV:**
+  - TV launcher entry and banner; a touchscreen is no longer required.
+  - D-pad focus outline and lift on every poster and card (touch never shows it).
+  - Remote keys in the player: centre plays or pauses, left and right skip by the seek step, up and down show the controls.
+  - Not done: a separate 10-foot design. TVs use the tablet layout (side rail).
+- **Phase 17, Chromecast:**
+  - Media3 CastPlayer with Google's Default Media Receiver; no receiver app and no account.
+  - Player → Tools → Cast picks a device (searches only while open). The player then closes, and Cinemora shows a mini bar above the tabs and full controls (seek, skip, play/pause, stop).
+  - Progress is saved every 15 s, so Continue Watching is right afterwards.
+  - Only links that need no login header can be cast, and the player explains why when one can't. Subtitles aren't sent.
+- **Phase 18, Cinemora Connect (phone as remote, Screen Handoff):**
+  - Pairing with a 6-digit code over a P-256 key exchange with commitment. AES-256-GCM sessions, local network only, listening only while the app is open with Connect on. Pairing keys are Keystore-encrypted.
+  - Devices are found with Android's network service discovery (`_cinemora._tcp`), only while a Connect page is open.
+  - Remote: title, position, play/pause, skip, ±10 min, stop.
+  - Handoff: the receiving device saves the position as its own, finds its own stream through one-tap Play, and resumes there. A 4-second card lets you say "Not now". Links and logins never travel.
+- **Phase 19, Continuity sync:**
+  - Paired devices merge library and watch history (newest change wins) after pairing, on "Sync now", and when the app opens (12-second look, at most every 15 minutes).
+  - Optional encrypted sync file in your own WebDAV/Nextcloud folder: PBKDF2-SHA256 (210,000 rounds), AES-256-GCM. ETag checks stop two devices overwriting each other.
+  - Change: taking a title off both Watchlist and Favourites now keeps a hidden record with its time (instead of deleting it), so the removal reaches other devices.
+- **Tests:** the crypto (same code and keys on both sides, tamper and replay rejected), full pairing and sessions over a real local socket, a wrong code ending the attempt, a key that doesn't match its commitment, local-address checks, sync merging and removals, the sync file against a test WebDAV server (create, merge, ETag, wrong passphrase or password), Cast eligibility, TV keys, and screen renders (TV home, Cast controls, Connect, code entry, remote, handoff card).
+
+**Not yet tested on devices:** all of 1.8.0. Specifically: a real TV and its remote; a real Chromecast; two phones or a phone and a TV pairing over Wi-Fi (network service discovery doesn't run in tests: the pairing itself was tested over a local socket); Nextcloud/WebDAV servers other than the test server.
 
 ## v1.7.1: layout, people and age ratings
 From the user's screenshot feedback.

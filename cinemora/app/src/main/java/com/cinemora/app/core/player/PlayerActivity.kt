@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.util.Rational
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -1004,6 +1005,9 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         section("Viewing")
         row("Sleep timer", timerSummary(), R.drawable.ic_timer) { panel.push(timerPage()) }
         if (screen.available) row("Second screen", screen.summary, R.drawable.ic_screen) { panel.push(screenPage()) }
+        if (AgeRating.titleOf(playable.key) != null && container.connect.enabled.value && container.connect.paired.value.isNotEmpty())
+            row("Play on another device", null, R.drawable.ic_screen) { panel.push(handoffPage()) }
+        if (container.cast.available) row("Cast", (castVerdict() as? com.cinemora.app.core.cast.CastRules.Verdict.No)?.let { "Not for this video" }, R.drawable.ic_cast) { panel.push(castPage()) }
         toggle("Immersive Cinema Mode", "No title bar, controls hide sooner, no info notes", prefs.immersive) { on -> savePlayerPrefs(prefs.copy(immersive = on)) }
         row("Controls", ControlMode.parse(prefs.controls).label, R.drawable.ic_tools) { panel.push(controlsPage()) }
         section("Expert")
@@ -1732,6 +1736,22 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     // ---------- gestures ----------
 
+    /** TV remotes and keyboards: see [TvKeys]. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val a = TvKeys.action(event.keyCode, controlsShowing, isLocked, ::panel.isInitialized && panel.isOpen)
+        if (a == TvKey.PassThrough) return super.dispatchKeyEvent(event)
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val exo = player ?: return true
+        when (a) {
+            TvKey.TogglePlay -> { if (event.repeatCount == 0) { if (exo.isPlaying) exo.pause() else exo.play(); playerView.showController() } }
+            TvKey.SeekBack -> onDoubleTap(false)
+            TvKey.SeekForward -> onDoubleTap(true)
+            TvKey.ShowControls -> playerView.showController()
+            TvKey.PassThrough -> Unit
+        }
+        return true
+    }
+
     override fun controlsVisible() = controlsShowing
     override fun locked() = isLocked
 
@@ -2065,6 +2085,104 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         choice(screen.name ?: "Connected screen", "USB-C or HDMI", selected = screen.playingThere) { if (!screen.playingThere) showOnScreen(true); panel.refresh() }
     }
 
+    // ---------- Screen Handoff ----------
+
+    private var handoffWatch: kotlinx.coroutines.Job? = null
+
+    /** Paired Cinemora devices on this Wi-Fi; the chosen one finds its own stream and continues from here. */
+    private fun handoffPage(): CinemaPanel.Page {
+        val connect = container.connect
+        val page = CinemaPanel.Page("Play on another device") {
+            val here = connect.nearby.value.filter { it.paired }
+            if (here.isEmpty()) spinner("Looking for your paired devices on this Wi-Fi…")
+            here.forEach { d -> choice(d.name, "Continue there from ${formatTime(player?.currentPosition ?: 0)}", selected = false) { handOff(d) } }
+            note("The other device finds its own copy with its own add-ons and debrid account; no link or login is sent. Cinemora must be open there with Connect on.")
+        }
+        connect.startDiscovery()
+        handoffWatch?.cancel()
+        handoffWatch = lifecycleScope.launch {
+            try {
+                connect.nearby.collect { if (panel.current === page) panel.refresh() else throw kotlinx.coroutines.CancellationException() }
+            } finally { connect.stopDiscovery() }
+        }
+        handler.postDelayed(object : Runnable {
+            override fun run() { if (panel.current === page) handler.postDelayed(this, 2_000) else handoffWatch?.cancel() }
+        }, 2_000)
+        return page
+    }
+
+    private fun handOff(d: com.cinemora.app.core.connect.NearbyDevice) {
+        val session = sessionNow() ?: return
+        handoffWatch?.cancel()
+        panel.open(CinemaPanel.Page("Play on another device") { spinner("Sending to ${d.name}…") })
+        lifecycleScope.launch {
+            val r = runCatching { container.connect.handoff(d.id, session) }
+            if (r.isSuccess) { player?.pause(); save(); finish() }
+            else panel.open(CinemaPanel.Page("Play on another device") { note(r.exceptionOrNull()?.message ?: "${d.name} didn't answer.") })
+        }
+    }
+
+    // ---------- Chromecast ----------
+
+    private var castWatch: kotlinx.coroutines.Job? = null
+    private var castPageShown: CinemaPanel.Page? = null
+
+    private fun castVerdict() = com.cinemora.app.core.cast.CastRules.check(playable.uri, playable.headers, playable.origin)
+
+    /** Cast devices on the Wi-Fi; looks for them only while this page is open. */
+    @OptIn(UnstableApi::class)
+    private fun castPage(): CinemaPanel.Page {
+        val hub = container.cast
+        val page = CinemaPanel.Page("Cast") {
+            when (val v = castVerdict()) {
+                is com.cinemora.app.core.cast.CastRules.Verdict.No -> note(v.reason + ".")
+                com.cinemora.app.core.cast.CastRules.Verdict.Yes -> {
+                    val list = hub.devices.value
+                    if (list.isEmpty()) spinner("Looking for Chromecasts and Google TVs on this Wi-Fi…")
+                    list.forEach { d -> choice(d.name, d.description, selected = false) { startCasting(d) } }
+                    note("The Chromecast plays the video itself; this phone becomes the remote. Subtitles stay on the phone. Older Chromecasts can't play some MKV, HEVC or DTS files.")
+                }
+            }
+        }
+        castPageShown = page
+        if (castVerdict() == com.cinemora.app.core.cast.CastRules.Verdict.Yes) {
+            hub.startDiscovery()
+            castWatch?.cancel()
+            castWatch = lifecycleScope.launch {
+                hub.devices.collect {
+                    if (panel.current === page) panel.refresh() else { hub.stopDiscovery(); castWatch?.cancel() }
+                }
+            }
+            // Stop scanning when the page closes even if no device ever answers.
+            handler.postDelayed(object : Runnable {
+                override fun run() { if (panel.current === page) handler.postDelayed(this, 2_000) else { hub.stopDiscovery(); castWatch?.cancel() } }
+            }, 2_000)
+        }
+        return page
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun startCasting(device: com.cinemora.app.core.cast.CastDevice) {
+        val hub = container.cast
+        val exo = player ?: return
+        val imdb = AgeRating.titleOf(playable.key)
+        hub.stopDiscovery(); castWatch?.cancel()
+        hub.cast(device, com.cinemora.app.core.cast.CastMedia(
+            uri = playable.uri, title = playable.title.substringBefore(" · "), subtitle = playable.title.substringAfter(" · ", "").ifEmpty { null },
+            key = playable.key, origin = playable.origin, startMs = exo.currentPosition,
+            poster = imdb?.let { "https://images.metahub.space/poster/medium/$it/img" },
+        ))
+        exo.pause()
+        save()
+        panel.open(CinemaPanel.Page("Cast") { spinner("Connecting to ${device.name}…") })
+        lifecycleScope.launch {
+            // Once the Chromecast has it, this screen closes and Cinemora's Cast controls take over.
+            val started = kotlinx.coroutines.withTimeoutOrNull(25_000) { hub.state.first { it != null } }
+            if (started != null) finish()
+            else panel.open(CinemaPanel.Page("Cast") { note("Couldn't reach ${device.name}. Check that it's on the same Wi-Fi and try again.") })
+        }
+    }
+
     // ---------- lock ----------
 
     private fun lock() {
@@ -2246,9 +2364,53 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
 
     override fun onPause() { super.onPause(); save() }
 
+    override fun onStart() {
+        super.onStart()
+        com.cinemora.app.core.connect.RemoteBus.target = remote
+    }
+
     override fun onStop() {
         super.onStop()
         if (!isInPictureInPictureMode) player?.pause()
+        if (com.cinemora.app.core.connect.RemoteBus.target === remote) com.cinemora.app.core.connect.RemoteBus.target = null
+    }
+
+    /** What's playing, as Cinemora Connect describes it (no link, header or login). Main thread. */
+    private fun sessionNow(): com.cinemora.app.core.connect.PlaybackSession? {
+        val p = player ?: return null
+        val tracks = currentTrackChoice()
+        val me = container.connect.identity
+        return com.cinemora.app.core.connect.PlaybackSession(
+            sessionId = playable.key, contentId = playable.key, source = playable.origin, title = playable.title,
+            positionMs = p.currentPosition.coerceAtLeast(0), durationMs = p.duration.takeIf { it != C.TIME_UNSET } ?: 0,
+            playing = p.isPlaying, speed = speed, audioLanguage = tracks.audio, subtitleLanguage = tracks.text, subtitlesOn = tracks.textOn,
+            deviceId = me.id, deviceName = me.name, updatedAt = System.currentTimeMillis(),
+        )
+    }
+
+    /** Remote control from a paired phone: everything runs on the main thread. */
+    private val remote = object : com.cinemora.app.core.connect.RemoteTarget {
+        override fun status(): com.cinemora.app.core.connect.PlaybackSession? {
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var s: com.cinemora.app.core.connect.PlaybackSession? = null
+            handler.post { s = runCatching { sessionNow() }.getOrNull(); latch.countDown() }
+            latch.await(1, java.util.concurrent.TimeUnit.SECONDS)
+            return s
+        }
+
+        override fun command(action: String, ms: Long) {
+            handler.post {
+                val exo = player ?: return@post
+                when (action) {
+                    "toggle" -> if (exo.isPlaying) exo.pause() else exo.play()
+                    "play" -> exo.play()
+                    "pause" -> exo.pause()
+                    "seekBy" -> { seekBy(ms); showIndicator(PlayerMath.seekLabel(ms)) }
+                    "seekTo" -> { exo.seekTo(ms.coerceAtLeast(0)); updateTimes() }
+                    "stop" -> { exo.pause(); save(); finish() }
+                }
+            }
+        }
     }
 
     override fun onDestroy() {

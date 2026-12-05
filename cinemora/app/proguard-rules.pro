@@ -34,3 +34,6 @@
 # dcerpc (share listing) builds java.rmi.UnmarshalException only for malformed server replies; Android has no
 # java.rmi, so that path raises NoClassDefFoundError, which Smb.listShares catches as a Throwable.
 -dontwarn java.rmi.**
+
+# Google Cast finds its options class by name (manifest meta-data).
+-keep class com.cinemora.app.core.cast.CastOptionsProvider { <init>(); }

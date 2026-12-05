@@ -125,6 +125,7 @@ class LibraryRepository(private val dao: LibraryDao) {
             watchlist = false, favourite = false, updatedAt = 0,
         )
         val next = change(current).copy(updatedAt = System.currentTimeMillis())
-        if (!next.watchlist && !next.favourite) dao.delete(title.id) else dao.upsert(next)
+        // A title taken off both lists is kept (hidden) with its time, so Continuity sync can pass on the removal.
+        dao.upsert(next)
     }
 }

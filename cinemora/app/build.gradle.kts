@@ -16,8 +16,8 @@ android {
         applicationId = "com.cinemora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (setting("VERSION_CODE") ?: "25").toInt()
-        versionName = setting("VERSION_NAME") ?: "1.7.1"
+        versionCode = (setting("VERSION_CODE") ?: "26").toInt()
+        versionName = setting("VERSION_NAME") ?: "1.8.0"
     }
 
     val releaseStore = setting("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
@@ -90,6 +90,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
     // Media session: lock-screen and notification controls, Bluetooth buttons, Wear OS / Galaxy Watch.
     implementation("androidx.media3:media3-session:$media3")
+    // Chromecast: Media3's CastPlayer (brings Google's Cast framework) and Android's route discovery.
+    implementation("androidx.media3:media3-cast:$media3")
+    implementation("androidx.mediarouter:mediarouter:1.7.0")
     // GPU colour adjustment (brightness, contrast, saturation); only runs while the user has colour on.
     implementation("androidx.media3:media3-effect:$media3")
     // FFmpeg audio decoder (TrueHD, DTS, and other sound formats phones lack), built for Media3 by Jellyfin.

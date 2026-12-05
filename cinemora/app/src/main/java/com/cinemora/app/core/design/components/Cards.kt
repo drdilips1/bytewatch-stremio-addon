@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,9 +54,13 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier = pressable(onClick, null)
 fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
+    // TV remotes and keyboards: the focused card grows a little and gets an accent outline. Touch never focuses.
+    val focused by source.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else if (focused) 1.06f else 1f, label = "press")
+    val ring = MaterialTheme.colorScheme.primary
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
+        .then(if (focused) Modifier.border(2.dp, ring, MaterialTheme.shapes.small) else Modifier)
         .then(
             if (onLongClick == null) Modifier.clickable(interactionSource = source, indication = null, onClick = onClick)
             else Modifier.combinedClickable(interactionSource = source, indication = null, onLongClick = onLongClick, onClick = onClick)

@@ -56,10 +56,13 @@ class Backup(
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    suspend fun export(includeAddresses: Boolean): String {
+    /** Library and watch history only (no settings, no addresses): what Continuity sync exchanges. */
+    suspend fun exportSync(): String = export(includeAddresses = false, includeSettings = false)
+
+    suspend fun export(includeAddresses: Boolean, includeSettings: Boolean = true): String {
         val libraryRows = library.all()
         val historyRows = playback.portable()
-        val prefs = settings?.settings?.first()
+        val prefs = if (includeSettings) settings?.settings?.first() else null
         val addonRows = if (includeAddresses) addons?.addons?.first() else null
         val playlistRows = if (includeAddresses) playlists?.playlists?.value else null
         return buildJsonObject {

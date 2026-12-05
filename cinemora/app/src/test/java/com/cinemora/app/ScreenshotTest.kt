@@ -1,5 +1,7 @@
 package com.cinemora.app
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -535,5 +537,67 @@ class ScreenshotTest {
 
     @Test fun discoverLanguages() = shot("discover_languages") {
         DiscoverContent(DiscoverState(languagesAvailable = true, genre = "Drama"), BrowseState(loading = true), listOf("Action", "Drama"), pad, {}, {}, {}, {}, {}, {})
+    }
+
+    // ---------- 1.8: TV, Cast, Connect ----------
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tvHome() = shot("tv_home") {
+        HomeContent(
+            HomeUiState(HomeFeeds(loading = false, featured = movies.take(3), tonightsPick = series[0], trendingMovies = movies, trendingSeries = series, topRated = movies), watchlist = movies.take(4)),
+            PaddingValues(), {}, {}, {},
+        )
+    }
+
+    private val castNow = com.cinemora.app.core.cast.CastState("Living Room TV", "Northern Lights", "tt1", playing = true, buffering = false, positionMs = 2_412_000, durationMs = 7_860_000)
+
+    @Test fun castController() = shot("cast_controller") {
+        com.cinemora.app.feature.cast.CastController(castNow, 10_000, {}, {}, {}, {}, {})
+    }
+
+    @Test fun castMiniBar() = shot("cast_mini") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
+            com.cinemora.app.feature.cast.CastMiniBar(castNow, {}, {})
+        }
+    }
+
+    private fun connectUi(pairing: com.cinemora.app.core.connect.PairingState) = com.cinemora.app.feature.connect.ConnectUi(
+        enabled = true, deviceName = "Galaxy S24", pairing = pairing,
+        nearby = listOf(
+            com.cinemora.app.core.connect.NearbyDevice("tv", "Living Room TV", java.net.InetAddress.getLoopbackAddress(), 1, paired = true),
+            com.cinemora.app.core.connect.NearbyDevice("tab", "Galaxy Tab S9", java.net.InetAddress.getLoopbackAddress(), 1, paired = false),
+        ),
+        paired = listOf("tv" to "Living Room TV", "pc" to "Bedroom TV"),
+    )
+
+    @Composable private fun connect(ui: com.cinemora.app.feature.connect.ConnectUi) = com.cinemora.app.feature.connect.ConnectContent(
+        ui, pad, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _, _, _ -> }, {}, {},
+    )
+
+    @Test fun connectScreen() = shot("connect") { connect(connectUi(com.cinemora.app.core.connect.PairingState.Off)) }
+
+    @Test fun connectShowCode() = shot("connect_code") { connect(connectUi(com.cinemora.app.core.connect.PairingState.ShowCode("482913", "Galaxy Tab S9"))) }
+
+    @Test fun connectTypeCode() = shot("connect_type_code") {
+        connect(connectUi(com.cinemora.app.core.connect.PairingState.Off).copy(code = com.cinemora.app.feature.connect.CodeEntry("Living Room TV")))
+    }
+
+    @Test fun connectSyncFile() = shot("connect_sync_file") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(2000.dp).offset(y = (-560).dp)) {
+            com.cinemora.app.feature.connect.ConnectContent(connectUi(com.cinemora.app.core.connect.PairingState.Off), PaddingValues(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _, _, _, _ -> }, {}, {})
+        }
+    }
+
+    @Test fun remote() = shot("remote") {
+        com.cinemora.app.feature.connect.RemoteContent(
+            "Living Room TV",
+            com.cinemora.app.core.connect.PlaybackSession("s", "tt1:1:4", "Torrentio", "Northern Lights · S1 E4 · The Signal", 1_520_000, 3_120_000, playing = true, deviceId = "tv", deviceName = "Living Room TV", updatedAt = 0),
+            null, 10_000, {}, { _, _ -> },
+        )
+    }
+
+    @Test fun handoffCard() = shot("handoff") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
+            com.cinemora.app.feature.connect.HandoffCard("Northern Lights · S1 E4", "Galaxy S24", {}, {})
+        }
     }
 }
