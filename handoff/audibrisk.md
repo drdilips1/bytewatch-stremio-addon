@@ -315,7 +315,8 @@
   next window = playback audit (report only) + this fix. If that fixes it: Audibrisk asks for
   "ignore battery optimisation" once (shared native?) and/or keep 0.5 s ticks for Brisk. Fix needs
   shared android/ code → warn the user first (Audiohub+ uses it).
-- DONE 5 Dec (committed + pushed, NOT built): boxed library tiles, user picked sample C
+- v1.0.26 + iPhone 1.0.16 / build 16 RELEASED (5 Dec, runs #26 / #16 OK; public APK + IPA checked 200; SideStore source 1.0.16 / build 16).
+- DONE 5 Dec: boxed library tiles, user picked sample C
   (handoff/samples/brisk-covers-*.png): brisk.css `.b-grid .b-tile` frame (light line + shadow,
   dark glow, no glow on iPhone), rows same height, cover at top; gold `.b-tile-det` line from
   logic.js tileDetail(progress) — "6h 10m left" / "Finished", nothing for unstarted books.
