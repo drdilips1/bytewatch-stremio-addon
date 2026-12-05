@@ -140,8 +140,8 @@ data class StreamsState(
     val syncing: String? = null,
     /** Preferred audio languages, best first; streams are ordered by them within each add-on. */
     val languages: List<String> = emptyList(),
-    /** One-tap Play is choosing a stream (the list still shows, and the user can take over). */
-    val autoPicking: Boolean = false,
+    /** Video id one-tap Play is starting (a spinner shows on the Play button), or null. */
+    val starting: String? = null,
 ) {
     val debridConnected: Boolean get() = debridName != null
 }
@@ -149,12 +149,20 @@ data class StreamsState(
 sealed interface StreamEvent {
     data class Play(val playable: Playable) : StreamEvent
     data class Open(val url: String) : StreamEvent
+    /** One-tap Play found nothing it could start: show the source list. */
+    data object ShowList : StreamEvent
 }
+
+private const val IDEAL_WAIT_MS = 2_500L
+
+/** Video id one-tap Play is starting, for Play buttons that live deep in a screen (Home's hero). */
+val LocalStartingId = androidx.compose.runtime.compositionLocalOf<String?> { null }
 
 class StreamsViewModel(
     private val addons: AddonRepository,
     private val debrid: DebridRegistry,
     private val settings: SettingsRepository,
+    private val prefetch: com.cinemora.app.core.data.addons.StreamPrefetch,
 ) : ViewModel() {
     private val _state = MutableStateFlow(StreamsState())
     val state: StateFlow<StreamsState> = _state
@@ -170,70 +178,101 @@ class StreamsViewModel(
     var deviceSupportsDolbyVision = false
     private var autoJob: Job? = null
 
+    /** Asks the add-ons ahead of time (title page open), so Play can start at once. */
+    fun prefetch(target: StreamTarget) { prefetch.get(target.type, target.videoId) }
+
     /**
-     * One-tap Play: loads the streams, then plays the best match ([StreamPicker]). Waits for every
-     * add-on, or 12 seconds at most, then decides with what has arrived. If nothing fits, the list stays.
+     * One-tap Play, built for speed: no list, no waiting for every add-on. The first stream that is
+     * instant, 1080p and English plays the moment it arrives. After a short wait, the best instant stream
+     * that has arrived plays instead. Only if nothing playable turns up does the source list open.
      */
     fun autoPlay(target: StreamTarget) {
-        open(target, auto = true)
+        autoJob?.cancel()
+        resolveJob?.cancel()
+        attach(target)
+        _state.value = _state.value.copy(starting = target.videoId)
         autoJob = viewModelScope.launch {
-            kotlinx.coroutines.withTimeoutOrNull(12_000) { loadJob?.join() }
-            val st = _state.value
-            if (!st.autoPicking || st.target?.videoId != target.videoId) return@launch
-            val choice = StreamPicker.pick(st.groups, st.languages, st.debridConnected, st.cached, deviceSupportsDolbyVision)
+            val flow = prefetch.get(target.type, target.videoId)
+            val dv = deviceSupportsDolbyVision
+            fun ideal(r: com.cinemora.app.core.data.addons.StreamPrefetch.Result) = StreamPicker.ideal(r.groups, r.cached, r.debridConnected, dv)
+            fun best(r: com.cinemora.app.core.data.addons.StreamPrefetch.Result) = StreamPicker.best(r.groups, r.cached, r.debridConnected, dv)
+            var choice = kotlinx.coroutines.withTimeoutOrNull(IDEAL_WAIT_MS) { flow.first { ideal(it) != null || it.done }.let(::ideal) }
+            if (choice == null) choice = best(flow.value)
             if (choice == null) {
-                _state.value = st.copy(autoPicking = false, notice = "No stream matched (1080p, 4K or 720p, ready to play, in your languages). Pick one below.")
-            } else {
-                _state.value = st.copy(autoPicking = false, notice = "Playing " + StreamPicker.describe(choice))
-                pick(choice.stream)
+                // Nothing yet: take the first playable stream to arrive, up to the add-ons' own timeout.
+                choice = kotlinx.coroutines.withTimeoutOrNull(25_000) { flow.first { best(it) != null || it.done }.let(::best) }
             }
+            if (choice == null) {
+                val r = flow.value
+                val why = when {
+                    !r.hasStreamAddons -> null
+                    r.groups.all { it.streams.isEmpty() } -> "No streams were found for this title."
+                    !r.debridConnected && r.groups.any { g -> g.streams.any { it.infoHash != null } } -> "These streams need a debrid account. Connect one in Settings → Streaming."
+                    else -> "Nothing here can start straight away. Pick a stream."
+                }
+                _state.value = _state.value.copy(starting = null, notice = why)
+                _events.send(StreamEvent.ShowList)
+                return@launch
+            }
+            pick(choice.stream, quiet = true, note = StreamPicker.describe(choice))
         }
     }
 
-    /** The user took over from one-tap Play. */
+    /** Stops one-tap Play (the user tapped again or left). */
     fun cancelAuto() {
         autoJob?.cancel()
-        _state.value = _state.value.copy(autoPicking = false)
+        if (_state.value.starting != null) { resolveJob?.cancel(); _state.value = _state.value.copy(starting = null) }
     }
 
-    fun open(target: StreamTarget, notice: String? = null, auto: Boolean = false) {
-        autoJob?.cancel()
+    /** Opens the source list for manual choice. */
+    fun open(target: StreamTarget, notice: String? = null) {
+        cancelAuto()
+        attach(target, notice = notice)
+    }
+
+    /** Mirrors the shared add-on results for this video into the screen state. */
+    private fun attach(target: StreamTarget, refresh: Boolean = false, notice: String? = null) {
+        val same = _state.value.target?.videoId == target.videoId
+        if (same && !refresh && loadJob?.isActive == true) {
+            if (notice != null) _state.value = _state.value.copy(notice = notice)
+            return
+        }
         loadJob?.cancel()
-        _state.value = _state.value.copy(autoPicking = auto)
+        val prev = _state.value
+        _state.value = StreamsState(
+            target = target, notice = notice ?: prev.notice.takeIf { same }, languages = prev.languages,
+            filter = prev.filter.takeIf { same }, syncing = prev.syncing.takeIf { same },
+        )
+        val flow = prefetch.get(target.type, target.videoId, refresh)
         loadJob = viewModelScope.launch {
-            val svc = service()
             val langs = settings.settings.first().audioLanguages
-            _state.value = StreamsState(target = target, debridName = svc?.name, notice = notice, languages = langs, autoPicking = auto,
-                filter = _state.value.filter.takeIf { _state.value.target?.videoId == target.videoId },
-                syncing = _state.value.syncing.takeIf { _state.value.target?.videoId == target.videoId })
-            val any = addons.addons.first().any { it.entry.enabled && "stream" in it.manifest.resourceNames }
-            if (!any) { _state.value = _state.value.copy(hasStreamAddons = false); return@launch }
-            var groups = emptyList<AddonStreams>()
-            addons.streams(target.type, target.videoId).collect { g -> groups = g; _state.value = _state.value.copy(groups = g) }
-            // Once every add-on has answered, ask the debrid service which torrents are cached (TorBox can say).
-            val hashes = groups.flatMap { it.streams }.filter { it.url == null }.mapNotNull { it.infoHash }
-            if (svc != null && hashes.isNotEmpty()) {
-                val cached = runCatching { svc.cachedHashes(hashes) }.getOrNull()
-                _state.value = _state.value.copy(cached = cached)
+            _state.value = _state.value.copy(languages = langs)
+            flow.collect { r ->
+                _state.value = _state.value.copy(
+                    groups = r.groups, cached = r.cached, hasStreamAddons = r.hasStreamAddons, debridName = r.debridName,
+                )
             }
         }
     }
 
     fun setFilter(addon: String?) { _state.value = _state.value.copy(filter = addon) }
 
-    fun refresh() { _state.value.target?.let { open(it) } }
+    fun refresh() { _state.value.target?.let { attach(it, refresh = true) } }
 
     fun close() {
         loadJob?.cancel(); resolveJob?.cancel(); actionJob?.cancel(); autoJob?.cancel()
         _state.value = StreamsState()
     }
 
-    fun pick(stream: AddonStream) {
+    fun pick(stream: AddonStream) = pick(stream, quiet = false, note = null)
+
+    /** [quiet]: one-tap Play, where progress shows on the Play button and a failure opens the list. */
+    private fun pick(stream: AddonStream, quiet: Boolean, note: String?) {
         val target = _state.value.target ?: return
         when {
             stream.isAction -> runAction(target, stream)
-            stream.url != null -> play(target, stream, stream.url)
-            stream.infoHash != null -> resolveTorrent(target, stream)
+            stream.url != null -> play(target, stream, stream.url, note)
+            stream.infoHash != null -> resolveTorrent(target, stream, quiet, note)
             stream.ytId != null -> viewModelScope.launch { _events.send(StreamEvent.Open("https://www.youtube.com/watch?v=${stream.ytId}")) }
             stream.externalUrl != null -> viewModelScope.launch { _events.send(StreamEvent.Open(stream.externalUrl)) }
         }
@@ -257,7 +296,10 @@ class StreamsViewModel(
                 addons.triggerAction(stream.url!!)
                 kotlinx.coroutines.delay(4000) // the add-on needs a moment before its list reflects the sync
                 _state.value = _state.value.copy(syncing = null)
-                if (_state.value.target?.videoId == target.videoId) open(target, notice = "$label: done. The list has been refreshed.")
+                if (_state.value.target?.videoId == target.videoId) {
+                    _state.value = _state.value.copy(notice = "$label: done. The list has been refreshed.")
+                    attach(target, refresh = true)
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -266,12 +308,24 @@ class StreamsViewModel(
         }
     }
 
-    private fun resolveTorrent(target: StreamTarget, stream: AddonStream) {
+    private fun resolveTorrent(target: StreamTarget, stream: AddonStream, quiet: Boolean = false, note: String? = null) {
         resolveJob?.cancel()
         resolveJob = viewModelScope.launch {
             val svc = service()
+            if (quiet) {
+                try {
+                    val url = svc?.resolveTorrent(stream.infoHash!!, stream.fileIdx, stream.filename, target.episode) {} ?: error("No debrid account connected")
+                    play(target, stream, url, note)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.value = _state.value.copy(starting = null, notice = "Couldn't start it: ${e.message ?: "the service didn't answer"}. Pick a stream.")
+                    _events.send(StreamEvent.ShowList)
+                }
+                return@launch
+            }
             if (svc == null) {
-                _state.value = _state.value.copy(resolve = ResolveState.Failed("Torrent streams play through a debrid account. Connect Real-Debrid or TorBox in Settings → Streaming."))
+                _state.value = _state.value.copy(resolve = ResolveState.Failed("Torrent streams play through a debrid account. Connect Real-Debrid, TorBox, AllDebrid or Premiumize in Settings → Streaming."))
                 return@launch
             }
             val n = svc.name
@@ -299,7 +353,8 @@ class StreamsViewModel(
         }
     }
 
-    private fun play(target: StreamTarget, stream: AddonStream, url: String) {
+    private fun play(target: StreamTarget, stream: AddonStream, url: String, note: String? = null) {
+        _state.value = _state.value.copy(starting = null)
         viewModelScope.launch {
             _events.send(
                 StreamEvent.Play(
@@ -307,6 +362,8 @@ class StreamsViewModel(
                         uri = url, title = target.title, key = target.videoId, origin = stream.addonName,
                         headers = stream.headers, subtitles = stream.subtitles.map { it.url to it.lang },
                         nextLabel = target.next()?.episode?.let { (s, e) -> "S$s E$e" },
+                        note = note ?: StreamInfo.parse(stream.name, stream.description, stream.filename).resolution,
+                        canSwitch = true,
                     )
                 )
             )
@@ -331,7 +388,6 @@ fun StreamsContent(
     onManageAddons: () -> Unit,
     onConnectDebrid: () -> Unit,
     deviceSupportsDolbyVision: Boolean = false,
-    onCancelAuto: () -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     val target = state.target ?: return
@@ -353,20 +409,6 @@ fun StreamsContent(
                         selected = state.filter == name, onClick = { onFilter(if (state.filter == name) null else name) },
                         label = { Text(if (count > 0) "$name  $count" else name, maxLines = 1) },
                     )
-                }
-            }
-        }
-        if (state.autoPicking) {
-            item {
-                Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                        .background(c.primary.copy(alpha = 0.12f)).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = c.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Choosing the best stream…", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = onCancelAuto) { Text("Choose myself") }
                 }
             }
         }
@@ -404,7 +446,7 @@ fun StreamsContent(
                         .background(c.primary.copy(alpha = 0.10f)).clickable(onClick = onConnectDebrid).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Torrent streams need Real-Debrid or TorBox. Tap to connect.", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
+                    Text("Torrent streams need a debrid account (Real-Debrid, TorBox, AllDebrid or Premiumize). Tap to connect.", style = MaterialTheme.typography.bodyMedium, color = c.onSurface, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -476,7 +518,7 @@ private fun heading(s: AddonStream, info: StreamInfo, state: StreamsState): Stri
             s.infoHash in state.cached -> " ⚡ Instant"
             else -> " · not cached"
         }
-        s.infoHash != null -> "Torrent · needs Real-Debrid or TorBox"
+        s.infoHash != null -> "Torrent · needs a debrid account"
         s.ytId != null -> "YouTube"
         s.externalUrl != null -> "Opens in browser"
         else -> null

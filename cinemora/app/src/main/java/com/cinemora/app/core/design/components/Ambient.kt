@@ -2,12 +2,6 @@ package com.cinemora.app.core.design.components
 
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +33,7 @@ import coil3.size.Size
 import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.repeatOnLifecycle
 
 /**
  * The average colour of a piece of artwork, used for the soft ambient glow behind the home banner.
@@ -92,10 +87,15 @@ fun Color.asGlow(): Color {
 
 /**
  * The page background: the theme colour with two soft pools of light in the artwork's hue that drift
- * very slowly. Stays still when the system's animations are turned off.
+ * very slowly.
+ *
+ * Battery: the motion is so slow that 10 redraws a second look the same as 60 or 120, so it runs on its
+ * own 10 fps clock instead of every display frame. It holds still while [moving] is false (e.g. while
+ * the page scrolls), while the screen isn't in the foreground, after two minutes on the same page, and
+ * when the system's animations are turned off.
  */
 @Composable
-fun AmbientGlow(tint: Color?, modifier: Modifier = Modifier, strength: Float = 1f) {
+fun AmbientGlow(tint: Color?, modifier: Modifier = Modifier, strength: Float = 1f, moving: Boolean = true) {
     val bg = MaterialTheme.colorScheme.background
     val dark = Cinemora.palette.dark
     val target = tint?.asGlow() ?: bg
@@ -104,15 +104,25 @@ fun AmbientGlow(tint: Color?, modifier: Modifier = Modifier, strength: Float = 1
     val still = remember {
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
-    val drift = rememberInfiniteTransition(label = "drift")
-    val t = drift.animateFloat(0f, 1f, infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Reverse), label = "t")
-    val pulse = drift.animateFloat(0f, 1f, infiniteRepeatable(tween(9_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
+    // Seconds of drift so far; only the draw phase reads it, so a tick redraws the canvas and nothing else.
+    val clock = remember { androidx.compose.runtime.mutableFloatStateOf(8f) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(moving, still, tint != null) {
+        if (still || !moving || tint == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (clock.floatValue < GLOW_REST_S) {
+                kotlinx.coroutines.delay(100)
+                clock.floatValue += 0.1f
+            }
+        }
+    }
     val alpha = (if (dark) 0.34f else 0.20f) * strength
     Canvas(modifier.fillMaxSize()) {
         drawRect(bg)
         if (tint == null) return@Canvas
-        val k = if (still) 0.3f else t.value
-        val p = if (still) 0.5f else pulse.value
+        val sec = clock.floatValue
+        val k = if (still) 0.3f else triangle(sec / 26f)
+        val p = if (still) 0.5f else (1 - cos(sec / 9f * 3.1416f)) / 2
         val w = size.width
         val h = size.height.coerceAtMost(w * 2.4f)
         val a = Offset(w * (0.15f + 0.45f * k), h * (0.22f + 0.08f * sin(k * 6.283f)))
@@ -122,6 +132,16 @@ fun AmbientGlow(tint: Color?, modifier: Modifier = Modifier, strength: Float = 1
         drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), a, ra), ra, a)
         drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha * 0.7f), Color.Transparent), b, rb), rb, b)
     }
+}
+
+/** After this long on one page the glow comes to rest, so a page left open doesn't keep drawing. */
+private const val GLOW_REST_S = 128f
+
+/** 0 → 1 → 0 over each unit of [x], with eased ends. */
+private fun triangle(x: Float): Float {
+    val f = x - kotlin.math.floor(x)
+    val lin = if (f < 0.5f) f * 2 else 2 - f * 2
+    return lin * lin * (3 - 2 * lin)
 }
 
 /** Fades the bottom of a layer to transparent, so artwork melts into whatever lies behind it. */

@@ -46,9 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cinemora.app.core.data.sources.Jellyfin
-import com.cinemora.app.core.data.sources.JellyfinItem
-import com.cinemora.app.core.data.sources.JellyfinLibrary
 import com.cinemora.app.core.data.sources.PlaylistEntry
 import com.cinemora.app.core.data.sources.PlaylistRepository
 import com.cinemora.app.core.data.sources.SavedPlaylist
@@ -63,205 +60,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-// ---------------------------------------------------------------- Jellyfin
-
-/** Where the user is inside their server: the library list, a library, or a show's episodes. */
-data class JellyfinPage(val title: String, val parentId: String?, val episodesOf: String? = null)
-
-data class JellyfinState(
-    val server: String? = null,
-    val userName: String? = null,
-    val busy: Boolean = false,
-    val error: String? = null,
-    val libraries: List<JellyfinLibrary> = emptyList(),
-    val stack: List<JellyfinPage> = emptyList(),
-    val items: List<JellyfinItem> = emptyList(),
-)
-
-class JellyfinViewModel(private val jf: Jellyfin) : ViewModel() {
-    private val _state = MutableStateFlow(JellyfinState(server = jf.server.value, userName = jf.userName))
-    val state: StateFlow<JellyfinState> = _state
-
-    init { if (jf.server.value != null) loadLibraries() }
-
-    fun signIn(address: String, user: String, password: String) {
-        _state.value = _state.value.copy(busy = true, error = null)
-        viewModelScope.launch {
-            try {
-                jf.signIn(address, user, password)
-                _state.value = JellyfinState(server = jf.server.value, userName = jf.userName)
-                loadLibraries()
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(busy = false, error = e.message ?: "Couldn't sign in")
-            }
-        }
-    }
-
-    fun signOut() { jf.signOut(); _state.value = JellyfinState() }
-
-    private fun loadLibraries() {
-        _state.value = _state.value.copy(busy = true, error = null)
-        viewModelScope.launch {
-            _state.value = try {
-                _state.value.copy(busy = false, libraries = jf.libraries())
-            } catch (e: Exception) {
-                JellyfinState(server = jf.server.value, userName = jf.userName, error = e.message)
-            }
-        }
-    }
-
-    fun openLibrary(l: JellyfinLibrary) = push(JellyfinPage(l.name, l.id))
-
-    /** Folders and shows open as a page; films and episodes come back as something to play. */
-    fun openItem(item: JellyfinItem): Playable? = when {
-        item.type == "Series" -> { push(JellyfinPage(item.name, null, episodesOf = item.id)); null }
-        item.isFolder -> { push(JellyfinPage(item.name, item.id)); null }
-        else -> playable(item)
-    }
-
-    fun playable(item: JellyfinItem): Playable? {
-        val url = jf.streamUrl(item.id) ?: return null
-        val title = if (item.type == "Episode" && item.seriesName != null) {
-            listOfNotNull(item.seriesName, if (item.season != null && item.episode != null) "S${item.season} E${item.episode}" else null, item.name).joinToString(" · ")
-        } else item.name
-        return Playable(url, title, "jellyfin:${item.id}", "Jellyfin", headers = jf.headersFor(url))
-    }
-
-    fun back(): Boolean {
-        val stack = _state.value.stack
-        if (stack.isEmpty()) return false
-        val rest = stack.dropLast(1)
-        _state.value = _state.value.copy(stack = rest, items = emptyList())
-        rest.lastOrNull()?.let { load(it) }
-        return true
-    }
-
-    private fun push(page: JellyfinPage) {
-        _state.value = _state.value.copy(stack = _state.value.stack + page, items = emptyList())
-        load(page)
-    }
-
-    private fun load(page: JellyfinPage) {
-        _state.value = _state.value.copy(busy = true, error = null)
-        viewModelScope.launch {
-            try {
-                val items = if (page.episodesOf != null) jf.episodes(page.episodesOf) else jf.items(page.parentId!!, limit = 300)
-                if (_state.value.stack.lastOrNull() == page) _state.value = _state.value.copy(busy = false, items = items)
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(busy = false, error = e.message, server = jf.server.value)
-            }
-        }
-    }
-}
-
-@Composable
-fun JellyfinContent(
-    state: JellyfinState,
-    contentPadding: PaddingValues,
-    onBack: () -> Unit,
-    onSignIn: (String, String, String) -> Unit,
-    onSignOut: () -> Unit,
-    onLibrary: (JellyfinLibrary) -> Unit,
-    onItem: (JellyfinItem) -> Unit,
-) {
-    val s = Cinemora.spacing
-    val c = MaterialTheme.colorScheme
-    if (state.server == null) {
-        LazyColumn(Modifier.fillMaxSize().background(c.background), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl)) {
-            item { BackHeader("Jellyfin", onBack) }
-            item {
-                var address by remember { mutableStateOf("") }
-                var user by remember { mutableStateOf("") }
-                var password by remember { mutableStateOf("") }
-                SettingsCard("Your server") {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "Sign in to your own Jellyfin server to browse and play your films and shows. Only the session it returns is kept, encrypted on this device; your password isn't stored.",
-                            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
-                        )
-                        OutlinedTextField(address, { address = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("http://192.168.1.10:8096") }, label = { Text("Server address") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
-                        OutlinedTextField(user, { user = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text("User name") },
-                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
-                        OutlinedTextField(password, { password = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text("Password") },
-                            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-                        if (state.busy) CircularProgressIndicator(Modifier.size(24.dp))
-                        else Button(onClick = { onSignIn(address, user, password); password = "" }, enabled = address.isNotBlank() && user.isNotBlank()) { Text("Sign in") }
-                        state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.error) }
-                    }
-                }
-            }
-        }
-        return
-    }
-    val page = state.stack.lastOrNull()
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (page?.episodesOf != null) 320.dp else s.poster - 14.dp),
-        modifier = Modifier.fillMaxSize().background(c.background),
-        contentPadding = PaddingValues(start = s.screen, end = s.screen, bottom = contentPadding.calculateBottomPadding() + s.xl),
-        horizontalArrangement = Arrangement.spacedBy(s.md),
-        verticalArrangement = Arrangement.spacedBy(s.md),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.padding(horizontal = -0.dp)) {
-                BackHeader(page?.title ?: "Jellyfin", onBack, Modifier.padding(start = 0.dp))
-                if (page == null) Text(
-                    "${state.userName ?: "Signed in"} · ${state.server}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-            }
-        }
-        if (state.error != null) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(state.error, style = MaterialTheme.typography.bodyMedium, color = c.error, modifier = Modifier.padding(vertical = 8.dp))
-        }
-        if (page == null) {
-            items(state.libraries, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { l ->
-                Row(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surface).clickable { onLibrary(l) }.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(l.name, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
-                        l.kind?.let { Text(it.replaceFirstChar { ch -> ch.uppercase() }, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
-                    }
-                    Text("›", style = MaterialTheme.typography.titleLarge, color = c.onSurfaceVariant)
-                }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                TextButton(onClick = onSignOut) { Text("Sign out of this server", color = c.error) }
-            }
-        } else if (page.episodesOf != null) {
-            items(state.items, key = { it.id }) { e ->
-                Row(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surface).clickable { onItem(e) }.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(listOfNotNull(e.season?.let { "S$it" }, e.episode?.let { "E$it" }).joinToString(" "), style = MaterialTheme.typography.labelLarge, color = c.primary, modifier = Modifier.width(64.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(e.name, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        e.overview?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                    }
-                }
-            }
-        } else {
-            items(state.items, key = { it.id }) { item ->
-                Column(Modifier.clickable { onItem(item) }) {
-                    Artwork(item.poster, item.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small))
-                    Spacer(Modifier.height(6.dp))
-                    Text(item.name, style = MaterialTheme.typography.titleSmall, color = c.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(item.year?.toString(), item.type.takeIf { it == "Series" }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                }
-            }
-        }
-        if (state.busy && state.items.isEmpty()) {
-            items(9) { Shimmer(Modifier.fillMaxWidth().aspectRatio(if (page == null) 5f else 2f / 3f)) }
-        }
-        if (!state.busy && page != null && state.items.isEmpty() && state.error == null) item(span = { GridItemSpan(maxLineSpan) }) {
-            EmptyState(Icons.Filled.Close, "Nothing here", "This folder is empty on the server.")
-        }
-    }
-}
-
 // ---------------------------------------------------------------- M3U playlists
 
 data class PlaylistsState(
@@ -272,11 +70,16 @@ data class PlaylistsState(
     val busy: Boolean = false,
     val error: String? = null,
     val message: String? = null,
+    /** TV guide address from the playlist header, if it names one. */
+    val guideUrl: String? = null,
+    /** Programmes by channel id, once the user loads the guide. */
+    val guide: Map<String, List<com.cinemora.app.core.data.sources.Programme>> = emptyMap(),
+    val guideBusy: Boolean = false,
 ) {
     val visible: List<PlaylistEntry> get() = if (query.isBlank()) entries else entries.filter { it.name.contains(query.trim(), ignoreCase = true) || it.group?.contains(query.trim(), true) == true }
 }
 
-class PlaylistsViewModel(private val repo: PlaylistRepository) : ViewModel() {
+class PlaylistsViewModel(private val repo: PlaylistRepository, private val epg: com.cinemora.app.core.data.sources.Epg) : ViewModel() {
     private val _state = MutableStateFlow(PlaylistsState(playlists = repo.playlists.value))
     val state: StateFlow<PlaylistsState> = _state
 
@@ -297,8 +100,24 @@ class PlaylistsViewModel(private val repo: PlaylistRepository) : ViewModel() {
     fun open(p: SavedPlaylist) {
         _state.value = _state.value.copy(open = p, entries = emptyList(), query = "", busy = true, error = null, message = null)
         viewModelScope.launch {
-            _state.value = try { _state.value.copy(busy = false, entries = repo.fetch(p.url)) }
+            _state.value = try { repo.fetchPlaylist(p.url).let { pl -> _state.value.copy(busy = false, entries = pl.entries, guideUrl = pl.guideUrl) } }
             catch (e: Exception) { _state.value.copy(busy = false, error = e.message) }
+        }
+    }
+
+    /** Loads now/next for the playlist's channels (only on request: guides can be large downloads). */
+    fun loadGuide() {
+        val url = _state.value.guideUrl ?: return
+        val ids = _state.value.entries.mapNotNull { it.tvgId }.toSet()
+        if (ids.isEmpty()) { _state.value = _state.value.copy(error = "This playlist's channels have no guide ids"); return }
+        _state.value = _state.value.copy(guideBusy = true, error = null)
+        viewModelScope.launch {
+            _state.value = try {
+                val g = epg.load(url, ids)
+                _state.value.copy(guideBusy = false, guide = g, message = if (g.isEmpty()) "The guide has nothing for these channels right now" else null)
+            } catch (e: Exception) {
+                _state.value.copy(guideBusy = false, error = e.message)
+            }
         }
     }
 
@@ -306,7 +125,7 @@ class PlaylistsViewModel(private val repo: PlaylistRepository) : ViewModel() {
 
     fun back(): Boolean {
         if (_state.value.open == null) return false
-        _state.value = _state.value.copy(open = null, entries = emptyList(), query = "", error = null)
+        _state.value = _state.value.copy(open = null, entries = emptyList(), query = "", error = null, guideUrl = null, guide = emptyMap(), message = null)
         return true
     }
 
@@ -323,6 +142,7 @@ fun PlaylistsContent(
     onOpen: (SavedPlaylist) -> Unit,
     onQuery: (String) -> Unit,
     onPlay: (PlaylistEntry) -> Unit,
+    onGuide: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
     val c = MaterialTheme.colorScheme
@@ -370,6 +190,13 @@ fun PlaylistsContent(
                     placeholder = { Text("Search ${state.entries.size} entries") },
                 )
             }
+            if (state.guideUrl != null && state.guide.isEmpty()) item {
+                Row(Modifier.padding(horizontal = s.screen), verticalAlignment = Alignment.CenterVertically) {
+                    if (state.guideBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("Loading the TV guide…", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
+                    else TextButton(onClick = onGuide) { Text("Show what's on now (TV guide)") }
+                }
+            }
+            state.message?.let { m -> item { Text(m, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = s.screen)) } }
             if (state.busy) items(8) { Shimmer(Modifier.padding(horizontal = s.screen).fillMaxWidth().height(56.dp)) }
             state.error?.let { err -> item { Text(err, color = c.error, modifier = Modifier.padding(horizontal = s.screen)) } }
             val shown = state.visible.take(2000)
@@ -390,7 +217,14 @@ fun PlaylistsContent(
                             Box(Modifier.size(40.dp).clip(MaterialTheme.shapes.extraSmall)) { Artwork(e.logo, e.name, Modifier.fillMaxSize(), showFallbackText = false) }
                             Spacer(Modifier.width(12.dp))
                         }
-                        Text(e.name, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val nn = if (state.guide.isEmpty()) null else com.cinemora.app.core.data.sources.Epg.nowNext(state.guide[e.tvgId], System.currentTimeMillis())
+                        Column {
+                            Text(e.name, style = MaterialTheme.typography.bodyLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (nn?.now != null || nn?.next != null) Text(
+                                listOfNotNull(nn.now?.let { "Now: ${it.title}" }, nn.next?.let { "Next ${clock(it.start)}: ${it.title}" }).joinToString("  ·  "),
+                                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -400,3 +234,5 @@ fun PlaylistsContent(
         }
     }
 }
+
+private fun clock(ms: Long): String = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))

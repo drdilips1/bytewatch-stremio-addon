@@ -18,7 +18,10 @@ import okhttp3.Request
 import java.io.IOException
 
 /** One entry of an M3U / M3U8 playlist. */
-data class PlaylistEntry(val name: String, val url: String, val group: String?, val logo: String?)
+data class PlaylistEntry(val name: String, val url: String, val group: String?, val logo: String?, val tvgId: String? = null)
+
+/** A parsed playlist, with the TV guide address its header names (url-tvg / x-tvg-url), if any. */
+data class Playlist(val entries: List<PlaylistEntry>, val guideUrl: String?)
 
 /** A playlist the user added. Its address can include a login, so the list is kept encrypted. */
 data class SavedPlaylist(val name: String, val url: String)
@@ -27,14 +30,21 @@ object M3u {
     private val attr = Regex("""([a-zA-Z0-9-]+)="([^"]*)"""")
 
     /** Reads #EXTINF entries (with tvg-logo and group-title); plain lists of links work too. */
-    fun parse(text: String): List<PlaylistEntry> {
+    fun parse(text: String): List<PlaylistEntry> = parsePlaylist(text).entries
+
+    fun parsePlaylist(text: String): Playlist {
         val out = ArrayList<PlaylistEntry>()
+        var guide: String? = null
         var pendingName: String? = null
         var pendingAttrs: Map<String, String> = emptyMap()
         var pendingGroup: String? = null
         text.lineSequence().map { it.trim().removePrefix("﻿") }.forEach { line ->
             when {
                 line.isEmpty() -> Unit
+                line.startsWith("#EXTM3U", ignoreCase = true) -> {
+                    val a = attr.findAll(line).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+                    guide = (a["url-tvg"] ?: a["x-tvg-url"])?.split(',')?.map { it.trim() }?.firstOrNull { it.startsWith("http", true) }
+                }
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     val head = line.substringBefore(',', line)
                     pendingAttrs = attr.findAll(head).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
@@ -48,12 +58,13 @@ object M3u {
                         name = name, url = line,
                         group = pendingAttrs["group-title"]?.ifBlank { null } ?: pendingGroup,
                         logo = pendingAttrs["tvg-logo"]?.ifBlank { null },
+                        tvgId = pendingAttrs["tvg-id"]?.ifBlank { null },
                     )
                     pendingName = null; pendingAttrs = emptyMap(); pendingGroup = null
                 }
             }
         }
-        return out
+        return Playlist(out, guide)
     }
 }
 
@@ -89,7 +100,9 @@ class PlaylistRepository(private val http: OkHttpClient, private val secrets: Se
 
     fun remove(url: String) = save(_playlists.value.filter { it.url != url })
 
-    suspend fun fetch(url: String): List<PlaylistEntry> = withContext(Dispatchers.IO) {
+    suspend fun fetch(url: String): List<PlaylistEntry> = fetchPlaylist(url).entries
+
+    suspend fun fetchPlaylist(url: String): Playlist = withContext(Dispatchers.IO) {
         val text = try {
             http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                 if (!r.isSuccessful) throw IOException("The playlist server answered ${r.code}")
@@ -99,7 +112,7 @@ class PlaylistRepository(private val http: OkHttpClient, private val secrets: Se
             // The address may hold a login: never repeat it in the message.
             throw IOException(e.message?.takeIf { it.startsWith("The playlist server") } ?: "Couldn't load the playlist. Check the address and your connection.")
         }
-        M3u.parse(text)
+        M3u.parsePlaylist(text)
     }
 
     private companion object { const val KEY = "m3u_playlists" }

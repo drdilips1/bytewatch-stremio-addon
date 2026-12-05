@@ -16,8 +16,8 @@ android {
         applicationId = "com.cinemora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (setting("VERSION_CODE") ?: "13").toInt()
-        versionName = setting("VERSION_NAME") ?: "0.10.0"
+        versionCode = (setting("VERSION_CODE") ?: "14").toInt()
+        versionName = setting("VERSION_NAME") ?: "0.11.0"
     }
 
     val releaseStore = setting("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
@@ -71,6 +71,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // SMB 2/3 client for network folders (Phase 4).
+    implementation("com.hierynomus:smbj:0.13.0")
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
 

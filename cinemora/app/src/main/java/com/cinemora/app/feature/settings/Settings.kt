@@ -121,8 +121,12 @@ fun SettingsContent(
     debridStatus: String = "Not connected",
     torBoxStatus: String = "Not connected",
     onTorBox: () -> Unit = {},
-    /** Shown only when both services are connected. */
-    bothDebridConnected: Boolean = false,
+    allDebridStatus: String = "Not connected",
+    onAllDebrid: () -> Unit = {},
+    premiumizeStatus: String = "Not connected",
+    onPremiumize: () -> Unit = {},
+    /** Connected services (id to name); a choice appears when there are two or more. */
+    connectedDebrid: List<Pair<String, String>> = emptyList(),
     onPreferredDebrid: (String) -> Unit = {},
     addonCount: Int = 0,
     onDebrid: () -> Unit = {},
@@ -172,14 +176,23 @@ fun SettingsContent(
                 NavRow("Real-Debrid", debridStatus, onDebrid)
                 Divider()
                 NavRow("TorBox", torBoxStatus, onTorBox)
-                if (bothDebridConnected) {
+                Divider()
+                NavRow("AllDebrid", allDebridStatus, onAllDebrid)
+                Divider()
+                NavRow("Premiumize", premiumizeStatus, onPremiumize)
+                if (connectedDebrid.size >= 2) {
                     Divider()
                     Label("Use for torrents")
-                    Segmented(
-                        listOf("rd", "tb"), if (state.preferredDebrid == "tb") "tb" else "rd",
-                        { if (it == "rd") "Real-Debrid" else "TorBox" }, onPreferredDebrid,
+                    val chosen = connectedDebrid.firstOrNull { it.first == state.preferredDebrid }?.first ?: connectedDebrid.first().first
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        connectedDebrid.forEach { (id, name) ->
+                            androidx.compose.material3.FilterChip(selected = id == chosen, onClick = { onPreferredDebrid(id) }, label = { Text(name) })
+                        }
+                    }
                 }
                 Divider()
                 NavRow("Add-ons", if (addonCount == 0) "Stremio & Nuvio compatible · none installed" else "$addonCount installed", onAddons)

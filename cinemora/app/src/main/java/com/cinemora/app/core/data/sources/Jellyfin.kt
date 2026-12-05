@@ -1,5 +1,6 @@
 package com.cinemora.app.core.data.sources
 
+import com.cinemora.app.core.player.Playable
 import com.cinemora.app.core.security.SecretStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +25,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.UUID
 
-class JellyfinException(message: String) : IOException(message)
-
 data class JellyfinLibrary(val id: String, val name: String, val kind: String?)
 
 data class JellyfinItem(
@@ -43,20 +42,38 @@ data class JellyfinItem(
     val isFolder: Boolean get() = type in setOf("Series", "Season", "Folder", "BoxSet", "CollectionFolder")
 }
 
+enum class MediaServerKind(val id: String, val title: String, val prefix: String, val apiRoot: String) {
+    Jellyfin("jellyfin", "Jellyfin", "jf", ""),
+    // Emby serves its API under /emby.
+    Emby("emby", "Emby", "emby", "emby/"),
+}
+
 /**
- * The user's own Jellyfin (or Emby-compatible) server, through its official REST API. Signs in with
- * the user's name and password once; only the returned access token is kept, encrypted.
+ * The user's own Jellyfin or Emby server, through its official REST API. Signs in with the user's name
+ * and password once (or Jellyfin Quick Connect); only the returned access token is kept, encrypted.
+ * Playback start, progress and stop are reported back so the server's own "continue watching" stays right.
  */
 class Jellyfin(
     private val http: OkHttpClient,
     private val secrets: SecretStore,
     private val version: String = "1",
-) {
+    val kind: MediaServerKind = MediaServerKind.Jellyfin,
+) : BrowsableSource, PlaybackReporter {
+    private val K_SERVER = "${kind.prefix}_server"
+    private val K_TOKEN = "${kind.prefix}_token"
+    private val K_USER = "${kind.prefix}_user"
+    private val K_USERNAME = "${kind.prefix}_username"
+    private val K_DEVICE = "${kind.prefix}_device"
+    override val id = kind.id
+    override val title = kind.title
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val _server = MutableStateFlow(secrets.get(K_SERVER)?.takeIf { secrets.get(K_TOKEN) != null })
     /** Server address when signed in, else null. */
     val server: StateFlow<String?> = _server
     val userName: String? get() = secrets.get(K_USERNAME)
+    private val _status = MutableStateFlow(_server.value?.let { statusLine(it) })
+    override val status: StateFlow<String?> = _status
+    private fun statusLine(base: String) = "${userName ?: "Signed in"} · ${base.substringAfter("://")}"
 
     private val deviceId: String
         get() = secrets.get(K_DEVICE) ?: UUID.randomUUID().toString().also { secrets.put(K_DEVICE, it) }
@@ -67,19 +84,98 @@ class Jellyfin(
     }
 
     suspend fun signIn(address: String, user: String, password: String) {
-        val base = normalise(address) ?: throw JellyfinException("Enter the server address, e.g. http://192.168.1.10:8096")
-        if (user.isBlank()) throw JellyfinException("Enter your user name")
+        val base = normalise(address) ?: throw SourceException("Enter the server address, e.g. http://192.168.1.10:8096")
+        if (user.isBlank()) throw SourceException("Enter your user name")
         val body = buildJsonObject { put("Username", user.trim()); put("Pw", password) }.toString()
         val root = call(base, "Users/AuthenticateByName", token = null, post = body)
-        val token = (root["AccessToken"] as? JsonPrimitive)?.contentOrNull ?: throw JellyfinException("The server didn't return a session")
-        val userId = ((root["User"] as? JsonObject)?.get("Id") as? JsonPrimitive)?.contentOrNull ?: throw JellyfinException("The server didn't return a user")
-        secrets.put(K_SERVER, base); secrets.put(K_TOKEN, token); secrets.put(K_USER, userId); secrets.put(K_USERNAME, user.trim())
-        _server.value = base
+        keepSession(base, root, user.trim())
     }
 
-    fun signOut() {
+    private fun keepSession(base: String, root: JsonObject, fallbackName: String?) {
+        val token = (root["AccessToken"] as? JsonPrimitive)?.contentOrNull ?: throw SourceException("The server didn't return a session")
+        val userId = ((root["User"] as? JsonObject)?.get("Id") as? JsonPrimitive)?.contentOrNull ?: throw SourceException("The server didn't return a user")
+        val name = ((root["User"] as? JsonObject)?.get("Name") as? JsonPrimitive)?.contentOrNull ?: fallbackName
+        secrets.put(K_SERVER, base); secrets.put(K_TOKEN, token); secrets.put(K_USER, userId)
+        if (name != null) secrets.put(K_USERNAME, name) else secrets.remove(K_USERNAME)
+        _server.value = base
+        _status.value = statusLine(base)
+    }
+
+    /** A Quick Connect request: show [code] to the user, who approves it in the server's web app. */
+    data class QuickConnect(val base: String, val code: String, val secret: String)
+
+    /** Jellyfin only: starts Quick Connect, so the user can approve this phone from a signed-in device. */
+    suspend fun quickConnectStart(address: String): QuickConnect {
+        val base = normalise(address) ?: throw SourceException("Enter the server address, e.g. http://192.168.1.10:8096")
+        val root = try { call(base, "QuickConnect/Initiate", token = null, post = "") }
+        catch (e: SourceException) {
+            // Older servers start it with GET; a 401 there means Quick Connect is switched off.
+            if (e.message?.contains("401") == true || e.message?.contains("Wrong user") == true) throw SourceException("Quick Connect is turned off on this server. Sign in with your password, or ask the server admin to enable it.")
+            runCatching { call(base, "QuickConnect/Initiate", token = null) }.getOrElse { throw SourceException("This server doesn't offer Quick Connect. Sign in with your password.") }
+        }
+        val code = (root["Code"] as? JsonPrimitive)?.contentOrNull ?: throw SourceException("The server didn't give a code")
+        val secret = (root["Secret"] as? JsonPrimitive)?.contentOrNull ?: throw SourceException("The server didn't give a code")
+        return QuickConnect(base, code, secret)
+    }
+
+    /** True once the user approved the code; then the session is kept and the user is signed in. */
+    suspend fun quickConnectPoll(q: QuickConnect): Boolean {
+        val state = call(q.base, "QuickConnect/Connect", token = null, query = mapOf("Secret" to q.secret))
+        if ((state["Authenticated"] as? JsonPrimitive)?.contentOrNull != "true") return false
+        val body = buildJsonObject { put("Secret", q.secret) }.toString()
+        keepSession(q.base, call(q.base, "Users/AuthenticateWithQuickConnect", token = null, post = body), null)
+        return true
+    }
+
+    override fun signOut() {
         listOf(K_SERVER, K_TOKEN, K_USER, K_USERNAME).forEach(secrets::remove)
         _server.value = null
+        _status.value = null
+    }
+
+    // ---- BrowsableSource
+
+    override suspend fun root(): List<SourceNode> = libraries().map {
+        SourceNode(it.id, it.name, folder = true, style = NodeStyle.Row, kind = "Library", detail = it.kind?.replaceFirstChar { c -> c.uppercase() })
+    }
+
+    override suspend fun children(node: SourceNode): List<SourceNode> {
+        val list = if (node.kind == "Series") episodes(node.id) else items(node.id, limit = 300)
+        return list.map { it.toNode() }
+    }
+
+    private fun JellyfinItem.toNode() = SourceNode(
+        id, name, folder = isFolder, kind = type, poster = poster, overview = overview,
+        style = if (type == "Episode") NodeStyle.Episode else NodeStyle.Poster,
+        detail = listOfNotNull(year?.toString(), type.takeIf { it == "Series" }).joinToString(" · ").ifEmpty { null },
+        label = if (type == "Episode") listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ").ifEmpty { null } else null,
+        group = seriesName,
+    )
+
+    override suspend fun playable(node: SourceNode): Playable {
+        val url = streamUrl(node.id) ?: throw SourceException("Connect your ${kind.title} server first")
+        val title = if (node.style == NodeStyle.Episode) listOfNotNull(node.group, node.label, node.name).joinToString(" · ") else node.name
+        return Playable(url, title, "${kind.id}:${node.id}", kind.title, headers = headersFor(url))
+    }
+
+    // ---- PlaybackReporter
+
+    override fun owns(key: String) = key.startsWith("${kind.id}:") && _server.value != null
+
+    override suspend fun report(key: String, event: PlaybackEvent, positionMs: Long, durationMs: Long) {
+        val (base, token, _) = runCatching { session() }.getOrNull() ?: return
+        val item = key.substringAfter(':')
+        val body = buildJsonObject {
+            put("ItemId", item); put("PositionTicks", positionMs * 10_000); put("CanSeek", true)
+            put("PlayMethod", "DirectPlay"); put("IsPaused", event == PlaybackEvent.Pause)
+        }.toString()
+        val path = when (event) {
+            PlaybackEvent.Start -> "Sessions/Playing"
+            PlaybackEvent.Progress, PlaybackEvent.Pause -> "Sessions/Playing/Progress"
+            PlaybackEvent.Stop -> "Sessions/Playing/Stopped"
+        }
+        // Best effort: a server that's unreachable mid-film must not interrupt playback.
+        runCatching { call(base, path, token, post = body, expectJson = false) }
     }
 
     suspend fun libraries(): List<JellyfinLibrary> {
@@ -108,40 +204,45 @@ class Jellyfin(
     }
 
     /** Direct-play address for an item; the token travels as a header, never in the address. */
-    fun streamUrl(itemId: String): String? = _server.value?.let { "$it/Videos/$itemId/stream?static=true" }
+    fun streamUrl(itemId: String): String? = _server.value?.let { "$it/${kind.apiRoot}Videos/$itemId/stream?static=true" }
 
     /** Headers the player sends for this server's streams. */
-    fun headersFor(url: String): Map<String, String> {
+    override fun headersFor(url: String): Map<String, String> {
         val base = _server.value ?: return emptyMap()
         val token = secrets.get(K_TOKEN) ?: return emptyMap()
-        return if (url.startsWith(base)) mapOf("X-Emby-Token" to token, "Authorization" to authHeader(token)) else emptyMap()
+        return if (url.startsWith("$base/")) mapOf("X-Emby-Token" to token, AUTH_HEADER to authHeader(token)) else emptyMap()
     }
 
+    private val AUTH_HEADER get() = if (kind == MediaServerKind.Emby) "X-Emby-Authorization" else "Authorization"
+
     private fun session(): Triple<String, String, String> {
-        val base = _server.value ?: throw JellyfinException("Connect your Jellyfin server first")
-        val token = secrets.get(K_TOKEN) ?: throw JellyfinException("Connect your Jellyfin server first")
-        val user = secrets.get(K_USER) ?: throw JellyfinException("Connect your Jellyfin server first")
+        val msg = "Connect your ${kind.title} server first"
+        val base = _server.value ?: throw SourceException(msg)
+        val token = secrets.get(K_TOKEN) ?: throw SourceException(msg)
+        val user = secrets.get(K_USER) ?: throw SourceException(msg)
         return Triple(base, token, user)
     }
 
-    private suspend fun call(base: String, path: String, token: String?, query: Map<String, String> = emptyMap(), post: String? = null): JsonObject {
-        val url = ("$base/$path").toHttpUrlOrNull()?.newBuilder()?.apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }?.build()
-            ?: throw JellyfinException("That server address isn't valid")
-        val req = Request.Builder().url(url).header("Authorization", authHeader(token)).header("Accept", "application/json")
+    private suspend fun call(base: String, path: String, token: String?, query: Map<String, String> = emptyMap(), post: String? = null, expectJson: Boolean = true): JsonObject {
+        val url = ("$base/${kind.apiRoot}$path").toHttpUrlOrNull()?.newBuilder()?.apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }?.build()
+            ?: throw SourceException("That server address isn't valid")
+        val req = Request.Builder().url(url).header(AUTH_HEADER, authHeader(token)).header("Accept", "application/json")
+            .apply { if (token != null) header("X-Emby-Token", token) }
             .apply { if (post != null) post(post.toRequestBody("application/json".toMediaType())) }.build()
         return withContext(Dispatchers.IO) {
             val (code, body) = try {
                 http.newCall(req).execute().use { it.code to it.body?.string().orEmpty() }
             } catch (e: IOException) {
-                throw JellyfinException("Couldn't reach the server. Check the address, and that your phone is on the same network.")
+                throw SourceException("Couldn't reach the server. Check the address, and that your phone is on the same network.")
             }
             when {
                 code == 401 -> {
                     if (token != null) signOut()
-                    throw JellyfinException(if (token == null) "Wrong user name or password" else "The server ended the session. Sign in again.")
+                    throw SourceException(if (token == null) "Wrong user name or password" else "The server ended the session. Sign in again.")
                 }
-                code !in 200..299 -> throw JellyfinException("The server answered $code")
-                else -> runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: throw JellyfinException("The server's answer wasn't readable")
+                code !in 200..299 -> throw SourceException("The server answered $code")
+                !expectJson -> JsonObject(emptyMap())
+                else -> runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: throw SourceException("The server's answer wasn't readable")
             }
         }
     }
@@ -157,19 +258,13 @@ class Jellyfin(
         return JellyfinItem(
             id = id, name = s("Name") ?: "Untitled", type = s("Type") ?: "Video", year = i("ProductionYear"),
             // Image addresses carry no token: Jellyfin serves artwork without one.
-            poster = tag?.let { "$base/Items/$id/Images/Primary?maxWidth=400&tag=$it" },
+            poster = tag?.let { "$base/${kind.apiRoot}Items/$id/Images/Primary?maxWidth=400&tag=$it" },
             season = i("ParentIndexNumber"), episode = i("IndexNumber"), seriesName = s("SeriesName"),
             runtimeMs = l("RunTimeTicks")?.let { it / 10_000 }, overview = s("Overview"),
         )
     }
 
     companion object {
-        private const val K_SERVER = "jf_server"
-        private const val K_TOKEN = "jf_token"
-        private const val K_USER = "jf_user"
-        private const val K_USERNAME = "jf_username"
-        private const val K_DEVICE = "jf_device"
-
         fun normalise(address: String): String? {
             var a = address.trim().trimEnd('/')
             if (a.isEmpty()) return null

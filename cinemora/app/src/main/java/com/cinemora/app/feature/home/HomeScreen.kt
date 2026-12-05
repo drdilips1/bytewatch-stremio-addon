@@ -111,9 +111,10 @@ fun HomeContent(
     val glow by animateColorAsState(tint?.let { lerp(c.background, it, if (Cinemora.palette.dark) 0.16f else 0.10f) } ?: c.background, tween(700), label = "glow")
     Box(Modifier.fillMaxSize()) {
     // Slowly drifting light in the banner's colour behind the whole page.
-    AmbientGlow(tint)
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    AmbientGlow(tint, moving = !list.isScrollInProgress)
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize(), state = list,
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl),
     ) {
         item("hero") {
@@ -291,8 +292,11 @@ private fun HeroPage(
                     onClick = { if (movie) onWatch(title) else onOpen(title) },
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 13.dp),
                 ) {
-                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp)); Spacer(Modifier.size(6.dp))
-                    Text(if (movie) "Watch now" else "Episodes", style = MaterialTheme.typography.labelLarge)
+                    val starting = movie && com.cinemora.app.feature.streams.LocalStartingId.current == title.id
+                    if (starting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.onPrimary)
+                    else Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(if (starting) "Starting…" else if (movie) "Watch now" else "Episodes", style = MaterialTheme.typography.labelLarge)
                 }
                 RoundIcon(if (inWatchlist) Icons.Filled.Check else Icons.Filled.Add, if (inWatchlist) "Remove from watchlist" else "Add to watchlist") {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggleWatchlist(title)

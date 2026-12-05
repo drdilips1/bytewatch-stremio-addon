@@ -79,6 +79,10 @@ data class Playable(
     val subtitles: List<Pair<String, String?>> = emptyList(),
     /** e.g. "S1 E4" when there's a next episode to offer near the end. */
     val nextLabel: String? = null,
+    /** e.g. "1080p · TorBox", shown briefly when playback starts. */
+    val note: String? = null,
+    /** Opened from a title's streams, so the player can offer "Sources" to switch file. */
+    val canSwitch: Boolean = false,
 )
 
 /**
@@ -143,6 +147,8 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             headers = intent.getStringArrayListExtra(EXTRA_HEADERS).orEmpty().chunked(2).filter { it.size == 2 }.associate { it[0] to it[1] },
             subtitles = intent.getStringArrayListExtra(EXTRA_SUBS).orEmpty().chunked(2).filter { it.size == 2 }.map { it[0] to it[1].ifEmpty { null } },
             nextLabel = intent.getStringExtra(EXTRA_NEXT),
+            note = intent.getStringExtra(EXTRA_NOTE),
+            canSwitch = intent.getBooleanExtra(EXTRA_SWITCH, false),
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -224,6 +230,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             setPadding(dp(8), dp(10), dp(16), dp(28))
             addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
             addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+            if (playable.canSwitch) addView(iconButton(R.drawable.ic_sources, "Sources") { openSources() }, roundSlot(this))
             addView(iconButton(R.drawable.ic_audio, "Audio track") { showAudioMenu(it) }, roundSlot(this))
             addView(iconButton(R.drawable.ic_subtitles, "Subtitles") { showSubtitleMenu(it) }, roundSlot(this))
             addView(iconButton(R.drawable.ic_lock, "Lock screen") { lock() }, roundSlot(this))
@@ -333,10 +340,14 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(20_000)
-            // Streams from the user's Jellyfin server need its session header, also when resumed from history.
-            .setDefaultRequestProperties(container.jellyfin.headersFor(playable.uri) + playable.headers)
+            // Streams from the user's own servers need their session header, also when resumed from history.
+            .setDefaultRequestProperties(container.sources.headersFor(playable.uri) + playable.headers)
+        // Network-folder (smb://) files are read by Cinemora's SMB reader; everything else as usual.
+        val data: androidx.media3.datasource.DataSource.Factory =
+            if (playable.uri.startsWith("smb://")) com.cinemora.app.core.data.sources.SmbDataSource.Factory(container.smb)
+            else DefaultDataSource.Factory(this, http)
         val exo = ExoPlayer.Builder(this, CinemoraRenderersFactory(this, subtitleDelay))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(data))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000)
@@ -350,7 +361,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         playerView.player = exo
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY && !reportedStart) { reportedStart = true; report(com.cinemora.app.core.data.sources.PlaybackEvent.Start) }
                 if (state == Player.STATE_ENDED) { ended = true; save(); finish() }
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (reportedStart && !isPlaying && !ended) report(com.cinemora.app.core.data.sources.PlaybackEvent.Pause)
             }
             override fun onPlayerError(error: PlaybackException) = showError(error)
 
@@ -369,9 +384,25 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         exo.prepare()
         exo.playWhenReady = true
         playerView.requestFocus()
-        if (startMs > 0) toast("Resuming at ${formatTime(startMs)}")
+        val opening = listOfNotNull(playable.note, if (startMs > 0) "Resuming at ${formatTime(startMs)}" else null).joinToString("  ·  ")
+        if (opening.isNotEmpty()) flashNote(opening)
         handler.postDelayed(saveTick, 5000)
         handler.post(nextTick)
+    }
+
+    /** A quiet line in the middle of the screen for two seconds, instead of a system toast. */
+    private fun flashNote(text: String) {
+        indicator.text = text
+        indicator.visibility = View.VISIBLE
+        handler.removeCallbacks(hideIndicator)
+        handler.postDelayed(hideIndicator, 2200)
+    }
+
+    /** Keeps the position and goes back to this title's source list to pick another file. */
+    private fun openSources() {
+        save()
+        setResult(RESULT_SOURCES)
+        finish()
     }
 
     /** Ends this episode (counted as watched) and asks the app to open the next one's streams: the user still picks. */
@@ -575,6 +606,22 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         val pl = playable
         val done = ended
         container.appScope.launch { container.playback.save(pl.key, pl.uri, pl.title, pl.origin, position, duration, done) }
+        // Tell the user's server (Jellyfin, Emby, Plex) every 30 s at most: cheap on battery and data.
+        if (reportedStart && android.os.SystemClock.elapsedRealtime() - lastReport > 30_000) report(com.cinemora.app.core.data.sources.PlaybackEvent.Progress)
+    }
+
+    private var reportedStart = false
+    private var lastReport = 0L
+
+    /** Passes playback state to the source the video came from, if it keeps its own progress. */
+    private fun report(event: com.cinemora.app.core.data.sources.PlaybackEvent) {
+        val p = player ?: return
+        val reporter = container.sources.reporter(playable.key) ?: return
+        lastReport = android.os.SystemClock.elapsedRealtime()
+        val position = p.currentPosition
+        val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        val key = playable.key
+        container.appScope.launch { reporter.report(key, event, position, duration) }
     }
 
     private fun showError(error: PlaybackException) {
@@ -650,6 +697,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         save()
+        if (reportedStart) report(com.cinemora.app.core.data.sources.PlaybackEvent.Stop)
         player?.release()
         player = null
         super.onDestroy()
@@ -663,8 +711,11 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
         private const val EXTRA_HEADERS = "headers"
         private const val EXTRA_SUBS = "subtitles"
         private const val EXTRA_NEXT = "next"
+        private const val EXTRA_NOTE = "note"
+        private const val EXTRA_SWITCH = "switch"
         /** Result when the user chose "Next episode". */
         const val RESULT_NEXT = 2
+        const val RESULT_SOURCES = 3
 
         fun start(context: Context, p: Playable) { context.startActivity(intent(context, p)) }
 
@@ -675,6 +726,7 @@ class PlayerActivity : ComponentActivity(), GestureLayer.Callbacks {
                     .putStringArrayListExtra(EXTRA_HEADERS, ArrayList(p.headers.flatMap { listOf(it.key, it.value) }))
                     .putStringArrayListExtra(EXTRA_SUBS, ArrayList(p.subtitles.flatMap { listOf(it.first, it.second.orEmpty()) }))
                     .putExtra(EXTRA_NEXT, p.nextLabel)
+                    .putExtra(EXTRA_NOTE, p.note).putExtra(EXTRA_SWITCH, p.canSwitch)
 
         fun formatTime(ms: Long): String {
             val s = ms / 1000

@@ -129,7 +129,53 @@ class ScreenshotTest {
         PlaybackEntry("k2", "https://x/y.mp4", "Conference keynote", "Link", 0, 2_400_000, true, 1),
     )
 
-    @Test fun watch() = shot("watch") { WatchContent(WatchState(played.take(1), played.drop(1)), pad, {}, {}, {}) }
+    @Test fun watch() = shot("watch") {
+        WatchContent(
+            WatchState(played.take(1), played.drop(1)), pad, {}, {}, {},
+            sources = listOf(Triple("jellyfin", "Jellyfin", "me · 192.168.1.10:8096"), Triple("emby", "Emby", null), Triple("plex", "Plex", null), Triple("webdav", "WebDAV", null), Triple("smb", "Network folder", null)),
+            playlistCount = 2,
+        )
+    }
+
+    private val fakeSource = object : com.cinemora.app.core.data.sources.BrowsableSource {
+        override val id = "jellyfin"
+        override val title = "Jellyfin"
+        override val status = kotlinx.coroutines.flow.MutableStateFlow<String?>("me · 192.168.1.10:8096")
+        override suspend fun root() = listOf(
+            com.cinemora.app.core.data.sources.SourceNode("1", "Films", true, com.cinemora.app.core.data.sources.NodeStyle.Row, detail = "Movies"),
+            com.cinemora.app.core.data.sources.SourceNode("2", "Shows", true, com.cinemora.app.core.data.sources.NodeStyle.Row, detail = "Tvshows"),
+        )
+        override suspend fun children(node: com.cinemora.app.core.data.sources.SourceNode) = emptyList<com.cinemora.app.core.data.sources.SourceNode>()
+        override suspend fun playable(node: com.cinemora.app.core.data.sources.SourceNode) = error("not used")
+        override fun headersFor(url: String) = emptyMap<String, String>()
+        override fun signOut() {}
+    }
+
+    @Test fun sourceFiles() = shot("source_files") {
+        val vm = com.cinemora.app.feature.sources.SourceBrowserViewModel(fakeSource)
+        com.cinemora.app.feature.sources.SourceBrowserContent(
+            fakeSource,
+            com.cinemora.app.feature.sources.SourceBrowserState(
+                status = "me · nas.local\\Movies", stack = listOf(com.cinemora.app.core.data.sources.SourceNode("m", "Movies", true, com.cinemora.app.core.data.sources.NodeStyle.File)),
+                items = listOf(
+                    com.cinemora.app.core.data.sources.SourceNode("a", "Classics", true, com.cinemora.app.core.data.sources.NodeStyle.File),
+                    com.cinemora.app.core.data.sources.SourceNode("b", "Heat (1995).mkv", false, com.cinemora.app.core.data.sources.NodeStyle.File, detail = "14.2 GB"),
+                    com.cinemora.app.core.data.sources.SourceNode("c", "Arrival (2016).mp4", false, com.cinemora.app.core.data.sources.NodeStyle.File, detail = "4.1 GB"),
+                ),
+            ),
+            pad, {}, vm,
+        )
+    }
+
+    @Test fun plexSignIn() = shot("plex_signin") {
+        val plex = com.cinemora.app.core.data.sources.Plex(okhttp3.OkHttpClient(), com.cinemora.app.core.security.MemorySecretStore())
+        com.cinemora.app.feature.sources.SourceBrowserContent(plex, com.cinemora.app.feature.sources.SourceBrowserState(), pad, {}, com.cinemora.app.feature.sources.SourceBrowserViewModel(plex))
+    }
+
+    @Test fun smbSignIn() = shot("smb_signin") {
+        val smb = com.cinemora.app.core.data.sources.Smb(com.cinemora.app.core.security.MemorySecretStore())
+        com.cinemora.app.feature.sources.SourceBrowserContent(smb, com.cinemora.app.feature.sources.SourceBrowserState(), pad, {}, com.cinemora.app.feature.sources.SourceBrowserViewModel(smb))
+    }
 
     @Test fun watchEmpty() = shot("watch_empty") { WatchContent(WatchState(), pad, {}, {}, {}) }
 
@@ -286,7 +332,7 @@ class ScreenshotTest {
 
     @Test fun settingsBothDebrid() = shot("settings_both_debrid") {
         SettingsContent(AppSettings(preferredDebrid = "tb"), "Cinemeta", "0.5.0", pad, {}, {}, {},
-            debridStatus = "Connected as viewer", torBoxStatus = "Connected as viewer@example.com", bothDebridConnected = true, addonCount = 3)
+            debridStatus = "Connected as viewer", torBoxStatus = "Connected as viewer@example.com", connectedDebrid = listOf("rd" to "Real-Debrid", "tb" to "TorBox", "pm" to "Premiumize"), premiumizeStatus = "Connected as Customer 1", addonCount = 3)
     }
 
     @Test fun homeAddonRows() = shot("home_addon_rows") {

@@ -52,8 +52,8 @@ The player only ever sees a `Playable`, so it never depends on a particular prov
 | 1 | Design system, navigation, Home, Discover, Library, Settings, details, real metadata | **Done** |
 | 2 | Media3 player, local files (SAF), direct URLs, resume, history, gestures, PiP | **Done** |
 | 3 | TMDB adapter (user key), cast/crew, similar titles, collections, richer series data | **Done** (v0.7.0), plus Continue Series, watched episodes, next episode, audio tracks, subtitle delay |
-| 4 | Source adapters: SMB, WebDAV, Jellyfin, Emby, Plex (official APIs), M3U | Started (v0.10.0): M3U playlists and Jellyfin done; Emby, Plex, SMB, WebDAV next |
-| 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens; Stremio-compatible add-ons | Real-Debrid, TorBox, add-on streams and catalogs, stream page with quality badges done; AllDebrid/Premiumize next |
+| 4 | Source adapters: SMB, WebDAV, Jellyfin, Emby, Plex (official APIs), M3U | **Done** (v0.11.0): Jellyfin (with Quick Connect), Emby, Plex, SMB, WebDAV, M3U with TV guide; progress reported back to servers |
+| 5 | Debrid: Real-Debrid (device-code OAuth), then AllDebrid, Premiumize; Keystore-encrypted tokens; Stremio-compatible add-ons | **Done** (v0.11.0): Real-Debrid, TorBox, AllDebrid, Premiumize, add-on streams and catalogs, instant one-tap Play |
 | 6 | Subtitle styling/delay/providers, recommendations, Mood Cinema 2.0, skip intro where chapters exist | |
 | 7 | Testing, accessibility, performance, signed production build | |
 

@@ -243,6 +243,10 @@ fun DetailsContent(
     onPlay: (StreamTarget) -> Unit = {},
     /** Opens the full list of sources to choose from by hand. */
     onSources: (StreamTarget) -> Unit = {},
+    /** Video id one-tap Play is starting: the button shows a spinner (tap again to stop). */
+    startingId: String? = null,
+    /** Called once the Play target is known, so streams are fetched before the tap. */
+    onPrefetch: (StreamTarget) -> Unit = {},
     onPerson: (Int) -> Unit = {},
     onOpen: (Title) -> Unit = {},
     onToggleWatched: (Episode) -> Unit = {},
@@ -262,10 +266,11 @@ fun DetailsContent(
         if (trailerBackdrop && d?.trailerYoutubeId != null) { kotlinx.coroutines.delay(1200); armed = true }
     }
     Box(Modifier.fillMaxSize()) {
-        AmbientGlow(rememberArtworkTint(d?.title?.poster ?: art))
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl)) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        AmbientGlow(rememberArtworkTint(d?.title?.poster ?: art), moving = !list.isScrollInProgress && !trailerPlaying)
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + s.xl)) {
             item("backdrop") {
-                Backdrop(d?.title, sharedKey, d?.trailerYoutubeId?.takeIf { armed }, muted, trailerPlaying) { trailerPlaying = it }
+                Backdrop(d?.title, sharedKey, d?.trailerYoutubeId?.takeIf { armed }, muted, trailerPlaying, onTrailerEnded = { armed = false; trailerPlaying = false }) { trailerPlaying = it }
             }
             when {
                 state.error != null -> item { ErrorState(state.error, onRetry) }
@@ -305,14 +310,19 @@ fun DetailsContent(
                                     else -> null
                                 }
                                 if (playTarget != null) {
+                                    androidx.compose.runtime.LaunchedEffect(playTarget.videoId) { onPrefetch(playTarget) }
+                                    val starting = startingId == playTarget.videoId
                                     Button(
                                         onClick = { onPlay(playTarget) },
                                         modifier = Modifier.weight(1f, fill = false).height(46.dp),
                                         contentPadding = PaddingValues(horizontal = 24.dp),
                                     ) {
-                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                                        if (starting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.onPrimary)
+                                        else Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(
                                             when {
+                                                starting -> "Starting…"
                                                 t.type == TitleType.Movie || up == null -> "Watch now"
                                                 up.resume -> "Resume S${up.episode.season} E${up.episode.number}"
                                                 else -> "Play S${up.episode.season} E${up.episode.number}"
@@ -393,7 +403,7 @@ fun DetailsContent(
 }
 
 @Composable
-private fun Backdrop(title: Title?, sharedKey: String?, trailerId: String?, muted: Boolean, trailerPlaying: Boolean, onTrailerPlaying: (Boolean) -> Unit) {
+private fun Backdrop(title: Title?, sharedKey: String?, trailerId: String?, muted: Boolean, trailerPlaying: Boolean, onTrailerEnded: () -> Unit = {}, onTrailerPlaying: (Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val h = if (maxWidth > 600.dp) (maxWidth * 0.45f).coerceAtMost(520.dp) else (maxWidth * 0.95f).coerceIn(320.dp, 460.dp)
         // The artwork (and trailer) fade out at the bottom into the glowing page behind.
@@ -407,7 +417,7 @@ private fun Backdrop(title: Title?, sharedKey: String?, trailerId: String?, mute
                 val alpha by animateFloatAsState(if (trailerPlaying) 1f else 0f, tween(800), label = "trailer")
                 val bg = MaterialTheme.colorScheme.background
                 Box(Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
-                    TrailerBackdrop(trailerId, muted, onTrailerPlaying, Modifier.fillMaxSize(), alpha)
+                    TrailerBackdrop(trailerId, muted, onTrailerPlaying, Modifier.fillMaxSize(), alpha, onEnded = onTrailerEnded)
                     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to bg.copy(alpha = 0.9f))))
                 }
             }

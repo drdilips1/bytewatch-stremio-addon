@@ -35,23 +35,26 @@ private const val HOST = "https://appassets.androidplatform.net"
 private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{6,20}")
 
 /**
- * A muted, looping trailer behind the artwork, through YouTube's official embedded player.
+ * A muted trailer behind the artwork, through YouTube's official embedded player.
  * It stays invisible until YouTube reports that it is actually playing ([onPlaying]), so a
- * failure leaves the still artwork in place. Pauses with the screen and is torn down on leave.
+ * failure leaves the still artwork in place. Battery: it plays once, not on a loop; [onEnded]
+ * lets the page remove it (freeing the video decoder); it pauses whenever the app leaves the
+ * foreground and is torn down when the page closes or scrolls it away.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun TrailerBackdrop(youtubeId: String, muted: Boolean, onPlaying: (Boolean) -> Unit, modifier: Modifier = Modifier, alpha: Float = 1f) {
+fun TrailerBackdrop(youtubeId: String, muted: Boolean, onPlaying: (Boolean) -> Unit, modifier: Modifier = Modifier, alpha: Float = 1f, onEnded: () -> Unit = {}) {
     if (!YOUTUBE_ID.matches(youtubeId)) return
     val playing by rememberUpdatedState(onPlaying)
+    val ended by rememberUpdatedState(onEnded)
     var view by remember { mutableStateOf<WebView?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, view) {
         val w = view
         val observer = LifecycleEventObserver { _, e ->
             when (e) {
-                Lifecycle.Event.ON_PAUSE -> { w?.evaluateJavascript("player&&player.pauseVideo&&player.pauseVideo()", null); w?.onPause() }
-                Lifecycle.Event.ON_RESUME -> { w?.onResume(); w?.evaluateJavascript("player&&player.playVideo&&player.playVideo()", null) }
+                Lifecycle.Event.ON_PAUSE -> { w?.evaluateJavascript("player&&player.pauseVideo&&player.pauseVideo()", null); w?.onPause(); w?.pauseTimers() }
+                Lifecycle.Event.ON_RESUME -> { w?.resumeTimers(); w?.onResume(); w?.evaluateJavascript("player&&player.playVideo&&player.playVideo()", null) }
                 else -> Unit
             }
         }
@@ -86,6 +89,7 @@ fun TrailerBackdrop(youtubeId: String, muted: Boolean, onPlaying: (Boolean) -> U
                     @JavascriptInterface fun state(s: Int) {
                         main.post {
                             if (s == 1) TrailerLog.last = "Playing ($youtubeId)"
+                            if (s == 0) { TrailerLog.last = "Played once ($youtubeId)"; playing(false); ended(); return@post }
                             playing(s == 1 || s == 3)
                         }
                     }
@@ -127,7 +131,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000}
 var player;var started=false;
 function onYouTubeIframeAPIReady(){
  player=new YT.Player('p',{videoId:'$id',
-  playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,loop:1,playlist:'$id',origin:'$HOST',widget_referrer:'$HOST'},
+  playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,origin:'$HOST',widget_referrer:'$HOST'},
   events:{
    onReady:function(e){e.target.mute();e.target.playVideo();},
    onStateChange:function(e){if(e.data==1)started=true;Bridge.state(started?e.data:-1);},

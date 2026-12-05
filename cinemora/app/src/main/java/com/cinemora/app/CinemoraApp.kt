@@ -29,8 +29,14 @@ import kotlinx.coroutines.SupervisorJob
 
 /** Manual dependency container: small enough that a DI framework would add more than it saves. */
 class AppContainer(context: Context) {
+    private val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1"
     val http = Http.client(context)
-    val imageHttp = Http.imageClient(http)
+    // Artwork from the user's own servers (e.g. Plex) needs the server's session header; other images get none.
+    val imageHttp = Http.imageClient(http).newBuilder().addInterceptor { chain ->
+        val req = chain.request()
+        val extra = sources.headersFor(req.url.toString())
+        chain.proceed(if (extra.isEmpty()) req else req.newBuilder().apply { extra.forEach { (k, v) -> header(k, v) } }.build())
+    }.build()
     val metadata: MetadataProvider = CinemetaProvider(http)
     private val db = CinemoraDatabase.create(context)
     val library = LibraryRepository(db.library())
@@ -39,15 +45,26 @@ class AppContainer(context: Context) {
     private val secrets: SecretStore = KeystoreSecretStore(context)
     val realDebrid = RealDebrid(http, secrets)
     val torBox = TorBox(http, secrets)
-    val debrid = DebridRegistry(listOf(realDebrid, torBox))
+    val allDebrid = com.cinemora.app.core.data.debrid.AllDebrid(http, secrets)
+    val premiumize = com.cinemora.app.core.data.debrid.Premiumize(http, secrets)
+    val debrid = DebridRegistry(listOf(realDebrid, torBox, allDebrid, premiumize))
     /** Optional: only used once the user adds their own TMDB key. */
     val tmdb = Tmdb(http, secrets)
     val mdbList = com.cinemora.app.core.data.metadata.MdbList(http, secrets)
     val playlists = com.cinemora.app.core.data.sources.PlaylistRepository(http, secrets)
-    val jellyfin = com.cinemora.app.core.data.sources.Jellyfin(http, secrets)
+    val jellyfin = com.cinemora.app.core.data.sources.Jellyfin(http, secrets, version)
+    val emby = com.cinemora.app.core.data.sources.Jellyfin(http, secrets, version, com.cinemora.app.core.data.sources.MediaServerKind.Emby)
+    val plex = com.cinemora.app.core.data.sources.Plex(http, secrets, version)
+    val webDav = com.cinemora.app.core.data.sources.WebDav(http, secrets)
+    val smb = com.cinemora.app.core.data.sources.Smb(secrets)
+    /** The user's own servers and folders, for the Watch tab, the player (headers, progress) and artwork. */
+    val sources = com.cinemora.app.core.data.sources.SourceRegistry(listOf(jellyfin, emby, plex, webDav, smb))
+    val epg = com.cinemora.app.core.data.sources.Epg(http)
     /** For work that must finish even if the screen that started it closes (e.g. saving playback position). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settings = SettingsRepository(context)
+    /** Stream answers shared by title pages, one-tap Play and the source list. */
+    val streamPrefetch = com.cinemora.app.core.data.addons.StreamPrefetch(addons, debrid, settings, appScope)
 }
 
 class CinemoraApp : Application(), SingletonImageLoader.Factory {

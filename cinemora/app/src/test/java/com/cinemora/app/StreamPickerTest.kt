@@ -13,33 +13,25 @@ class StreamPickerTest {
     private fun s(name: String, desc: String, url: String? = "https://x/${desc.hashCode()}", hash: String? = null) =
         AddonStream("A", name, desc, url, hash, null, null, null, null, emptyMap(), emptyList())
 
-    private val en = listOf("en", "hi")
-
-    @Test fun prefers1080pInstantEnglish() {
-        val pick = StreamPicker.pick(
-            listOf(AddonStreams("A", false, listOf(
-                s("[TB⚡] 4K", "Film.2160p.WEB.HEVC.mkv"),
-                s("[TB⚡] 1080p", "Film.1080p.WEB.x264.mkv"),
-                s("[TB⚡] 720p", "Film.720p.mkv"),
-            ))), en, true, null, false,
-        )
-        assertEquals("Film.1080p.WEB.x264.mkv", pick!!.stream.description)
+    @Test fun takesFirstInstant1080pEnglishStraightAway() {
+        val groups = listOf(AddonStreams("A", false, listOf(
+            s("[TB⚡] 4K", "Film.2160p.WEB.HEVC.mkv"),
+            s("[TB⚡] 1080p", "Film.1080p.Tamil.mkv"),
+            s("[TB⚡] 1080p", "Film.1080p.WEB.x264.mkv"),
+            s("[TB⚡] 1080p", "Film.1080p.Hindi.English.mkv"),
+        )))
+        assertEquals("Film.1080p.WEB.x264.mkv", StreamPicker.ideal(groups, null, true, false)!!.stream.description)
     }
 
-    @Test fun englishWithHindiBeatsEnglishOnlyAndHindiBeatsOthers() {
-        val pick = StreamPicker.pick(
-            listOf(AddonStreams("A", false, listOf(
-                s("[TB⚡] 1080p", "Film.1080p.Tamil.mkv"),
-                s("[TB⚡] 1080p", "Film.1080p.mkv"),
-                s("[TB⚡] 1080p", "Film.1080p.Hindi.English.mkv"),
-            ))), en, true, null, false,
-        )
-        assertEquals("Film.1080p.Hindi.English.mkv", pick!!.stream.description)
-        val dub = StreamPicker.pick(
-            listOf(AddonStreams("A", false, listOf(s("[TB⚡] 1080p", "Film.1080p.Tamil.mkv"), s("[TB⚡] 1080p", "Film.1080p.HINDI.mkv")))),
-            en, true, null, false,
-        )
-        assertEquals("Film.1080p.HINDI.mkv", dub!!.stream.description)
+    @Test fun noIdealMeansBestOfWhatArrived() {
+        val groups = listOf(AddonStreams("A", false, listOf(
+            s("[TB⚡] 720p", "Film.720p.mkv"),
+            s("[TB⚡] 1080p", "Film.1080p.HINDI.mkv"),
+            s("[TB⚡] 4K", "Film.2160p.WEB.mkv"),
+        )))
+        assertNull(StreamPicker.ideal(groups, null, true, false))
+        // English (or unmarked) 4K beats a Hindi-only 1080p, which beats nothing.
+        assertEquals("Film.2160p.WEB.mkv", StreamPicker.best(groups, null, true, false)!!.stream.description)
     }
 
     @Test fun skipsCamsUncachedTorrentsAndDvOnly() {
@@ -48,9 +40,12 @@ class StreamPickerTest {
             s("1080p", "Film.1080p.WEB.mkv", url = null, hash = "a".repeat(40)),
             s("[TB⚡] 2160p", "Film.2160p.DV.WEB.mkv"),
         )))
-        assertNull(StreamPicker.pick(groups, en, true, cached = emptySet(), deviceSupportsDolbyVision = false))
-        // TorBox reports the torrent cached: now it qualifies.
-        assertEquals("Film.1080p.WEB.mkv", StreamPicker.pick(groups, en, true, setOf("a".repeat(40)), false)!!.stream.description)
+        assertNull(StreamPicker.best(groups, cached = emptySet(), debridConnected = true, dv = false))
+        // TorBox reports the torrent cached: now it is ideal.
+        assertEquals("Film.1080p.WEB.mkv", StreamPicker.ideal(groups, setOf("a".repeat(40)), true, false)!!.stream.description)
+        // Real-Debrid can't say: allowed as a last resort, never as "ideal".
+        assertNull(StreamPicker.ideal(groups, null, true, false))
+        assertEquals("Film.1080p.WEB.mkv", StreamPicker.best(groups, null, true, false)!!.stream.description)
     }
 
     @Test fun detectsLanguagesAndLabels() {

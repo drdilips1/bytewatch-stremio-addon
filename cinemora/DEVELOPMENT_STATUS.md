@@ -1,10 +1,10 @@
 # Development status
 
-_Last updated: v0.10.0 (one-tap Play, language preference, MDBList ratings, streaming services in Discover, crew boxes, faster covers; Phase 4 started: M3U playlists and Jellyfin)._
+_Last updated: v0.11.0 (instant Play, battery work, Phase 4 finished: Emby, Plex, WebDAV, SMB, TV guide; Phase 5: AllDebrid and Premiumize)._
 
 ## Build status
 - `assembleRelease`: passes (JDK 21 locally, JDK 17 in CI)
-- Unit and screen-render tests: 96, all passing (`recordRoborazziDebug`)
+- Unit and screen-render tests: 106, all passing (`recordRoborazziDebug`)
 - Not yet tested on a physical device by the developer: the build sandbox has no emulator.
 
 ## Implemented (working, not placeholders)
@@ -17,6 +17,28 @@ _Last updated: v0.10.0 (one-tap Play, language preference, MDBList ratings, stre
 - **Library**: Watchlist and Favourites with All/Movies/Series filters, stored in Room
 - **Settings**: theme (Obsidian/Midnight/Lumière/Auto, shown as preview tiles) and accent, persisted with DataStore; metadata provider info; privacy statement; clear library (with confirmation); about; a read-only "Coming next" list
 - **Metadata**: Cinemeta behind the `MetadataProvider` interface, with lenient parsing and HTTP caching
+
+## Product rules (from the user)
+- **Fast**: instant app, instant Play. **Beautiful UI**. **Good on battery.** Every change is checked against these three.
+
+## v0.11.0: instant Play, battery, Phase 4 finished, Phase 5 finished
+- **Instant Play**: the title page asks your add-ons for streams as soon as it opens, so the answer is usually ready before you tap. Play no longer opens a "choosing" screen: the first stream that is ready at once (cached or a direct link), 1080p and English (or with no language named) starts the moment it arrives, without waiting for slower add-ons. If none has arrived after 2.5 seconds, the best ready stream so far plays (English before other languages, then 1080p, 4K, 720p). Language settings no longer affect one-tap Play; they only order the manual list. Only when nothing can start does the source list open, with the reason. While starting, the Play button shows a spinner ("Starting…"); tap it again to stop. Results are shared with the source list and kept for 10 minutes (6 titles at most), so opening the list afterwards is instant too.
+- **Sources button in the player** (top bar, list icon): goes back to that title's source list to pick another file, keeping your position. The player opens with a quiet note naming what's playing (e.g. "1080p · TorBox").
+- **"Next episode"** now starts the next episode the same instant way.
+- **Battery**: the moving glow runs on its own 10-frames-a-second clock instead of every display frame (60–120 a second), holds still while you scroll, while a trailer plays, when the app isn't in front, and after two minutes on a page. The background trailer plays once instead of looping, then the still artwork returns and the video player is released; its timers stop while the app is in the background. Progress reports to your servers are sent every 30 seconds at most.
+- **Phase 4: Emby** (Watch → Your sources): same as Jellyfin, through Emby's own API.
+- **Phase 4: Jellyfin Quick Connect**: enter the server address, tap Quick Connect, and approve the code from a device that's already signed in. No password typed on the phone.
+- **Phase 4: progress back to your server**: Jellyfin, Emby and Plex are told when playback starts, pauses, every 30 s while playing, and when it stops, so their own "continue watching" and watched state stay right. Best effort: if the server can't be reached, playback isn't affected.
+- **Phase 4: Plex**: "Sign in with Plex" opens Plex's own page; you approve Cinemora there (Cinemora never sees the password). Your servers appear (with one server, its libraries open directly); films, shows, seasons and episodes play in the Cinemora player. Cinemora tries the server's local address first, then remote, then Plex's relay. Tokens are stored encrypted and sent only as headers, never in addresses (also for artwork).
+- **Phase 4: WebDAV**: a NAS, Nextcloud or other WebDAV folder, with optional login (stored encrypted, sent only to that server). Folders and video files are listed; other files are hidden.
+- **Phase 4: network folders (SMB)**: Windows, Mac, NAS or Samba shares on your home network (SMB 2/3), with login or as guest. Videos stream straight from the share, read ahead in 1 MB blocks so Wi-Fi round trips don't stall playback. The share name has to be typed in (listing a computer's shares needs an extra protocol, not added). Adds the smbj library: the APK grows from 11.5 to 14.7 MB until minification (Phase 7).
+- **Phase 4: TV guide for playlists**: when a playlist names a guide (url-tvg in its header), "Show what's on now" loads it on request (guides can be large downloads) and shows "Now" and "Next" under each channel. Plain and gzipped XMLTV; only the next six hours of the playlist's own channels are kept, cached for an hour.
+- **Phase 5: AllDebrid**: sign in with AllDebrid's PIN (approve a code on alldebrid.com) or paste an API key. Torrents are added, followed, unlocked and the right file picked (episode-aware). AllDebrid no longer says which torrents are cached, so its torrents aren't marked ⚡ and one-tap Play only uses them as a last resort.
+- **Phase 5: Premiumize**: API key from your account page. Cached torrents are marked ⚡ and one-tap Play can start them at once; uncached ones are fetched with progress shown. The key goes in the request body, not the address, except for the one account check Premiumize only offers as a plain request.
+- **Settings → Streaming** lists all four services; with two or more connected, "Use for torrents" picks which one.
+- Tests: 106, all passing (new: instant pick rules, Emby, Quick Connect, progress reports, Plex sign-in and browsing, WebDAV listing and login, TV guide, AllDebrid and Premiumize against mock servers; screenshots of the Watch tab, a folder, Plex and SMB sign-in).
+- **Not tested on a device or real service yet**: Plex, Emby, WebDAV and SMB against real servers; AllDebrid and Premiumize with real accounts; the battery change (measured by design, not on a phone).
+- **Not done**: listing an SMB computer's shares; several WebDAV/SMB locations at once (one of each for now); resuming from the server's own position (Cinemora resumes from its own history).
 
 ## v0.10.0: from device feedback, and Phase 4 started
 - **One-tap Play**: Play on the title page, Continue Watching and Up Next now chooses a stream and starts it. It waits up to 12 seconds for add-ons, then picks: instantly playable (cached) first, then your language (English, then English with Hindi audio, then Hindi), then 1080p, then 4K, then 720p. It skips CAM/TS copies, uncached torrents, YouTube or external links, and "DV only" files on phones without Dolby Vision. A banner reads "Choosing the best stream…" with a "Choose myself" button, and the player opens with a note naming the file picked. If nothing qualifies, the full source list opens instead.

@@ -97,9 +97,10 @@ fun WatchContent(
     onPlay: (Playable) -> Unit,
     onRemove: (String) -> Unit,
     onDiscover: () -> Unit,
-    jellyfinStatus: String? = null,
+    /** The user's own sources: id, title, signed-in line (null when not connected). */
+    sources: List<Triple<String, String, String?>> = emptyList(),
     playlistCount: Int = 0,
-    onJellyfin: () -> Unit = {},
+    onSource: (String) -> Unit = {},
     onPlaylists: () -> Unit = {},
 ) {
     val s = Cinemora.spacing
@@ -120,10 +121,20 @@ fun WatchContent(
                 ActionTile(Icons.Filled.Add, "Play a link", "MP4, MKV, HLS…", Modifier.weight(1f)) { linkDialog = true }
             }
         }
-        item {
-            Row(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
-                ActionTile(Icons.Filled.Home, "Jellyfin", jellyfinStatus ?: "Your own server", Modifier.weight(1f), onJellyfin)
-                ActionTile(Icons.AutoMirrored.Filled.List, "Playlists", if (playlistCount == 0) "M3U / M3U8" else "$playlistCount saved", Modifier.weight(1f), onPlaylists)
+        item { Spacer(Modifier.height(s.sm)); SectionHeader("Your sources") }
+        val tiles = sources.map { (id, title, status) ->
+            Triple(title, status?.let { "Connected" } ?: when (id) {
+                "smb" -> "Home network share"; "webdav" -> "NAS or cloud folder"; else -> "Your own server"
+            }) { onSource(id) }
+        } + Triple("Playlists", if (playlistCount == 0) "M3U / M3U8" else "$playlistCount saved", onPlaylists)
+        tiles.chunked(2).forEachIndexed { i, row ->
+            item(key = "src$i") {
+                Row(Modifier.padding(horizontal = s.screen), horizontalArrangement = Arrangement.spacedBy(s.md)) {
+                    row.forEach { (title, sub, click) ->
+                        ActionTile(if (title == "Playlists") Icons.AutoMirrored.Filled.List else Icons.Filled.Home, title, sub, Modifier.weight(1f), click)
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
         if (state.continueWatching.isNotEmpty()) {
