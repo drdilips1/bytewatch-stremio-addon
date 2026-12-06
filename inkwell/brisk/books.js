@@ -810,8 +810,13 @@ export async function findReadyNow({ force = false } = {}) {
   scanning = true;
   try {
     const have = new Set([...Object.keys(links.get()), ...Object.keys(progress.get())]);
-    const list = (await audible.genre('bestsellers').catch(() => [])).filter((b) => b.title && !have.has(b.uid)).slice(0, 16);
+    const best = await audible.genre('bestsellers').catch(() => null);
+    if (!best) return; // offline / Audible down: keep the list you have, try again next start
+    const list = best.filter((b) => b.title && !have.has(b.uid)).slice(0, 16);
     const found = [];
+    // The row you see stays as it is until the new one has at least as many books (or the scan ends),
+    // so a rescan never shrinks it to one book and hides it — user, 6 Dec.
+    const shown = () => readyNow.get().books.length;
     for (const b of list) {
       while (busy.now > 0) await new Promise((res) => setTimeout(res, 3000));
       const copies = await findCopies(b).catch(() => []);
@@ -819,12 +824,13 @@ export async function findReadyNow({ force = false } = {}) {
         // Its ready copies come along, so a tap opens one at once instead of searching again.
         const ready = copies.filter((c) => c.cache?.any).slice(0, 3);
         found.push({ uid: b.uid, source: b.source, title: b.title, author: b.author || '', narrator: b.narrator || '', cover: b.cover || '', duration: b.duration || 0, series: b.series || '', rating: b.rating || 0, ratings: b.ratings || 0, year: b.year || '', copies: ready.length > 1 ? ready : [...ready, ...copies.filter((c) => !c.cache?.any).slice(0, 1)] });
-        readyNow.set({ at: Date.now(), service, books: [...found] });
+        if (r.service !== service || found.length >= shown()) readyNow.set({ at: Date.now(), service, books: [...found] });
         if (found.length >= 8) break;
       }
       await new Promise((res) => setTimeout(res, 2500));
     }
-    readyNow.set({ at: Date.now(), service, books: found });
+    if (found.length >= 2 || r.service !== service) readyNow.set({ at: Date.now(), service, books: found });
+    else readyNow.set((x) => ({ ...x, at: Date.now() })); // too few found this time: keep the old row
   } finally {
     scanning = false;
   }
