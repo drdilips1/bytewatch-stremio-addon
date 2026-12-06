@@ -406,6 +406,10 @@
   1.0.27 as old lists had no kept copies) replaced the row with its first find (1 book → hidden) and then
   paused while playing. Now the old row stays until the new one is as long or the scan ends; an Audible
   failure or <2 finds keeps the old row. Unbuilt.
+- NOTED 6 Dec (user's choice, not built yet — build only when asked): Ready to play now should be
+  NON-FICTION ONLY, drawn from: best sellers, popular today, popular all time, new & trending
+  (Audible non-fiction lists/categories; mix + dedupe, still only books instant on the service, skip
+  yours). Replaces the current all-genre bestsellers source in books.js findReadyNow.
 - SUGGESTED 6 Dec (user asked for new ideas; waiting for his pick; I recommended 1 + 2):
   (1) "New from your authors" weekly row — Audible new releases by authors you finished / are on,
   only instant ones (findReadyNow-style check), same tiles + book page; (2) shake to add 10 min to
