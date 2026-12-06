@@ -396,7 +396,7 @@
   (Audiohub+ has it, Android); (F6) search your own phone/cloud books first; (F7) small private
   "your listening" card (hours this week, streak) from shared stats; (F8) friendlier network errors
   (Audiohub+ formaterror.js explainNetError).
-- DONE 6 Dec (v1.0.28): taps flipped (user agreed to my split): Ready to play now tap → plays at once
+- DONE 6 Dec (v1.0.28, RELEASED): taps flipped (user agreed to my split): Ready to play now tap → plays at once
   (hold → Book page); library tap → playIt only if partway (tapPlays in logic.js), else book page.
   Continue card + search results still play. EDITION 7.
 - FIXED 6 Dec (after v1.0.27): Ready to play now vanished after a tap. The daily rescan (forced once on
