@@ -398,7 +398,7 @@
   (Audiohub+ formaterror.js explainNetError).
 - FIXED 6 Dec (after v1.0.28): Ready row still missing — the cut-off 1.0.27 scan left a 1-book list stamped
   "today", so no rescan for 24 h and the row (needs ≥2) stayed hidden. Now: a row under 4 books is
-  rescanned after 1 h, and the row shows with even 1 book. Built as v1.0.29.
+  rescanned after 1 h, and the row shows with even 1 book. Built as v1.0.29 (RELEASED).
 - DONE 6 Dec (v1.0.28, RELEASED): taps flipped (user agreed to my split): Ready to play now tap → plays at once
   (hold → Book page); library tap → playIt only if partway (tapPlays in logic.js), else book page.
   Continue card + search results still play. EDITION 7.
