@@ -34,3 +34,4 @@ AllDebrid, Premiumize (any or all), a folder on the phone, and a folded Sources 
 - v1.0.22 + iPhone: chapter order fixed for unevenly named files, Now playing on the book page and the Continue card.
 - Screen-off playback (5 Dec): asks once to run in the background (BriskPower, added by rebrand.mjs); TorBox parts queued as torbox:// and fetched by the phone's player.
 - Boxed library tiles with time left / Finished (5 Dec, sample C).
+- v1.0.27 (6 Dec): player opens at once, Ready to play now tiles open the book page with ratings, About this book, search above the picture.
