@@ -36,3 +36,4 @@ AllDebrid, Premiumize (any or all), a folder on the phone, and a folded Sources 
 - Boxed library tiles with time left / Finished (5 Dec, sample C).
 - v1.0.27 (6 Dec): player opens at once, Ready to play now tiles open the book page with ratings, About this book, search above the picture.
 - v1.0.28 (6 Dec): Ready to play now plays on tap; library taps play only books partway through; Ready row kept while it refreshes.
+- v1.0.29 (6 Dec): Ready to play now shows with one book and refills within the hour.
