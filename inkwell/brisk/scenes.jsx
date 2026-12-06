@@ -140,10 +140,6 @@ const Night = () => (
         <stop offset="0" stop-color="#6e7592" />
         <stop offset="1" stop-color="#e9dfd6" />
       </linearGradient>
-      <linearGradient id="nt-glow" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#f4ecd8" stop-opacity="0.7" />
-        <stop offset="1" stop-color="#f4ecd8" stop-opacity="0" />
-      </linearGradient>
     </defs>
     <rect width="400" height="260" fill="url(#nt-sky)" />
     <g fill="#f6f0e2">
@@ -155,7 +151,15 @@ const Night = () => (
     <path d="M0 140 C50 126 100 132 150 136 C200 140 240 120 290 124 C340 128 370 118 400 116 V162 H0 Z" fill="#5d6683" opacity="0.75" />
     <path d="M0 152 C40 146 80 150 120 148 C170 145 220 152 270 149 C320 146 360 150 400 147 V164 H0 Z" fill="#4c5570" opacity="0.8" />
     <rect y="162" width="400" height="98" fill="url(#nt-lake)" />
-    <rect x="296" y="162" width="28" height="80" fill="url(#nt-glow)" />
+    {/* The moon's light on the water: a few broken glints (was a hard-edged block). */}
+    <g fill="#f6efdc">
+      <rect x="297" y="166" width="28" height="2" rx="1" opacity="0.6" />
+      <rect x="301" y="174" width="20" height="1.8" rx="0.9" opacity="0.5" />
+      <rect x="294" y="182" width="32" height="1.6" rx="0.8" opacity="0.38" />
+      <rect x="303" y="191" width="15" height="1.5" rx="0.75" opacity="0.3" />
+      <rect x="298" y="201" width="24" height="1.4" rx="0.7" opacity="0.22" />
+      <rect x="305" y="212" width="11" height="1.2" rx="0.6" opacity="0.15" />
+    </g>
   </svg>
 );
 
