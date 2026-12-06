@@ -396,6 +396,14 @@
   (Audiohub+ has it, Android); (F6) search your own phone/cloud books first; (F7) small private
   "your listening" card (hours this week, streak) from shared stats; (F8) friendlier network errors
   (Audiohub+ formaterror.js explainNetError).
+- SUGGESTED 6 Dec (user asked for new ideas; waiting for his pick; I recommended 1 + 2):
+  (1) "New from your authors" weekly row — Audible new releases by authors you finished / are on,
+  only instant ones (findReadyNow-style check), same tiles + book page; (2) shake to add 10 min to
+  the sleep timer (shared native setShakeWatch exists; Android); (3) save ahead on Wi-Fi while
+  charging — next ~2 h of the current book; (4) private Sunday "your week" card (hours, finished,
+  next in series; no streaks); (5) Ready-to-play-now mixed with bestsellers from genres you finish;
+  (6) friendlier network errors (Audiohub+ formaterror.js explainNetError); (7) battery-saver switch
+  (plain colours, no blur / scene).
 - Pending / ideas: optional "Add your own source link" under Settings (recommended: keep built-in
   sources, offer adding one as an advanced option); public release link; notification-shade alert (on hold — user said avoid for now).
 
