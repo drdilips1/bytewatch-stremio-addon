@@ -818,7 +818,7 @@ export async function findReadyNow({ force = false } = {}) {
       if (copies.some((c) => c.cache?.any)) {
         // Its ready copies come along, so a tap opens one at once instead of searching again.
         const ready = copies.filter((c) => c.cache?.any).slice(0, 3);
-        found.push({ uid: b.uid, source: b.source, title: b.title, author: b.author || '', narrator: b.narrator || '', cover: b.cover || '', duration: b.duration || 0, series: b.series || '', copies: ready.length > 1 ? ready : [...ready, ...copies.filter((c) => !c.cache?.any).slice(0, 1)] });
+        found.push({ uid: b.uid, source: b.source, title: b.title, author: b.author || '', narrator: b.narrator || '', cover: b.cover || '', duration: b.duration || 0, series: b.series || '', rating: b.rating || 0, ratings: b.ratings || 0, year: b.year || '', copies: ready.length > 1 ? ready : [...ready, ...copies.filter((c) => !c.cache?.any).slice(0, 1)] });
         readyNow.set({ at: Date.now(), service, books: [...found] });
         if (found.length >= 8) break;
       }

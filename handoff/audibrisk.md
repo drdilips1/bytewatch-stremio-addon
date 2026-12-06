@@ -320,6 +320,11 @@
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
   Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 0.
+- DONE 6 Dec (committed + pushed, NOT built): Home — search moved ABOVE the greeting + big picture
+  (user kept the large scene; samples A/B/C in handoff/samples/brisk-home-*.png were superseded by
+  this). Ready-to-play-now tiles open the BOOK PAGE (details, rating, Play) instead of playing, and
+  show ★ rating · count (findReadyNow keeps rating / ratings / year). Night scene: moon reflection
+  as soft glints (was a grey block). Library / Continue taps still play at once (hold → menu → Book page).
 - DONE 5 Dec (committed + pushed, NOT built; user's screenshot): (1) "Ready to play now" row boxed like
   the library (.b-row-item, same frame). (2) A tap on a Ready book was slow: it was kept as a bare
   catalogue book, so play() searched every source again. findReadyNow now keeps up to 3 ready

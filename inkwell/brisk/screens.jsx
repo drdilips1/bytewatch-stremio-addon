@@ -452,6 +452,17 @@ export function Home() {
   return (
     <div class={'b-home' + (q ? ' searching' : '')}>
       <Header onSettings={() => setSheet(true)} dice={!q} />
+      {/* Search first, at the top (user, 6 Dec); the greeting and the big picture below it. */}
+      <label class="b-search">
+        <Icon name="search" size={20} />
+        <input placeholder="Books, authors, narrators…" value={q} onInput={(e) => setQ(e.currentTarget.value)} enterkeyhint="search" autocomplete="off" />
+        {busy && <span class="b-spin small" />}
+        {q && !busy && (
+          <button aria-label="Clear" onClick={() => setQ('')}>
+            <Icon name="close" size={16} />
+          </button>
+        )}
+      </label>
       {!q && (
         // While a book is in the player the picture steps aside, so Continue and your library sit higher.
         <div class={'b-hero' + (now.uid ? ' slim' : '')}>
@@ -468,16 +479,6 @@ export function Home() {
           )}
         </div>
       )}
-      <label class="b-search">
-        <Icon name="search" size={20} />
-        <input placeholder="Books, authors, narrators…" value={q} onInput={(e) => setQ(e.currentTarget.value)} enterkeyhint="search" autocomplete="off" />
-        {busy && <span class="b-spin small" />}
-        {q && !busy && (
-          <button aria-label="Clear" onClick={() => setQ('')}>
-            <Icon name="close" size={16} />
-          </button>
-        )}
-      </label>
       {!bk.provider() && !q && (
         <button class="b-welcome" onClick={() => setSheet(true)}>
           <b>Connect your debrid</b>
@@ -656,7 +657,8 @@ function ReadyNow() {
       </div>
       <div class="b-row">
         {books.map((b) => (
-          <button class="b-row-item" onClick={() => playIt(b)} {...holdProps(b)}>
+          // A new book: its page first (details, rating, Play) — user, 6 Dec.
+          <button class="b-row-item" onClick={() => nav.push('book', { book: b })} {...holdProps(b)}>
             <div class="b-tile-art">
               <Cover book={b} px={240} />
               <em class="b-tile-src instant">⚡ Instant</em>
@@ -668,6 +670,7 @@ function ReadyNow() {
             </div>
             <span>{b.title}</span>
             <small>{String(b.author || '').split(',')[0]}</small>
+            {fmtRating(b) && <small class="b-tile-det">{fmtRating(b)}</small>}
           </button>
         ))}
       </div>

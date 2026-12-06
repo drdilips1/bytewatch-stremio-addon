@@ -53,7 +53,7 @@ svg { display: block; }
 .b-hero h1 { position: relative; z-index: 1; font-family: var(--b-serif); font-weight: 400; font-size: 40px; line-height: 1.12; letter-spacing: -0.01em; margin: 0; color: var(--b-text); }
 .b-swoosh { position: relative; z-index: 1; width: 150px; height: 12px; margin-top: 12px; }
 .b-scene { display: block; width: calc(100% + 60px); max-width: none; height: 260px; margin: -46px -30px 0; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%); }
-.b-search { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 22px; margin-top: -22px; border-radius: 999px; background: var(--b-card); border: 1px solid var(--b-line); color: var(--b-mid); box-shadow: var(--b-shadow); }
+.b-search { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 22px; margin-top: 8px; border-radius: 999px; background: var(--b-card); border: 1px solid var(--b-line); color: var(--b-mid); box-shadow: var(--b-shadow); }
 .searching .b-search { margin-top: 18px; }
 .b-search:focus-within { border-color: color-mix(in srgb, var(--b-acc) 45%, transparent); }
 .b-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 17px; color: var(--b-text); }
@@ -473,7 +473,7 @@ button, a, .b-cont, .b-job-text { touch-action: manipulation; -webkit-tap-highli
 .b-grid .b-tile .b-cover { border-radius: 11px; box-shadow: none; }
 .b-grid .b-tile .b-tile-wait { border-radius: 11px; }
 .b-grid .b-tile > span, .b-grid .b-tile > small { padding: 0 4px; }
-.b-grid .b-tile > small.b-tile-det { margin-top: 4px; color: var(--b-acc); font-weight: 600; font-size: 10.5px; }
+.b-row-item > small.b-tile-det, .b-grid .b-tile > small.b-tile-det { margin-top: 4px; color: var(--b-acc); font-weight: 600; font-size: 10.5px; }
 :root[data-mode='dark'] .b-grid .b-tile { border-color: color-mix(in srgb, var(--b-acc) 28%, transparent); box-shadow: 0 0 14px -6px color-mix(in srgb, var(--b-acc) 45%, transparent); background: color-mix(in srgb, var(--b-acc) 4%, transparent); }
 html.ios .b-grid .b-tile { box-shadow: none; }
 /* The rows (Ready to play now…): the same boxes, a little room below so their shadow isn't cut. */
@@ -500,7 +500,8 @@ html.ios .b-row-item { box-shadow: none; }
 
 /* While a book is in the player: a slim Home header. */
 .b-hero.slim { padding-top: 10px; padding-bottom: 0; }
-.b-hero.slim + .b-search { margin-top: 14px; }
+.b-search + .b-hero { padding-top: 22px; }
+.b-search + .b-hero.slim { padding-top: 14px; }
 .b-hero.slim .b-hello { margin-bottom: 2px; }
 
 /* "Searching…" under the search box. */

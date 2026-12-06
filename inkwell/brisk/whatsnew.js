@@ -6,6 +6,7 @@ import { persisted } from '../src/lib/store.js';
 export const EDITION = 6;
 export const seenEdition = persisted('briskSeenEdition', 0);
 export const NEWS = [
-  'Tap a book and the player opens at once, saying what it’s doing while the book gets ready.',
-  '“Ready to play now” books start straight away — no new search — and sit in their own tiles like your library.',
+  'Search sits at the top of Home, with the picture below it.',
+  '“Ready to play now” books open their page first — rating, details, Play — and show their stars on the tile.',
+  'Tap a book you’re listening to and the player opens at once, saying what it’s doing while it gets ready.',
 ];
