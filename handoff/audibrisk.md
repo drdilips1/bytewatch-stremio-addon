@@ -319,7 +319,7 @@
   batched — ONE iPhone build per 4–5 Android builds, carrying everything since. "Build" alone = Android
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
-  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 0.
+  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 1 (v1.0.27).
 - DONE 6 Dec (committed + pushed, NOT built): book page "About this book" — useBookExtra (screens.jsx)
   fetches missing description / narrator / length / year / series / rating when the page opens
   (au: → audible.details, others → shared meta lookup, one per page, kept for the session); only
