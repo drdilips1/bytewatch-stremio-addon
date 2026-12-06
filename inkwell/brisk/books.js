@@ -806,7 +806,10 @@ export async function findReadyNow({ force = false } = {}) {
   const service = provider();
   const r = readyNow.get();
   // (A list saved before its copies were kept: found again once, so taps are instant.)
-  if (scanning || !service || (!force && r.service === service && Date.now() - r.at < 864e5 && r.books.every((b) => b.copies?.length))) return;
+  // Fresh = found today with its copies kept; a short row (a scan cut off or paused) is tried again after an hour.
+  const age = Date.now() - r.at;
+  const fresh = r.service === service && r.books.every((b) => b.copies?.length) && (r.books.length >= 4 ? age < 864e5 : age < 36e5);
+  if (scanning || !service || (!force && fresh)) return;
   scanning = true;
   try {
     const have = new Set([...Object.keys(links.get()), ...Object.keys(progress.get())]);
@@ -829,7 +832,7 @@ export async function findReadyNow({ force = false } = {}) {
       }
       await new Promise((res) => setTimeout(res, 2500));
     }
-    if (found.length >= 2 || r.service !== service) readyNow.set({ at: Date.now(), service, books: found });
+    if (found.length >= Math.min(2, r.books.length) || r.service !== service) readyNow.set({ at: Date.now(), service, books: found });
     else readyNow.set((x) => ({ ...x, at: Date.now() })); // too few found this time: keep the old row
   } finally {
     scanning = false;

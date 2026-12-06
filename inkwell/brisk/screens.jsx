@@ -653,7 +653,7 @@ function ReadyNow() {
   const r = useStore(bk.readyNow);
   const opening = useOpening();
   const books = r.service === bk.provider() ? r.books : [];
-  if (books.length < 2) return null;
+  if (!books.length) return null;
   return (
     <section class="b-sec">
       <div class="b-sec-head">
