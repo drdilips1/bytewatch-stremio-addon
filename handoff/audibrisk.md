@@ -408,7 +408,7 @@
   failure or <2 finds keeps the old row. Unbuilt.
 - DONE 6 Dec (unbuilt): "Skip intro & credits" switch in Settings → Playback (settings.skipCredits, on by
   default, same as the player sheet's switch, now also named so). Playback heading shows on iPhone too.
-- DONE 6 Dec (v1.0.30, user "Build 1 to 4" + Skip intro switch):
+- DONE 6 Dec (v1.0.30 RELEASED, user "Build 1 to 4" + Skip intro switch):
   (1) findReadyNow: non-fiction only (logic isNonfiction: Audible category ladders, any fiction
   category excludes), woven (logic weave) from best sellers / popular today (18 mo) / all time
   (≥4.3★, ≥2000 ratings) / new & trending (6 mo) of audible.pool for 6 subjects; kind 'nonfiction-1'
