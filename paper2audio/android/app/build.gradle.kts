@@ -35,8 +35,8 @@ android {
             // Permanent once uploaded to Google Play.
             applicationId = "com.narrato.reader"
             targetSdk = 36
-            versionCode = 41
-            versionName = "1.9.31"
+            versionCode = 42
+            versionName = "1.9.32"
             buildConfigField("boolean", "LITE", "true")
         }
     }

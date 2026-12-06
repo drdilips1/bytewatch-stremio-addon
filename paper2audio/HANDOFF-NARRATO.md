@@ -32,7 +32,7 @@ The user chose: **no experiments on Play – add only to the stable line.**
 ## Builds (only when the user says so)
 
 - **"Build now Narrato"** / **"Build"** (see the GitHub rules above): on `claude/narrato-stable`, bump the `lite` flavor in
-  `paper2audio/android/app/build.gradle.kts` (next: **versionCode 42, versionName 1.9.32**), commit with
+  `paper2audio/android/app/build.gradle.kts` (next: **versionCode 43, versionName 1.9.33**), commit with
   `[narrato-only]` in the message, push the branch. CI "Paper2Audio Android APK" builds and publishes to the
   release **narrato-lite**: `Narrato.aab` (for Play) and `Narrato.apk` (phone test – it can't install over the
   Play copy, different signature; test through Play internal testing instead).
@@ -268,3 +268,12 @@ is set from its binary. Check Apple's verdict any time with a push whose message
   looser no-pace mode (≤1.75× instead of ≤1.4×). Now kept in UserDefaults (`narrato.voicePaces`), as Android's
   MyVoices.pace. Committed `[skip ci]`, not compiled (no Xcode here), not built. If repeats remain after the next
   iPhone build: ask which voice and what kind (word doubled / sentence twice / start repeated), then compare on device.
+
+## 6 Dec 2026
+- Play listing rewritten for search (`marketing/play-listing.md`): visitors 31, conversion >60%, so discovery is the issue.
+- **Build 1.9.32 (code 42)** requested by the user ("Build now Narrato"), `[narrato-only]`: 1.9.31 + reader fixes
+  (tap shows bars, stronger highlight, quicker return). Plan: internal testing → 1 h battery test vs 1.9.28 (3%/50 min)
+  → Play Console ads declarations (Ads "No", Data safety, Advertising ID not used) → privacy policy ads section out
+  (main `docs/privacy.html` + gh-pages, not done yet) → production staged 20% → 100% → listing: keep medical, add "No ads".
+- iPhone: build 15 (3 Dec, reader fixes + swipe-back) submitted for external Beta App Review; voice-pace fix (4 Dec) not
+  in any iPhone build yet (run 16 cancelled: no Mac runner).
