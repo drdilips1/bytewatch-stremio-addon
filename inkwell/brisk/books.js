@@ -20,7 +20,7 @@ import { samePhoneBook } from '../src/lib/match.js';
 import { registerPlugin } from '@capacitor/core';
 import { toast } from '../src/components/common.jsx';
 import { seenNow } from '../src/lib/seen.js';
-import { rankResults, fitsWords, syncSources, mixFree, deepSearchFor, rescueOrder, copyKey, applyChapters, seriesOf, nextInSeries, healthBonus, earlierPlace, isCodeName, nameFromParts, orderParts } from './logic.js';
+import { rankResults, fitsWords, syncSources, mixFree, deepSearchFor, rescueOrder, copyKey, applyChapters, seriesOf, nextInSeries, healthBonus, earlierPlace, isCodeName, nameFromParts, orderParts, isNonfiction, weave, nameGuesses } from './logic.js';
 
 const Web = registerPlugin('InkwellWeb');
 // Opening a book never waits for a details lookup (covers, descriptions): what's known already is
@@ -498,6 +498,31 @@ export function watchFailures() {
   });
 }
 
+/**
+ * Lost connection (lift, tunnel, Wi-Fi dropped): the player stops with an error and no other copy is
+ * tried (it isn't the copy's fault). Say so once, plainly; when the phone is back online, carry on by
+ * itself at the same second, with fresh links (user's reliability round, 6 Dec).
+ */
+export function watchConnection() {
+  if (typeof window === 'undefined') return;
+  let told = '';
+  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  player.subscribe((s) => {
+    if (!s.error || !s.book || !offline() || told === s.book.uid) return;
+    told = s.book.uid;
+    toast('No internet — your book carries on by itself when you’re back online', 6000);
+  });
+  window.addEventListener('online', () => {
+    told = '';
+    setTimeout(() => {
+      const s = player.getState();
+      if (!s.error || !s.book || s.playing || s.loading || offline()) return;
+      (s.tracks || []).forEach((t) => t?.resolve && (t.url = null)); // links may have expired meanwhile
+      player.toggle(); // after an error: this part again, at the same spot
+    }, 2500);
+  });
+}
+
 export async function save(book, onStatus, copies) {
   if (!canDownload) throw new Error('Saving for offline works in the Android app');
   const local = onPhone(book);
@@ -732,7 +757,13 @@ export function fillCovers(books) {
     }
     tried.add(b.uid);
     coverTried.set((t) => ({ ...Object.fromEntries(Object.entries(t).slice(-500)), [b.uid]: Date.now() }));
-    const m = await lookup(b).catch(() => null);
+    let m = await lookup(b).catch(() => null);
+    // Nothing for the name as it is: a few tidier guesses ("AtomicHabits", "Author - Title", "Book 3"…),
+    // each still checked against the real title (Audible, then Apple's iTunes, Google, Open Library).
+    for (const g of m?.cover ? [] : nameGuesses(b.title, b.author).slice(0, 3)) {
+      m = await lookup({ uid: `guess:${b.uid}`, title: g }).catch(() => null);
+      if (m?.cover) break;
+    }
     if (m?.cover) found[b.uid] = m.cover;
     // Shown a few at a time, not one redraw per cover.
     if (Object.keys(found).length >= 4) {
@@ -797,29 +828,48 @@ export function watchEndings() {
   });
 }
 
-// ---- ready to play now: popular books already ready on your service --------------------------------
-// Once a day, quietly and slowly (one book every few seconds, paused while you play or search):
-// Audible's best sellers whose copies your service already holds. Tap one and it plays.
+// ---- ready to play now: popular non-fiction already ready on your service -------------------------
+// Once a day, quietly and slowly (one book every few seconds, paused while you play or search).
+// Non-fiction only, woven from four lists (user, 6 Dec): best sellers, popular today, popular of all
+// time, and new & trending — Audible's best-selling pools for a few non-fiction subjects. Only books
+// whose copies your service already holds; tap one and it plays.
 export const readyNow = persisted('briskReadyNow', { at: 0, service: '', books: [] });
+const READY_KIND = 'nonfiction-1';
+const NF_TOPICS = ['biography', 'history', 'business', 'psychology', 'science', 'health'];
+async function nonfictionPicks() {
+  const pools = [];
+  for (const t of NF_TOPICS) pools.push((await audible.pool(t).catch(() => [])).filter(isNonfiction));
+  const all = weave(pools); // best-seller order, subjects taken in turn
+  if (!all.length) return null;
+  const now = Date.now();
+  const recent = (days) => all.filter((b) => b.released && b.released >= now - days * 864e5);
+  const score = (b) => (b.rating || 0) * Math.log10((b.ratings || 0) + 10);
+  const bestSellers = all;
+  const today = recent(548); // the best sellers out in the last 18 months
+  const allTime = all.filter((b) => (b.rating || 0) >= 4.3 && (b.ratings || 0) >= 2000).sort((x, y) => score(y) - score(x));
+  const fresh = recent(180); // new & trending: out in the last 6 months, best-selling first
+  return weave([bestSellers, today, allTime, fresh]);
+}
 let scanning = false;
 export async function findReadyNow({ force = false } = {}) {
   const service = provider();
   const r = readyNow.get();
-  // (A list saved before its copies were kept: found again once, so taps are instant.)
+  const changed = r.service !== service || r.kind !== READY_KIND;
   // Fresh = found today with its copies kept; a short row (a scan cut off or paused) is tried again after an hour.
   const age = Date.now() - r.at;
-  const fresh = r.service === service && r.books.every((b) => b.copies?.length) && (r.books.length >= 4 ? age < 864e5 : age < 36e5);
+  const fresh = !changed && r.books.every((b) => b.copies?.length) && (r.books.length >= 4 ? age < 864e5 : age < 36e5);
   if (scanning || !service || (!force && fresh)) return;
   scanning = true;
   try {
     const have = new Set([...Object.keys(links.get()), ...Object.keys(progress.get())]);
-    const best = await audible.genre('bestsellers').catch(() => null);
-    if (!best) return; // offline / Audible down: keep the list you have, try again next start
-    const list = best.filter((b) => b.title && !have.has(b.uid)).slice(0, 16);
+    const picks = await nonfictionPicks().catch(() => null);
+    if (!picks) return; // offline / Audible down: keep the list you have, try again next start
+    const list = picks.filter((b) => b.title && !have.has(b.uid)).slice(0, 24);
     const found = [];
     // The row you see stays as it is until the new one has at least as many books (or the scan ends),
     // so a rescan never shrinks it to one book and hides it — user, 6 Dec.
     const shown = () => readyNow.get().books.length;
+    const keep = (books) => readyNow.set({ at: Date.now(), service, kind: READY_KIND, books });
     for (const b of list) {
       while (busy.now > 0) await new Promise((res) => setTimeout(res, 3000));
       const copies = await findCopies(b).catch(() => []);
@@ -827,12 +877,12 @@ export async function findReadyNow({ force = false } = {}) {
         // Its ready copies come along, so a tap opens one at once instead of searching again.
         const ready = copies.filter((c) => c.cache?.any).slice(0, 3);
         found.push({ uid: b.uid, source: b.source, title: b.title, author: b.author || '', narrator: b.narrator || '', cover: b.cover || '', duration: b.duration || 0, series: b.series || '', rating: b.rating || 0, ratings: b.ratings || 0, year: b.year || '', copies: ready.length > 1 ? ready : [...ready, ...copies.filter((c) => !c.cache?.any).slice(0, 1)] });
-        if (r.service !== service || found.length >= shown()) readyNow.set({ at: Date.now(), service, books: [...found] });
-        if (found.length >= 8) break;
+        if (changed || found.length >= shown()) keep([...found]);
+        if (found.length >= 10) break;
       }
       await new Promise((res) => setTimeout(res, 2500));
     }
-    if (found.length >= Math.min(2, r.books.length) || r.service !== service) readyNow.set({ at: Date.now(), service, books: found });
+    if (changed || found.length >= Math.min(2, r.books.length)) keep(found);
     else readyNow.set((x) => ({ ...x, at: Date.now() })); // too few found this time: keep the old row
   } finally {
     scanning = false;

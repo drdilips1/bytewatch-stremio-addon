@@ -3,10 +3,12 @@
 // doesn't see it (everything is new then).
 import { persisted } from '../src/lib/store.js';
 
-export const EDITION = 7;
+export const EDITION = 8;
 export const seenEdition = persisted('briskSeenEdition', 0);
 export const NEWS = [
-  '“Ready to play now”: tap a cover and it starts at once. Hold a cover to see its page and rating.',
-  'Your library: tap a book you’re partway through and it carries on; tap one you haven’t started to see its page first.',
-  '“Ready to play now” stays on Home while it refreshes, instead of disappearing.',
+  '“Ready to play now” is non-fiction only: today’s best sellers, all-time favourites, and new and trending books.',
+  'Find cover has a search box you can change, and can also fix a messy book name with the title and author you pick.',
+  'Books with messy file names get their covers found more often.',
+  'Lost the internet? Your book carries on by itself, at the same second, once you’re back online.',
+  'Settings has a Skip intro & credits switch.',
 ]

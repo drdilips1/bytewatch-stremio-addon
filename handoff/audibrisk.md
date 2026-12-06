@@ -319,7 +319,7 @@
   batched — ONE iPhone build per 4–5 Android builds, carrying everything since. "Build" alone = Android
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
-  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 3 (v1.0.27, v1.0.28, v1.0.29).
+  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 4 (v1.0.27–v1.0.30) — ask "Build iPhone too?" now.
 - DONE 6 Dec (committed + pushed, NOT built): book page "About this book" — useBookExtra (screens.jsx)
   fetches missing description / narrator / length / year / series / rating when the page opens
   (au: → audible.details, others → shared meta lookup, one per page, kept for the session); only
@@ -408,7 +408,20 @@
   failure or <2 finds keeps the old row. Unbuilt.
 - DONE 6 Dec (unbuilt): "Skip intro & credits" switch in Settings → Playback (settings.skipCredits, on by
   default, same as the player sheet's switch, now also named so). Playback heading shows on iPhone too.
-- NOTED 6 Dec (user's choice, not built yet — build only when asked): Ready to play now should be
+- DONE 6 Dec (v1.0.30, user "Build 1 to 4" + Skip intro switch):
+  (1) findReadyNow: non-fiction only (logic isNonfiction: Audible category ladders, any fiction
+  category excludes), woven (logic weave) from best sellers / popular today (18 mo) / all time
+  (≥4.3★, ≥2000 ratings) / new & trending (6 mo) of audible.pool for 6 subjects; kind 'nonfiction-1'
+  forces one rescan; up to 10 books. (2) Find cover: editable search box (prefilled with
+  logic nameGuesses for messy names), "Use its title & author too" (on for messy names) → setFix
+  title/author + patchBook if playing. fillCovers tries up to 3 nameGuesses after a miss (still
+  `plausible`-checked). (3) iTunes was ALREADY an automatic source (shared meta lookup order:
+  Audible, Apple audiobook, Google, Open Library, Apple ebook) — the guesses now reach it too.
+  (4) Reliability, Audibrisk-only: watchConnection — offline error → one plain toast; back online →
+  fresh links + same spot by itself. Not done (shared/native, needs a phone): Android saving the
+  native place if the app is killed while the page is asleep; torture tests. NB F3/F4 in the
+  ideas list already existed (catch-up rewind, end-of-chapter sleep fade).
+- (was NOTED) Ready to play now should be
   NON-FICTION ONLY, drawn from: best sellers, popular today, popular all time, new & trending
   (Audible non-fiction lists/categories; mix + dedupe, still only books instant on the service, skip
   yours). Replaces the current all-genre bestsellers source in books.js findReadyNow.

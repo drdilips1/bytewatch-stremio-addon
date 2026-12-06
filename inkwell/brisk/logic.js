@@ -480,3 +480,72 @@ export function tileDetail(p) {
   const m = mins % 60;
   return `${[h && `${h}h`, (m || !h) && `${m}m`].filter(Boolean).join(' ')} left`;
 }
+
+// ---- Ready to play now: non-fiction only (user, 6 Dec) ------------------------------------------
+const FICTION = /fiction|fantasy|myster|thriller|suspense|romance|teen|young adult|children|erotica|horror|poetry|drama|plays|comics|graphic novel|short stor|literature/i;
+const NONFICTION = /biograph|memoir|histor|business|career|science|engineering|health|wellness|fitness|psycholog|self|personal development|relationship|parenting|politic|social science|money|financ|econom|religio|spiritual|philosoph|true crime|education|nature|travel|sport|non-?fiction|technolog|medic|leadership|management|food|cooking|computer|investing|productivity/i;
+/** A book whose Audible categories are all non-fiction (and at least one is known): never a novel. */
+export const isNonfiction = (b) => {
+  const g = (b?.genres || []).filter(Boolean);
+  return g.some((x) => NONFICTION.test(x)) && !g.some((x) => FICTION.test(x));
+};
+/** Several lists woven together (one from each in turn), each book once. */
+export function weave(lists, max = Infinity) {
+  const out = [];
+  const seen = new Set();
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest && out.length < max; i++)
+    for (const l of lists) {
+      const b = l[i];
+      if (b?.uid && !seen.has(b.uid) && out.length < max) seen.add(b.uid), out.push(b);
+    }
+  return out;
+}
+
+// ---- covers for badly named books --------------------------------------------------------------
+/**
+ * Other ways to look a messy name up, best first: "Author - Title" split, glued words split
+ * ("AtomicHabits"), "Book 3" / codes / years dropped, and the title alone. Each guess still has to
+ * match a real book's title (the cover lookup checks), so a wrong cover is never picked.
+ */
+export function nameGuesses(title = '', author = '') {
+  const tidy = (s) =>
+    String(s || '')
+      .replace(/\.(m4b|mp3|m4a|flac|zip|rar)$/i, '')
+      .replace(/[._]+/g, ' ')
+      .replace(/[[({][^\])}]*[\])}]/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  const unglue = (s) => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Za-z])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z])/g, '$1 $2');
+  const unnumber = (s) =>
+    s
+      .replace(/\b(book|bk|vol(ume)?|part|pt|no|episode)\.?\s*\d+\b/gi, ' ')
+      .replace(/#\s*\d+/g, ' ')
+      .replace(/\b(19|20)\d\d\b/g, ' ')
+      .replace(/^\s*\d{1,3}\s*[-–.:]\s*/, ' ')
+      .replace(/\b(unabridged|abridged|audiobook|retail|mp3|m4b|\d{2,3}\s?kbps)\b/gi, ' ')
+      .replace(/\s*[-–:,]\s*$/, '')
+      .replace(/^\s*[-–:,]\s*/, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  const t = unnumber(tidy(title).replace(/\s+[-–—]\s+(book|bk|vol(ume)?|part|pt)\.?\s*\d+\s*$/i, ''));
+  const a = tidy(author).split(',')[0].trim();
+  const out = [];
+  const add = (s) => {
+    const v = unnumber(s);
+    if (v && v.replace(/[^a-z]/gi, '').length >= 3 && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
+  };
+  let halves = t.split(/\s+[-–—]\s+/).filter(Boolean);
+  if (halves.length < 2 && /_|[a-z][A-Z][a-z]/.test(String(title).replace(/-[A-Z]/g, ""))) halves = t.split(/(?<=[a-z])[-–—](?=[A-Z])/).filter(Boolean); // "James Clear-AtomicHabits"
+  if (halves.length >= 2) {
+    // "Author - Title" or "Title - Author": the shorter side (3 words or fewer) is usually the author.
+    const [x, y] = halves.map(unglue);
+    add(`${y} ${x}`);
+    add(x.split(/\s+/).length <= 3 ? y : x);
+  }
+  add(unglue(t) + (a ? ` ${a}` : ''));
+  add(unglue(t));
+  if (a) add(`${t} ${a}`);
+  add(t);
+  return out.filter((g) => g.toLowerCase() !== `${t} ${a}`.trim().toLowerCase());
+}

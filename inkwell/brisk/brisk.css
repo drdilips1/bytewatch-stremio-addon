@@ -320,6 +320,9 @@ button, a, .b-cont, .b-job-text { touch-action: manipulation; -webkit-tap-highli
 .b-rating { margin: 6px 0 0; color: var(--b-gold); font-size: 13.5px; font-weight: 600; }
 .b-mine .b-label { display: block; margin: 6px 0 2px; }
 .b-mine .b-label:last-child { margin-top: 16px; }
+.b-cover-q { display: flex; gap: 8px; margin: 4px 0 8px; }
+.b-cover-q input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--b-line); background: var(--b-card); color: inherit; font: inherit; }
+.b-cover-name { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--b-muted); }
 .b-cover-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .b-cover-pick button { text-align: center; }
 .b-cover-pick .b-cover { border-radius: 10px; }

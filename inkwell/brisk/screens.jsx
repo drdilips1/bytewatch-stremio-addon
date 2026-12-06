@@ -12,7 +12,7 @@ import * as player from '../src/lib/player.js';
 import * as bk from './books.js';
 import { VERSION, checkUpdate, installUpdate, updState, newer, isIphone } from './update.js';
 import { Scene, rollScene, modeChoice, diceAll } from './scenes.jsx';
-import { copyFacts, thumb, placeOf, fmtRating, libraryMatches, sortBooks, reportUrl, listeningLine, makeBackup, readBackup, finishText, awayText, seriesOf, hueOf, nowFirst, tileDetail, tapPlays } from './logic.js';
+import { copyFacts, thumb, placeOf, fmtRating, libraryMatches, sortBooks, reportUrl, listeningLine, makeBackup, readBackup, finishText, awayText, seriesOf, hueOf, nowFirst, tileDetail, tapPlays, nameGuesses, isCodeName } from './logic.js';
 import { summary as listenSummary, finishGuess } from '../src/lib/stats.js';
 import { audible } from '../src/sources/catalogs.js';
 import { bookmarks } from '../src/lib/store.js';
@@ -281,42 +281,70 @@ const setPickCover = (b) => ((pickNow = b), pickSubs.forEach((f) => f(b)));
 function CoverSheet() {
   const [b, setB] = useState(pickNow);
   const [list, setList] = useState(null);
+  const [term, setTerm] = useState('');
+  const [asked, setAsked] = useState('');
+  const [rename, setRename] = useState(true);
   useEffect(() => (pickSubs.add(setB), () => pickSubs.delete(setB)), []);
   const close = () => setPickCover(null);
   useBackClose(!!b, close);
+  // A new book: the search box starts with its tidied name (you can change it and search again).
   useEffect(() => {
-    if (!b) return setList(null);
+    if (!b) return;
+    const plain = `${searchTitle(b.title)} ${String(b.author || '').split(',')[0]}`.trim();
+    const messy = isCodeName(b.title) || /[._[\](){}]|\d{2,}|\s[-–]\s|[a-z][A-Z]/.test(b.title || '');
+    const first = (messy && nameGuesses(b.title, b.author)[0]) || plain;
+    setTerm(first);
+    setAsked(first);
+    // A messy (torrent-style) name takes the picked book's name too; a proper one keeps its own.
+    setRename(messy);
+  }, [b?.uid]);
+  useEffect(() => {
+    if (!b || !asked) return setList(null);
     let alive = true;
     setList(null);
-    const term = `${searchTitle(b.title)} ${String(b.author || '').split(',')[0]}`.trim();
-    searchCovers(term)
+    searchCovers(asked)
       .then((all) => {
         const seen = new Set();
         alive && setList(all.filter((m) => m?.cover && !seen.has(m.cover) && seen.add(m.cover)).slice(0, 18));
       })
       .catch(() => alive && setList([]));
     return () => (alive = false);
-  }, [b?.uid]);
+  }, [b?.uid, asked]);
   if (!b) return null;
-  const keep = (cover) => {
-    setFix(b.uid, { ...(fixFor(b.uid) || {}), cover });
-    toast('Cover changed');
+  const keep = (m) => {
+    const name = rename && m.title ? { title: String(m.title).replace(/\s*[:(].*$/, '').trim() || m.title, author: String(m.author || '').split(',').slice(0, 2).join(',').trim() || b.author || '' } : {};
+    setFix(b.uid, { ...(fixFor(b.uid) || {}), cover: m.cover, ...name });
+    if (name.title && player.getState().book?.uid === b.uid) player.patchBook(b.uid, { title: name.title, author: name.author });
+    toast(name.title ? `Now “${name.title}”` : 'Cover changed');
     close();
   };
   return (
     <div class="b-sheet-bg" onClick={close}>
       <div class="b-sheet" onClick={(e) => e.stopPropagation()}>
         <h3>Cover for {b.title}</h3>
+        <form
+          class="b-cover-q"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAsked(term.trim());
+          }}
+        >
+          <input value={term} onInput={(e) => setTerm(e.currentTarget.value)} placeholder="Title and author" aria-label="Search for a cover" enterkeyhint="search" />
+          <button class="b-pill" type="submit">Search</button>
+        </form>
+        <label class="b-cover-name">
+          <input type="checkbox" checked={rename} onChange={(e) => setRename(e.currentTarget.checked)} /> Use its title &amp; author too
+        </label>
         {list == null ? (
           <p class="b-sheet-sub">
             <span class="b-spin small" /> Looking for covers…
           </p>
         ) : !list.length ? (
-          <p class="b-sheet-sub">No covers found for this title.</p>
+          <p class="b-sheet-sub">No covers found — try fewer words, or the title alone.</p>
         ) : (
           <div class="b-cover-pick">
             {list.map((m) => (
-              <button onClick={() => keep(m.cover)}>
+              <button onClick={() => keep(m)}>
                 <Cover book={{ title: m.title, author: m.author, cover: m.cover }} px={240} />
                 <small>{m.from}</small>
               </button>

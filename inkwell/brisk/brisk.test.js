@@ -407,3 +407,28 @@ describe('library tap', () => {
     expect(tapPlays({ percent: 1, finished: true })).toBe(false);
   });
 });
+
+describe('Ready to play now: non-fiction', () => {
+  it('keeps only books whose categories are all non-fiction', async () => {
+    const { isNonfiction } = await import('./logic.js');
+    expect(isNonfiction({ genres: ['Biographies & Memoirs', 'Celebrities'] })).toBe(true);
+    expect(isNonfiction({ genres: ['History', 'Literature & Fiction', 'Historical Fiction'] })).toBe(false);
+    expect(isNonfiction({ genres: ['Science Fiction & Fantasy'] })).toBe(false);
+    expect(isNonfiction({ genres: [] })).toBe(false);
+  });
+  it('weaves lists, each book once', async () => {
+    const { weave } = await import('./logic.js');
+    expect(weave([[{ uid: 1 }, { uid: 2 }], [{ uid: 2 }, { uid: 3 }], [{ uid: 4 }]]).map((b) => b.uid)).toEqual([1, 2, 4, 3]);
+    expect(weave([[{ uid: 1 }, { uid: 2 }], [{ uid: 3 }]], 2).map((b) => b.uid)).toEqual([1, 3]);
+  });
+});
+
+describe('cover guesses for messy names', () => {
+  it('splits glued words, Author - Title, and drops numbers and years', async () => {
+    const { nameGuesses } = await import('./logic.js');
+    expect(nameGuesses('AtomicHabits')).toEqual(['Atomic Habits']);
+    expect(nameGuesses('James Clear - Atomic Habits')).toEqual(['Atomic Habits James Clear', 'Atomic Habits']);
+    expect(nameGuesses('Sapiens (2015) [Unabridged]', 'Yuval Noah Harari')).toEqual(['Sapiens']);
+    expect(nameGuesses('01 - The Body Keeps the Score - Book 1', 'Bessel van der Kolk')).toEqual(['The Body Keeps the Score']);
+  });
+});
