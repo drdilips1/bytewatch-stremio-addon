@@ -12,7 +12,7 @@ import * as player from '../src/lib/player.js';
 import * as bk from './books.js';
 import { VERSION, checkUpdate, installUpdate, updState, newer, isIphone } from './update.js';
 import { Scene, rollScene, modeChoice, diceAll } from './scenes.jsx';
-import { copyFacts, thumb, placeOf, fmtRating, libraryMatches, sortBooks, reportUrl, listeningLine, makeBackup, readBackup, finishText, awayText, seriesOf, hueOf, nowFirst, tileDetail } from './logic.js';
+import { copyFacts, thumb, placeOf, fmtRating, libraryMatches, sortBooks, reportUrl, listeningLine, makeBackup, readBackup, finishText, awayText, seriesOf, hueOf, nowFirst, tileDetail, tapPlays } from './logic.js';
 import { summary as listenSummary, finishGuess } from '../src/lib/stats.js';
 import { audible } from '../src/sources/catalogs.js';
 import { bookmarks } from '../src/lib/store.js';
@@ -390,6 +390,10 @@ function HoldSheet() {
   );
 }
 
+// Library covers (user, 6 Dec): partway through → keeps playing; not started or finished → its page.
+const openLib = (b) =>
+  tapPlays(progress.get()[b.uid]) || player.getState().book?.uid === b.uid ? playIt(b) : nav.push('book', { book: b });
+
 const playIt = (b) => {
   if (openingNow === b.uid) return;
   // Already the book in the player: straight to it.
@@ -657,8 +661,8 @@ function ReadyNow() {
       </div>
       <div class="b-row">
         {books.map((b) => (
-          // A new book: its page first (details, rating, Play) — user, 6 Dec.
-          <button class="b-row-item" onClick={() => nav.push('book', { book: b })} {...holdProps(b)}>
+          // Ready books start at once (kept copies); hold a cover for its page — user, 6 Dec.
+          <button class="b-row-item" onClick={() => playIt(b)} {...holdProps(b)}>
             <div class="b-tile-art">
               <Cover book={b} px={240} />
               <em class="b-tile-src instant">⚡ Instant</em>
@@ -854,7 +858,7 @@ function YourLibrary({ skip = [] }) {
           ))}
         </div>
       )}
-      <Grid items={shown} list={view.list} onOpen={playIt} empty={bk.provider() ? 'Books in your cloud, your phone folder and the ones you save show here.' : 'Connect a debrid service in Settings to see your cloud.'} />
+      <Grid items={shown} list={view.list} onOpen={openLib} empty={bk.provider() ? 'Books in your cloud, your phone folder and the ones you save show here.' : 'Connect a debrid service in Settings to see your cloud.'} />
     </section>
   );
 }

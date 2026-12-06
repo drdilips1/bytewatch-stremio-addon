@@ -3,11 +3,10 @@
 // doesn't see it (everything is new then).
 import { persisted } from '../src/lib/store.js';
 
-export const EDITION = 6;
+export const EDITION = 7;
 export const seenEdition = persisted('briskSeenEdition', 0);
 export const NEWS = [
-  'Search sits at the top of Home, with the picture below it.',
-  '“Ready to play now” books open their page first — rating, details, Play — and show their stars on the tile.',
-  'Every book page shows what the book is about, who reads it, how long it is and its rating.',
-  'Tap a book you’re listening to and the player opens at once, saying what it’s doing while it gets ready.',
-];
+  '“Ready to play now”: tap a cover and it starts at once. Hold a cover to see its page and rating.',
+  'Your library: tap a book you’re partway through and it carries on; tap one you haven’t started to see its page first.',
+  '“Ready to play now” stays on Home while it refreshes, instead of disappearing.',
+]

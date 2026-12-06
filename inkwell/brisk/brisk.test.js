@@ -397,3 +397,13 @@ describe('Audibrisk Home touches', () => {
     expect(nowFirst(list, null)).toBe(list);
   });
 });
+
+describe('library tap', () => {
+  it('plays on only a book partway through', async () => {
+    const { tapPlays } = await import('./logic.js');
+    expect(tapPlays(undefined)).toBe(false);
+    expect(tapPlays({ percent: 0 })).toBe(false);
+    expect(tapPlays({ percent: 0.4 })).toBe(true);
+    expect(tapPlays({ percent: 1, finished: true })).toBe(false);
+  });
+});

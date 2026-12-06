@@ -319,7 +319,7 @@
   batched — ONE iPhone build per 4–5 Android builds, carrying everything since. "Build" alone = Android
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
-  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 1 (v1.0.27, released 6 Dec).
+  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 2 (v1.0.27, v1.0.28).
 - DONE 6 Dec (committed + pushed, NOT built): book page "About this book" — useBookExtra (screens.jsx)
   fetches missing description / narrator / length / year / series / rating when the page opens
   (au: → audible.details, others → shared meta lookup, one per page, kept for the session); only
@@ -396,6 +396,9 @@
   (Audiohub+ has it, Android); (F6) search your own phone/cloud books first; (F7) small private
   "your listening" card (hours this week, streak) from shared stats; (F8) friendlier network errors
   (Audiohub+ formaterror.js explainNetError).
+- DONE 6 Dec (v1.0.28): taps flipped (user agreed to my split): Ready to play now tap → plays at once
+  (hold → Book page); library tap → playIt only if partway (tapPlays in logic.js), else book page.
+  Continue card + search results still play. EDITION 7.
 - FIXED 6 Dec (after v1.0.27): Ready to play now vanished after a tap. The daily rescan (forced once on
   1.0.27 as old lists had no kept copies) replaced the row with its first find (1 book → hidden) and then
   paused while playing. Now the old row stays until the new one is as long or the scan ends; an Audible

@@ -466,6 +466,9 @@ export function torboxAddress(t, book) {
 }
 
 /** The gold line on a library tile: "6h 10m left", "Finished", or '' (not started / length unknown). */
+/** Library tap: a book you're partway through plays on; one not started (or finished) opens its page. */
+export const tapPlays = (p) => !!p && !p.finished && (Number(p.percent) || 0) > 0.002;
+
 export function tileDetail(p) {
   if (!p) return '';
   if (p.finished) return 'Finished';
