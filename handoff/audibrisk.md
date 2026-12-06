@@ -320,6 +320,10 @@
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
   Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 0.
+- DONE 6 Dec (committed + pushed, NOT built): book page "About this book" — useBookExtra (screens.jsx)
+  fetches missing description / narrator / length / year / series / rating when the page opens
+  (au: → audible.details, others → shared meta lookup, one per page, kept for the session); only
+  fills gaps. Sample: handoff/samples/brisk-book-about.png (faked Audible reply; Audible is blocked here).
 - DONE 6 Dec (committed + pushed, NOT built): Home — search moved ABOVE the greeting + big picture
   (user kept the large scene; samples A/B/C in handoff/samples/brisk-home-*.png were superseded by
   this). Ready-to-play-now tiles open the BOOK PAGE (details, rating, Play) instead of playing, and

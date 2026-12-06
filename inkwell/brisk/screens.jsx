@@ -20,7 +20,7 @@ import { EDITION, NEWS, seenEdition } from './whatsnew.js';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { persisted } from '../src/lib/store.js';
-import { searchCovers, setFix, fixFor } from '../src/lib/meta.js';
+import { searchCovers, setFix, fixFor, lookup as metaLookup } from '../src/lib/meta.js';
 import { searchTitle } from '../src/lib/match.js';
 import * as phone from '../src/sources/local.js';
 import { powerAvailable, powerNow, askPower, openPowerSettings, checkPower } from './power.js';
@@ -859,7 +859,34 @@ function YourLibrary({ skip = [] }) {
   );
 }
 
-export function BookPage({ book, fresh = false }) {
+// What a book page shows that the tapped book may not carry (a "Ready to play now" book, your cloud
+// copy): its description, narrator, length, year, series and rating — fetched when the page opens.
+// Only missing facts are filled in; the book's own title and author stay.
+const EXTRA = ['description', 'narrator', 'duration', 'year', 'series', 'rating', 'ratings'];
+const extras = new Map(); // uid -> facts found (this session)
+function useBookExtra(book) {
+  const [extra, setExtra] = useState(() => extras.get(book.uid) || null);
+  useEffect(() => {
+    if (book.description || extras.has(book.uid) || !book.title) return;
+    let alive = true;
+    const ask = /^au:/.test(book.uid || '') ? audible.details(book) : metaLookup(book);
+    Promise.resolve(ask)
+      .then((d) => {
+        const got = d ? Object.fromEntries(EXTRA.filter((k) => d[k]).map((k) => [k, d[k]])) : {};
+        extras.set(book.uid, got);
+        if (alive) setExtra(got);
+      })
+      .catch(() => {});
+    return () => (alive = false);
+  }, [book.uid]);
+  if (!extra) return book;
+  const out = { ...book };
+  for (const k of EXTRA) if (!out[k] && extra[k]) out[k] = extra[k];
+  return out;
+}
+
+export function BookPage({ book: given, fresh = false }) {
+  const book = useBookExtra(given);
   const [status, setStatus] = useState('');
   const [pct, setPct] = useState(null);
   const [err, setErr] = useState('');
@@ -1047,7 +1074,14 @@ export function BookPage({ book, fresh = false }) {
           Find other copies
         </button>
       )}
-      {book.description && <p class={'b-desc' + (more ? ' open' : '')} onClick={() => setMore(!more)}>{book.description}</p>}
+      {book.description && (
+        <>
+          <h3 class="b-about-h">About this book</h3>
+          <p class={'b-desc' + (more ? ' open' : '')} onClick={() => setMore(!more)}>
+            {book.description}
+          </p>
+        </>
+      )}
     </div>
   );
 }

@@ -8,5 +8,6 @@ export const seenEdition = persisted('briskSeenEdition', 0);
 export const NEWS = [
   'Search sits at the top of Home, with the picture below it.',
   '“Ready to play now” books open their page first — rating, details, Play — and show their stars on the tile.',
+  'Every book page shows what the book is about, who reads it, how long it is and its rating.',
   'Tap a book you’re listening to and the player opens at once, saying what it’s doing while it gets ready.',
 ];
