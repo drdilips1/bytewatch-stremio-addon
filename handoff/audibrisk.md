@@ -406,6 +406,8 @@
   1.0.27 as old lists had no kept copies) replaced the row with its first find (1 book → hidden) and then
   paused while playing. Now the old row stays until the new one is as long or the scan ends; an Audible
   failure or <2 finds keeps the old row. Unbuilt.
+- DONE 6 Dec (unbuilt): "Skip intro & credits" switch in Settings → Playback (settings.skipCredits, on by
+  default, same as the player sheet's switch, now also named so). Playback heading shows on iPhone too.
 - NOTED 6 Dec (user's choice, not built yet — build only when asked): Ready to play now should be
   NON-FICTION ONLY, drawn from: best sellers, popular today, popular all time, new & trending
   (Audible non-fiction lists/categories; mix + dedupe, still only books instant on the service, skip

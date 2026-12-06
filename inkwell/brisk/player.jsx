@@ -390,7 +390,7 @@ function MoreSheet({ s, close, open, onMark }) {
       </div>
       <div class="b-set-row">
         <div>
-          <b>Skip credits</b>
+          <b>Skip intro &amp; credits</b>
           <small>Jumps over chapters named Opening / End Credits or Publisher’s intro</small>
         </div>
         <button class={'b-switch' + (st.skipCredits !== false ? ' on' : '')} role="switch" aria-checked={st.skipCredits !== false} aria-label="Skip credits" onClick={() => settings.patch({ skipCredits: st.skipCredits === false })}>

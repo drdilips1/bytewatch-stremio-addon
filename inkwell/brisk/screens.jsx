@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from '../src/components/icons.jsx';
 import { toast } from '../src/components/common.jsx';
 import { nav, useBackClose } from '../src/lib/nav.js';
-import { useStore, progress, addons } from '../src/lib/store.js';
+import { useStore, progress, addons, settings } from '../src/lib/store.js';
 import { debrid } from '../src/lib/store.js';
 import { downloads, cancelDownload, canDownload } from '../src/lib/downloads.js';
 import { fmtDuration } from '../src/lib/format.js';
@@ -1226,6 +1226,23 @@ function Copies({ copies, provider, onPick, busy, open: opened = false }) {
 }
 
 /** This version, and the newest: check, then download (with its %) and install, in the app. */
+/** Skip the opening / end credits and the publisher's intro (on by default; also in the player's sheet). */
+function SkipCreditsRow() {
+  const st = useStore(settings);
+  const on = st.skipCredits !== false;
+  return (
+    <div class="b-set-row">
+      <div>
+        <b>Skip intro &amp; credits</b>
+        <small>{on ? 'On — chapters named Opening / End Credits or Publisher’s intro are jumped over' : 'Off — every chapter plays, intro and credits included'}</small>
+      </div>
+      <button class={'b-switch' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label="Skip intro and credits" onClick={() => settings.patch({ skipCredits: !on })}>
+        <i />
+      </button>
+    </div>
+  );
+}
+
 /** Keep playing with the screen off: Android's battery setting for Audibrisk (power.js). */
 function PowerRow() {
   const { free } = useStore(powerNow);
@@ -1497,12 +1514,9 @@ function SettingsSheet({ close }) {
             </div>
           </>
         )}
-        {powerAvailable && (
-          <>
-            <h4 class="b-sheet-h">Playback</h4>
-            <PowerRow />
-          </>
-        )}
+        <h4 class="b-sheet-h">Playback</h4>
+        <SkipCreditsRow />
+        {powerAvailable && <PowerRow />}
         <Sources />
         <h4 class="b-sheet-h">About</h4>
         <UpdateRow />
