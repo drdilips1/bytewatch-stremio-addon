@@ -19,6 +19,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InkwellListenPlugin.class);
         registerPlugin(InkwellLocalPlugin.class);
         registerPlugin(InkwellSmbPlugin.class);
+        // Reopened from Recents: Android hands back the intent the app was first opened with,
+        // so a Driving mode / Ask shortcut used once opened again on every later start.
+        Intent first = getIntent();
+        if (first != null && first.getData() != null && (first.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            setIntent(new Intent(first).setData(null).setFlags(first.getFlags()));
+        }
         super.onCreate(savedInstanceState);
         keepAwakeInBackground();
         voice(getIntent());
