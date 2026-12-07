@@ -732,6 +732,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - Built: full test APK #69 (v1.0.69, df8cea1, via test branch + dispatch) — My debrid, covers fix, podcast feed gone.
 - Waiting on the user: test #68 / #69 on the phone; My debrid set-up on the PC (covers, welcome, Bring your books, wording); demo Audiobookshelf server for review; App Store Connect privacy label / support URL / age rating; Supabase SQL re-run; Play Console account + package name; "Build?" for store APK/AAB #2.
 
+## 7 Dec — test APK #74 (v1.0.74)
+- Built from branch `test` = 00547f6f: v1.0.66 + cherry-picks only: podcasts gone-feed, Free classics 27 languages, Book page compact Your copies, Book/File switch visible on light themes, Stats All time without skips, player tall covers whole + Dynamic colour accents (pastel on Paper & Ink; Android keeps coverWhole via InkwellLocalPlugin _whole.jpg). `test` was force-replaced (user OK); My debrid + store edition stay on `work` only.
+- Next: user tests #74 → "Release" = push THIS selection (test, 00547f6f) to main, not work. What's new needs a card for these first.
+
 ## RELEASED 2 Dec
 - AudioYam **v1.0.66** public (main = work = de932d1): Android release + in-app update, web app, iPhone **ios-25** (AltStore). Everything since v1.0.56: battery / screen-off fixes, light look by default (Animations / Glass blur / Shadows switches), Audiohub+ port, ebooks (read along, pages, big EPUB), WebDAV / Dropbox / SMB, unpack, Your files + offline Home, square phone covers, AudiobookBay phone fallback (config/abb.json), screen-off network log, What's new EDITION dec-2026-release.
 - Posts written for the user: r/Audiohubapp release post + pinned "Start here" (with addon links and AI step), r/RealDebrid post (no addon links; points to r/Audiohubapp).
