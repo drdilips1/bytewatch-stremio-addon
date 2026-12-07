@@ -36,6 +36,17 @@ export function loadImage(url) {
   return p;
 }
 
+/** Any picture as a data URL fetched natively (no CORS), for reading its colours. */
+export function imageData(url) {
+  if (!native || !/^https?:/i.test(url || '')) return Promise.resolve('');
+  return CapacitorHttp.get({ url, responseType: 'blob', connectTimeout: 15000, readTimeout: 20000 }).then((res) => {
+    if (res.status >= 400 || !res.data) return '';
+    const h = res.headers || {};
+    const type = h['Content-Type'] || h['content-type'] || 'image/jpeg';
+    return typeof res.data === 'string' && res.data.startsWith('data:') ? res.data : `data:${type.split(';')[0]};base64,${res.data}`;
+  });
+}
+
 export function useImage(url) {
   const [src, setSrc] = useState(needsProxy(url) ? null : url);
   const [failed, setFailed] = useState(false);

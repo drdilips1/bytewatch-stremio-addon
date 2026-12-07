@@ -3,7 +3,7 @@ import { BgImage } from './bg-image.jsx';
 import { chapterName } from '../lib/chaptername.js';
 import { barModes, pickMode, barView } from '../lib/barview.js';
 import { wallpaperUrl, useCustomWallpaper } from '../lib/wallpaper.js';
-import { loadImage } from '../lib/image.js';
+import { loadImage, imageData } from '../lib/image.js';
 import { CatchUp } from './catchup.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as player from '../lib/player.js';
@@ -73,7 +73,7 @@ export function useCoverColor(book) {
     let alive = true;
     loadImage(book.cover)
       .catch(() => '')
-      .then((src) => coverColor(src, book.title))
+      .then((src) => coverColor(src, book.title, () => imageData(book.cover)))
       .then((col) => alive && setC(col));
     return () => (alive = false);
   }, [book?.cover, st.dynamicColor]);

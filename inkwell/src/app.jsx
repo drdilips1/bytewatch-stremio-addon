@@ -129,6 +129,11 @@ export function App() {
   visited.current.add(route.tab);
 
   useEffect(() => nav.subscribe(setRoute), []);
+  // Dec 2026: colours come from the book's cover — Dynamic colour turned on once for
+  // everyone (it was off on some phones, so pages took the theme colour). Can be turned off again.
+  useEffect(() => {
+    if (!settings.get().coverColour2) settings.patch({ dynamicColor: true, coverColour2: true });
+  }, []);
   useEffect(() => {
     // Hand new cloud audiobooks to the home server, if that's switched on.
     const go = () => qbit.autoForward().then((msg) => msg && toast(msg));
