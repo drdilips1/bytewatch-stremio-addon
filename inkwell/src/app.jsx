@@ -28,7 +28,7 @@ import { Icon } from './components/icons.jsx';
 import { Toaster, Guard } from './components/common.jsx';
 import { StoryShotsSheet } from './components/ss-sheet.jsx';
 import { UpdatePrompt } from './components/update.jsx';
-import { MiniPlayer, FullPlayer, usePlayerBasics } from './components/player-ui.jsx';
+import { MiniPlayer, FullPlayer, usePlayerBasics, PageGlow } from './components/player-ui.jsx';
 import * as player from './lib/player.js';
 import { logError } from './lib/report.js';
 import { Home } from './screens/Home.jsx';
@@ -207,6 +207,7 @@ export function App() {
         <span />
         <span />
       </div>
+      <PageGlow />
       <PullToRefresh onRefresh={refresh} enabled={!route.overlay && (!top || top.name === 'shelf' || top.name === 'book' || top.name === 'browse')} />
       {[...visited.current].map((k) => {
         const Root = ROOTS[k];

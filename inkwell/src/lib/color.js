@@ -5,7 +5,7 @@ const memo = new Map();
 // Extract a vivid average colour from a cover image. Falls back to a title-derived hue
 // when the image can't be read (no CORS, missing cover, ...).
 export function coverColor(src, seed = '') {
-  const fallback = `hsl(${hashHue(seed || src || '')} 70% 55%)`;
+  const fallback = `hsl(${hashHue(seed || src || '')} 78% 48%)`;
   if (!src) return Promise.resolve(fallback);
   if (memo.has(src)) return memo.get(src);
   const p = new Promise((resolve) => {
@@ -55,7 +55,8 @@ function vivid(r, g, b) {
     else h = (r - g) / d + 4;
   }
   h = Math.round(h * 60 + 360) % 360;
-  s = Math.min(1, Math.max(0.45, s * 1.4));
-  const L = Math.min(0.62, Math.max(0.45, l));
+  // Rich and bright, not washed out: a grey-ish cover still gives a deep, saturated colour.
+  s = Math.min(1, Math.max(0.62, s * 1.6));
+  const L = Math.min(0.56, Math.max(0.4, l));
   return `hsl(${h} ${Math.round(s * 100)}% ${Math.round(L * 100)}%)`;
 }

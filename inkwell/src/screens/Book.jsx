@@ -69,6 +69,7 @@ import { sourceAddons } from "../sources/sourceaddons.js";
 import * as player from "../lib/player.js";
 import { sameWork } from "../lib/works.js";
 import { usePlayerBasics, useCoverColor } from "../components/player-ui.jsx";
+import { pageGlow } from "../lib/glow.js";
 import { RelatedRows } from "../components/related.jsx";
 import { openExternal } from "../sources/summaries.js";
 import { useStoryShots, chooseStoryShots } from "../sources/storyshots.js";
@@ -124,6 +125,11 @@ export function Book({ book: initial }) {
   const narrator = book.narrator || facts.narrator;
   const [filesOpen, setFilesOpen] = useState(false);
   const color = useCoverColor(book);
+  // The cover's colour glows behind the whole page while it's open.
+  useEffect(() => {
+    pageGlow.set(color);
+    return () => pageGlow.set(null);
+  }, [color]);
   const isCurrent = ps.book?.uid === book.uid;
   // Another copy of this book playing (TorBox while you look at the Audible page): the big
   // button is Pause / Play for it, not "Resume" (user, 29 Nov).
