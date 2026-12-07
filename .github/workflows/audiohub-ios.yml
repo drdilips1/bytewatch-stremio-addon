@@ -1,5 +1,5 @@
 name: Audiohub iPhone app
-# Last started by a push on 3 Dec (Audiohub+ build: Podcasts redesign + AudioYam ports).
+# Last started by a push on 7 Dec (Audiohub+ build: rich colour glow + AudioYam ports C–G).
 
 # Unsigned iPhone app (.ipa) for sideloading with AltStore (signed with a free Apple ID on the
 # Mac, renewed every 7 days). Same screens as the Android app; the iOS project is generated
