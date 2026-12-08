@@ -25,7 +25,7 @@ Branch: **`claude/paper2audio-unlimited-u69i8w`** (develop and push here; backup
 
 | User says | Do |
 |---|---|
-| **"Build"** (or "Build now") | Android Paper to Audio: bump `versionCode`/`versionName` at the top of `paper2audio/android/app/build.gradle.kts` (next: **47 / 6.9.18**), commit (no `[skip ci]` on this last commit), push once. CI "Paper2Audio Android APK" publishes `Paper2Audio.apk` to the release **paper2audio-apk** (in-app updater reads `version.json`). |
+| **"Build"** (or "Build now") | Android Paper to Audio: bump `versionCode`/`versionName` at the top of `paper2audio/android/app/build.gradle.kts` (next: **48 / 6.9.19**), commit (no `[skip ci]` on this last commit), push once. CI "Paper2Audio Android APK" publishes `Paper2Audio.apk` to the release **paper2audio-apk** (in-app updater reads `version.json`). |
 | **"Build iOS"** (or "Build now iOS") | iPhone app: last commit with **`[ios-only]`** (no `[skip ci]`), push once; counts as the day's build. CI "Paper2Audio iPhone app" (macOS) builds `PaperToAudio.ipa` to the release **paper2audio-ios** (+ `altstore.json`); the Android build skips `[ios-only]` pushes. |
 | (Narrato) | See the Narrato notes – it's built from `claude/narrato-stable`, not here. |
 
@@ -79,7 +79,7 @@ word errors 6.1% → 3.9%, repeated/extra words 60 → 15, problem lines 74 → 
 - Voices: Supertonic (light), Kokoro (int8 pack, 132 MB), copied "real readers" (Pocket TTS, 30 built-in: the
   20 Narrato readers + Luna, Bria, Carter, Declan, Elliot, Felix, Grant, Hugo, Ian, James), Microsoft online
   voices, phone voices. Engine settings in `LocalTts.kt`; readers' seeds/pauses in `MyVoices.kt`.
-- Last built: 6.9.17 (46): Script to audio (Library → Add: paste a script up to 20 min, Listen or Download). 6.9.16 (45): voice sample as one flowing sentence (no garbled "Hello"/stray sound before "Choose"), best-take samples read like a book. 6.9.15 (44): battery fix (fewer screen-off wake-ups, from Narrato 1.9.28), 6.9.14's skipped first sentences fixed, per-voice treble match, emotional dialogue. 6.9.14 (43): natural voice speeds, theme name, copied-voice quality update. Main line also has: addons (OPDS + Inkwell-format, direct links only), R8,
+- Last built: 6.9.18 (47): Save as an audio file in the ⋮ menu; saved files follow the chosen speed; 0.6-0.9× on the speed button; "You are tired, you are tired" fix (short echoed opening clause read in two parts). 6.9.17 (46): Script to audio (Library → Add: paste a script up to 20 min, Listen or Download). 6.9.16 (45): voice sample as one flowing sentence (no garbled "Hello"/stray sound before "Choose"), best-take samples read like a book. 6.9.15 (44): battery fix (fewer screen-off wake-ups, from Narrato 1.9.28), 6.9.14's skipped first sentences fixed, per-voice treble match, emotional dialogue. 6.9.14 (43): natural voice speeds, theme name, copied-voice quality update. Main line also has: addons (OPDS + Inkwell-format, direct links only), R8,
   PowerWise charging job, next-book preparing, light voices first.
 - Compile check (needs an Android SDK): `cd paper2audio/android && ./gradlew -q --no-daemon compileLiteDebugKotlin compileFullDebugKotlin`.
 - Reader web bundle: `paper2audio/reader-web` (`npx vite build` → `android/app/src/main/assets/reader`, committed).
