@@ -3,6 +3,7 @@
 Ideas from the user and open follow-ups. Newest first; move items to the handoff notes when done.
 
 ## Done, waiting for "Build"
+- Speed button: 0.6, 0.7, 0.8, 0.9× added. Saved audio files follow the chosen speed (copied voices and Supertonic were saved at the voice's own pace whatever the setting).
 - "Save as an audio file" also in the player's ⋮ menu (was only under Voice & options → Download); hint text says Downloads, not Music.
 
 ## Done

@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 class PlayerActivity : Activity() {
     private companion object {
         const val MIN_SPEED = 0.5f
-        val SPEEDS = floatArrayOf(0.75f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f)
+        val SPEEDS = floatArrayOf(0.6f, 0.7f, 0.75f, 0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f)
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)

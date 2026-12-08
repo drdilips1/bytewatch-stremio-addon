@@ -223,7 +223,16 @@ object Exporter {
                         } else {
                             val pcm = withContext(Dispatchers.Default) { AudioDecode.load(file) }
                             val w = writer ?: AacWriter(out.pfd.fileDescriptor, pcm.sampleRate, 1).also { writer = it }
-                            val samples = if (pcm.sampleRate == w.sampleRate) pcm.samples else AudioStream.resample(pcm.samples, pcm.sampleRate, w.sampleRate)
+                            val resampled = if (pcm.sampleRate == w.sampleRate) pcm.samples else AudioStream.resample(pcm.samples, pcm.sampleRate, w.sampleRate)
+                            // The file at the pace the listener hears: copied voices (and Supertonic) are made at
+                            // their own pace and the player speeds or slows them; the file did not follow the
+                            // speed setting (0.8x played slower but saved at the voice's own pace).
+                            val boost = Renderer.playbackBoost(plan[done].second, speed)
+                            val samples = if (kotlin.math.abs(boost - 1f) < 0.01f) resampled else withContext(Dispatchers.Default) {
+                                val x = FloatArray(resampled.size) { resampled[it] / 32768f }
+                                val y = Emotion.wsola(x, boost, w.sampleRate)
+                                ShortArray(y.size) { (y[it].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
+                            }
                             w.writePcm(toBytes(samples), samples.size * 2)
                             w.writePcm(toBytes(pause), pause.size * 2)
                             bytesOut = partBytes + w.bytesWritten
