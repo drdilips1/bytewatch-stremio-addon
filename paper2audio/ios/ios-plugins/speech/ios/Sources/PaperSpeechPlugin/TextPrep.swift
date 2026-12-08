@@ -180,17 +180,29 @@ enum TextPrep {
         return Set(starts).count != starts.count
     }
 
+    /// A short opening clause (3 words or fewer) whose next clause starts with the same word ("You are tired,
+    /// you have…"): read as the opening, then the rest (the copies said the opening twice). Android's echoStart.
+    static func echoStart(_ sentence: String) -> [String]? {
+        let clauses = sentence.trimmingCharacters(in: .whitespaces).components(separatedBy: ", ")
+        if clauses.count < 2 { return nil }
+        let a = words(clauses[0]), b = words(clauses[1])
+        guard let a0 = a.first, let b0 = b.first, a.count <= 3, a0 == b0 else { return nil }
+        return [clauses[0] + ",", clauses.dropFirst().joined(separator: ", ")]
+    }
+
     /// The parts a line is read in: a sentence that repeats a phrase within itself is cut after its commas; other
     /// sentences stay whole and together (Android's CloneCheck.parts).
     static func parts(_ text: String) -> [String] {
         let sentences = text.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: "(?<=[.!?])\\s+", with: "\u{1}", options: .regularExpression)
             .split(separator: "\u{1}").map(String.init).filter { !$0.isEmpty }
-        if !sentences.contains(where: repeatsPhrase) { return [text] }
+        if !sentences.contains(where: { repeatsPhrase($0) || echoStart($0) != nil }) { return [text] }
         var out: [String] = [], keep: [String] = []
         for s in sentences {
-            if !repeatsPhrase(s) { keep.append(s); continue }
+            let echo = echoStart(s)
+            if !repeatsPhrase(s) && echo == nil { keep.append(s); continue }
             if !keep.isEmpty { out.append(keep.joined(separator: " ")); keep = [] }
+            if let echo = echo, !repeatsPhrase(s) { out += echo; continue }
             var ps: [String] = []
             let pieces = s.components(separatedBy: ", ").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             for (i, p0) in pieces.enumerated() {

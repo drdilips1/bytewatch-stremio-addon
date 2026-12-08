@@ -129,7 +129,8 @@ object Renderer {
             // voices' samples used whole again and only true repeats split (6.9.14 skipped short first sentences); c10: dull
             // copies' treble matched to the real voice (Brightness).
             // c11: dialogue said in a mood is shaped (Emotion).
-            v.voiceId.startsWith(Speaker.CLONE) -> (if (BuildConfig.LITE) "c8|" else "c11|") + (MyVoices.seedOf(v.voiceId.removePrefix(Speaker.CLONE)).takeIf { it > 0 }?.let { "s$it|" } ?: "") +
+            // c12: a short opening clause echoed by the next ("You are tired, you have…") is read in two parts.
+            v.voiceId.startsWith(Speaker.CLONE) -> (if (BuildConfig.LITE) "c8|" else "c12|") + (MyVoices.seedOf(v.voiceId.removePrefix(Speaker.CLONE)).takeIf { it > 0 }?.let { "s$it|" } ?: "") +
                 (if (MyVoices.leadInOf(v.voiceId.removePrefix(Speaker.CLONE))) "" else "nl|")
             v.voiceId.startsWith(Speaker.KOKORO) -> "s1|"
             else -> ""

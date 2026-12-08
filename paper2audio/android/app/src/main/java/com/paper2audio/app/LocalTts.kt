@@ -446,18 +446,34 @@ object CloneCheck {
     }
 
     /**
+     * A sentence opening with a short clause (three words or fewer) whose next clause starts with the same word
+     * ("You are tired, you have no new information, …"): the copies often said the opening twice ("You are
+     * tired, you are tired"; 3 of 20 readers). Read as the opening, then the rest: 0 of 20. Null for others.
+     */
+    internal fun echoStart(sentence: String): List<String>? {
+        val clauses = sentence.trim().split(Regex("""(?<=,)\s+"""))
+        if (clauses.size < 2) return null
+        val a = WORD.findAll(clauses[0]).map { it.value.lowercase() }.toList()
+        val b = WORD.findAll(clauses[1]).map { it.value.lowercase() }.toList()
+        if (a.isEmpty() || b.isEmpty() || a.size > 3 || a[0] != b[0]) return null
+        return listOf(clauses[0], clauses.drop(1).joinToString(" "))
+    }
+
+    /**
      * The parts a line is read in: a sentence that repeats a phrase within itself is cut after its commas (a part
      * of one word joined to the next); other sentences stay whole and together. Repeats across sentences
      * ("…shooting stars. … Shooting stars down in Kent") don't count: cutting those garbled the line.
      */
     fun parts(text: String): List<String> {
         val sentences = text.trim().split(Regex("""(?<=[.!?])\s+""")).filter { it.isNotBlank() }
-        if (sentences.none { repeatsPhrase(it) }) return listOf(text)
+        if (sentences.none { repeatsPhrase(it) || echoStart(it) != null }) return listOf(text)
         val out = ArrayList<String>()
         val keep = ArrayList<String>()
         for (s in sentences) {
-            if (!repeatsPhrase(s)) { keep += s; continue }
+            val echo = echoStart(s)
+            if (!repeatsPhrase(s) && echo == null) { keep += s; continue }
             if (keep.isNotEmpty()) { out += keep.joinToString(" "); keep.clear() }
+            if (echo != null && !repeatsPhrase(s)) { out += echo; continue }
             val ps = ArrayList<String>()
             for (p in s.split(Regex("""(?<=,)\s+""")).map { it.trim() }.filter { it.isNotEmpty() }) {
                 if (ps.isNotEmpty() && WORD.findAll(ps.last()).count() < 2) ps[ps.lastIndex] = ps.last() + " " + p else ps += p
