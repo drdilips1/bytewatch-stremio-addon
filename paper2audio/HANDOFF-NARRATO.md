@@ -277,3 +277,18 @@ is set from its binary. Check Apple's verdict any time with a push whose message
   (main `docs/privacy.html` + gh-pages, not done yet) → production staged 20% → 100% → listing: keep medical, add "No ads".
 - iPhone: build 15 (3 Dec, reader fixes + swipe-back) submitted for external Beta App Review; voice-pace fix (4 Dec) not
   in any iPhone build yet (run 16 cancelled: no Mac runner).
+
+## 6–8 Dec 2026: 1.9.32 live on Play, iPhone public beta
+- **1.9.32 (code 42) is in production on Google Play (100%)**, published 6 Dec. No ads. User's battery test (fresh
+  install, new book, voice made live, screen off): 13.4% in 1 h 8 min, about **12%/h** (1.9.27 was 17%/h); wake-ups 0.
+- Play Console: Advertising ID **No**, Ads **No**, Data safety **no data collected**. "No" was refused until the old
+  **Closed testing – Alpha** track (1.9.18, code 28, with AdMob) was **paused**: every active track counts.
+- Store name **"Narrato: Read Aloud PDF Books"** (30-character limit; an earlier 31-character suggestion lost
+  "Narrato"). New short and full description (no "doctor" wording). Before: 31 visitors, >60% conversion.
+- Privacy policy (gh-pages `privacy.html`, 7 Dec): Advertising and Remove-ads sections replaced by "No ads, no tracking".
+- Play warning: **DEX code optimization below threshold (obfuscation 0%)**, fix by **Feb 2027**: enable R8 for lite
+  in 1.9.33 and test (keep rules for sherpa-onnx JNI and the WebView bridge).
+- **Next Android build: versionCode 43, versionName 1.9.33.**
+- iPhone: external group NARRATO PUBLIC approved by Beta App Review (8 Dec). **Build 17** (6 Dec, `530cd0c1`) VALID,
+  has the voice-pace fix. Public link to be shared once enabled.
+- Reels: one 38 s reel with the iPhone-beta ending (`marketing/reel/`); the 5-reel plan is on hold.
