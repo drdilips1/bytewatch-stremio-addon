@@ -13,6 +13,8 @@ workflows:
     integrations:
       app_store_connect: CODEMAGIC
     environment:
+      groups:
+        - audiohub_signing
       node: 22
       xcode: latest
       vars:
@@ -20,6 +22,7 @@ workflows:
     scripts:
       - name: Install
         script: |
+          set -e
           npm ci
           CORE=$(node -p "require('@capacitor/core/package.json').version")
           # iPhone-only plugin (live transcript via Apple speech recognition). Listed as a
@@ -43,11 +46,13 @@ workflows:
 
       - name: Build the screens
         script: |
+          set -e
           export VITE_APP_VERSION=ios-cm-$BUILD_NUMBER
           npx vite build
 
       - name: Generate the iOS project
         script: |
+          set -e
           npx cap add ios
           npx cap sync ios
           ls ios/App
@@ -56,6 +61,7 @@ workflows:
 
       - name: Icon, splash and permissions
         script: |
+          set -e
           A=ios/App/App/Assets.xcassets
           icon=$(ls $A/AppIcon.appiconset/*.png | head -1)
           # No transparency: App Store Connect refuses an icon with an alpha channel (via JPEG drops it).
@@ -92,6 +98,7 @@ workflows:
 
       - name: Privacy manifest
         script: |
+          set -e
           ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document --user-install
           cp ios-store/PrivacyInfo.xcprivacy ios/App/App/PrivacyInfo.xcprivacy
           ruby ios-store/add-privacy.rb ios/App/App.xcodeproj
@@ -112,48 +119,40 @@ workflows:
           fi
           true
 
-      - name: Archive and upload to TestFlight
+      - name: Signing (certificate and profiles from App Store Connect)
         script: |
-          # The team's App Store Connect integration (Codemagic sets APP_STORE_CONNECT_*), else the "appstore" group.
-          export TEAM="${APPLE_TEAM_ID:-4237333LB9}"
-          export KEY_ID="${APP_STORE_CONNECT_KEY_IDENTIFIER:-$ASC_KEY_ID}"
-          export ISSUER="${APP_STORE_CONNECT_ISSUER_ID:-$ASC_ISSUER_ID}"
-          export KEY_P8="${APP_STORE_CONNECT_PRIVATE_KEY:-$ASC_KEY_P8}"
-          export RUN=$((5000 + BUILD_NUMBER))
-          cd ios/App
-          for v in TEAM KEY_ID ISSUER KEY_P8; do
-            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8)"; exit 1; fi
-          done
-          KEY="$CM_BUILD_DIR/../AuthKey_$KEY_ID.p8"
-          printf '%s\n' "$KEY_P8" > "$KEY"
-          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
-          if [ -d App.xcworkspace ]; then SRC=(-workspace App.xcworkspace); else SRC=(-project App.xcodeproj); fi
-          archive() {
-            rm -rf build/App.xcarchive
-            xcodebuild -quiet "${SRC[@]}" -scheme App -configuration Release -destination 'generic/platform=iOS' \
-              -archivePath "$PWD/build/App.xcarchive" "${AUTH[@]}" \
-              DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
-              MARKETING_VERSION="1.0.$RUN" CURRENT_PROJECT_VERSION="$RUN" archive
-          }
-          if ! archive; then
-            [ -d QuoteWidget ] || exit 1
-            echo "::warning::TestFlight: quote widget left out (it didn't sign) — archiving without it"
-            cp "$CM_BUILD_DIR/../project.pbxproj.nowidget" App.xcodeproj/project.pbxproj
-            rm -rf QuoteWidget App/App.entitlements
-            archive
+          set -e
+          # Same as the Dipash workflow: Codemagic's tools fetch (or create) the App Store
+          # certificate and profiles through the CODEMAGIC integration. The certificate's private
+          # key is the CERTIFICATE_PRIVATE_KEY secret in the audiohub_signing group (Codemagic only).
+          keychain initialize
+          app-store-connect fetch-signing-files app.inkwell.books --type IOS_APP_STORE --create
+          if [ -d ios/App/QuoteWidget ]; then
+            if ! app-store-connect fetch-signing-files app.inkwell.books.QuoteWidget --type IOS_APP_STORE --create; then
+              echo "Quote widget left out (no App Store profile for it)"
+              cp "$CM_BUILD_DIR/../project.pbxproj.nowidget" ios/App/App.xcodeproj/project.pbxproj
+              rm -rf ios/App/QuoteWidget ios/App/App/App.entitlements
+            fi
           fi
-          cat > ExportOptions.plist <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$PWD/build/App.xcarchive" -exportOptionsPlist ExportOptions.plist \
-            -exportPath "$PWD/build/export" "${AUTH[@]}"
-          rm -f "$KEY"
-          echo "Uploaded build $RUN (1.0.$RUN) — it appears in App Store Connect → TestFlight after processing."
+          keychain add-certificates
+          cd ios/App
+          xcode-project use-profiles --project App.xcodeproj
+
+      - name: Build the .ipa
+        script: |
+          set -e
+          RUN=$((5000 + BUILD_NUMBER))
+          cd ios/App
+          sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = 1.0.$RUN;/g; s/CURRENT_PROJECT_VERSION = [^;]+;/CURRENT_PROJECT_VERSION = $RUN;/g" App.xcodeproj/project.pbxproj
+          if [ -d App.xcworkspace ]; then SRC=(--workspace App.xcworkspace); else SRC=(--project App.xcodeproj); fi
+          xcode-project build-ipa "${SRC[@]}" --scheme App
+          mkdir -p /tmp/audiohub-ipa
+          cp build/ios/ipa/*.ipa /tmp/audiohub-ipa/
+          echo "Built 1.0.$RUN (build $RUN); Codemagic uploads it to TestFlight next (Publishing)."
+    artifacts:
+      - /tmp/audiohub-ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
