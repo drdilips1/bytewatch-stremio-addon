@@ -32,11 +32,14 @@ const FAST = { fast: true };
  * replaced, and old ones dropped by themselves (e.g. the old EXTto and RuTracker sources give way to
  * the public AudiobookBay and Knaben at sources.booksources.workers.dev after an update).
  */
+const DEEP_ID = 'inkandecho-v2-bestsearch-audiobook';
 export function installSources(list = addons.get()) {
   try {
-    // Deep Search set for the service you connected (Real-Debrid or TorBox).
-    const mine = { ...bundle, addons: bundle.addons.map((m) => deepSearchFor(m, provider())) };
-    const next = syncSources(list, mine);
+    // Deep Search is no longer built in (10 Dec: public builds come with AudiobookBay and Knaben only);
+    // an install that has it keeps it, still set for the service you connected (Real-Debrid or TorBox).
+    const kept = list.map((a) => (a?.manifest?.id === DEEP_ID && !a.url ? { ...a, manifest: deepSearchFor(a.manifest, provider()) } : a));
+    const next = syncSources(kept, bundle);
+    if (next === kept && kept.some((a, i) => a !== list[i])) return addons.set(kept);
     if (next !== list) addons.set(next);
   } catch {}
 }

@@ -52,6 +52,8 @@ const BUILTIN_JSON = {
 // Small text changes in shared files that stay in (the code works the same without these).
 const EDITS = {
   [src('sources/sourceaddons.js')]: [
+    // Audiohub's Ink & Echo suggestions (they carry a client id): not in Audibrisk's public builds.
+    [/\n\s*\['Ink & Echo (Audiobooks|Ebooks)'[^\n]*/g, ''],
     [/https:\/\/api\.audiohubapp\.com\/addons\//g, `${PUBLIC}/addons/`],
     [/'mobilism'/g, "'x-m'"],
     [/'annas'/g, "'x-a'"],
