@@ -28,7 +28,7 @@ import { Icon } from './components/icons.jsx';
 import { Toaster, Guard } from './components/common.jsx';
 import { StoryShotsSheet } from './components/ss-sheet.jsx';
 import { UpdatePrompt } from './components/update.jsx';
-import { MiniPlayer, FullPlayer, usePlayerBasics } from './components/player-ui.jsx';
+import { MiniPlayer, FullPlayer, usePlayerBasics, PageGlow } from './components/player-ui.jsx';
 import * as player from './lib/player.js';
 import { logError } from './lib/report.js';
 import { Home } from './screens/Home.jsx';
@@ -129,6 +129,11 @@ export function App() {
   visited.current.add(route.tab);
 
   useEffect(() => nav.subscribe(setRoute), []);
+  // Dec 2026: colours come from the book's cover — Dynamic colour turned on once for
+  // everyone (it was off on some phones, so pages took the theme colour). Can be turned off again.
+  useEffect(() => {
+    if (!settings.get().coverColour2) settings.patch({ dynamicColor: true, coverColour2: true });
+  }, []);
   useEffect(() => {
     // Hand new cloud audiobooks to the home server, if that's switched on.
     const go = () => qbit.autoForward().then((msg) => msg && toast(msg));
@@ -207,6 +212,7 @@ export function App() {
         <span />
         <span />
       </div>
+      <PageGlow />
       <PullToRefresh onRefresh={refresh} enabled={!route.overlay && (!top || top.name === 'shelf' || top.name === 'book' || top.name === 'browse')} />
       {[...visited.current].map((k) => {
         const Root = ROOTS[k];

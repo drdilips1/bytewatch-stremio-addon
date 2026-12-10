@@ -3,7 +3,7 @@ import { BgImage } from './bg-image.jsx';
 import { chapterName } from '../lib/chaptername.js';
 import { barModes, pickMode, barView } from '../lib/barview.js';
 import { wallpaperUrl, useCustomWallpaper } from '../lib/wallpaper.js';
-import { loadImage } from '../lib/image.js';
+import { loadImage, imageData } from '../lib/image.js';
 import { CatchUp } from './catchup.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as player from '../lib/player.js';
@@ -15,6 +15,7 @@ import { PlayPauseIcon } from './motion-icons.jsx';
 import { ripple, squash } from '../lib/motion.js';
 import { fmtTime } from '../lib/format.js';
 import { coverColor } from '../lib/color.js';
+import { pageGlow } from '../lib/glow.js';
 import { nav, useBackClose } from '../lib/nav.js';
 import { bookmarks, settings, useStore } from '../lib/store.js';
 import { metaFixes, fixFor } from '../lib/meta.js';
@@ -72,11 +73,22 @@ export function useCoverColor(book) {
     let alive = true;
     loadImage(book.cover)
       .catch(() => '')
-      .then((src) => coverColor(src, book.title))
+      .then((src) => coverColor(src, book.title, () => imageData(book.cover)))
       .then((col) => alive && setC(col));
     return () => (alive = false);
   }, [book?.cover, st.dynamicColor]);
   return c;
+}
+
+/** A deep, bright glow behind the whole page in the colour of what's on it (layout untouched). */
+export function PageGlow() {
+  const st = useStore(settings);
+  const pageCol = useStore(pageGlow);
+  const basics = usePlayerBasics();
+  const playing = basics.book ? player.getState().book : null;
+  const playCol = useCoverColor(pageCol ? null : playing);
+  const col = st.dynamicColor ? pageCol || playCol : null;
+  return <div class={'page-glow' + (col ? ' on' : '')} aria-hidden="true" style={col ? { '--glow': col } : null} />;
 }
 
 const prepPct = (st) => Math.max(0, Math.min(100, Math.round((st.progress || 0) * 100)));

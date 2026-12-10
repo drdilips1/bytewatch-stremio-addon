@@ -14414,3 +14414,78 @@ html[data-motion='off'] *::after {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Light themes: the Book / Chapter / File switch and the line under the bar were white on cream —
+   "File" was all but invisible, so nobody found it (r/Audiohubapp, 6 Dec: "make the bar just the
+   current volume" — that's File). Theme colours instead, in every light theme. */
+:root[data-mode='light'] .full-player:not(.night) .fp-barmode { background: color-mix(in srgb, var(--text) 7%, transparent); }
+:root[data-mode='light'] .full-player:not(.night) .fp-barmode button { color: var(--muted); }
+:root[data-mode='light'] .full-player:not(.night) .fp-barmode button.on { color: var(--text); background: color-mix(in srgb, var(--accent) 26%, transparent); }
+:root[data-mode='light'] .full-player:not(.night) .fp-under { color: var(--muted); }
+
+/* Podcast whose feed is gone: what happened, and the show found again. */
+.feed-gone p { margin: 0 0 8px; }
+.feed-gone .link-btn { margin-top: 10px; }
+
+/* Your copies, compact (3 Dec): one line per place, full width, the rest under "Show more". */
+.copies-check.compact .cc-copy { padding: 10px 12px; margin: 0 0 8px; max-width: none; }
+.copies-check.compact .cc-top { display: flex; align-items: center; gap: 8px; }
+.copies-check.compact .cc-line { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.copies-check.compact .cc-line b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copies-check.compact .cc-meta { margin: 1px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copies-check.compact .cc-tags { margin: 0; flex-wrap: wrap; justify-content: flex-end; max-width: 46%; }
+.copies-check.compact .cc-tag { font-size: 10.5px; padding: 2px 7px; }
+.copies-check.compact .cc-radio { flex: none; width: 24px; height: 24px; }
+.copies-check.compact .cc-note { margin-top: 6px; }
+.cc-more { background: none; border: 0; padding: 4px 2px 8px; color: var(--accent, inherit); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+/* ---- Rich colour glow (Dec 2026): the colour of what's on the page glows behind it and
+   carries down the whole page — the book page in its cover's colour, other pages in the
+   colour of the book that's playing. Only colour: no layout changes. ---- */
+@property --glow { syntax: '<color>'; inherits: true; initial-value: #000; }
+.page-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease, --glow 0.9s ease;
+  background:
+    radial-gradient(130% 55% at 50% -5%, color-mix(in oklab, var(--glow) 80%, transparent), transparent 72%),
+    radial-gradient(90% 45% at 100% 55%, color-mix(in oklab, var(--glow) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in oklab, var(--glow) 58%, var(--bg)) 0%, color-mix(in oklab, var(--glow) 32%, var(--bg)) 42%, color-mix(in oklab, var(--glow) 20%, var(--bg)) 100%);
+}
+.page-glow.on { opacity: 1; }
+:root[data-mode='light'] .page-glow {
+  background:
+    radial-gradient(130% 55% at 50% -5%, color-mix(in oklab, var(--glow) 55%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in oklab, var(--glow) 34%, var(--bg)) 0%, color-mix(in oklab, var(--glow) 17%, var(--bg)) 42%, color-mix(in oklab, var(--glow) 10%, var(--bg)) 100%);
+}
+:root[data-mode='amoled'] .page-glow {
+  background:
+    radial-gradient(130% 55% at 50% -5%, color-mix(in oklab, var(--glow) 70%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in oklab, var(--glow) 42%, #000) 0%, color-mix(in oklab, var(--glow) 18%, #000) 45%, color-mix(in oklab, var(--glow) 9%, #000) 100%);
+}
+/* Book page: the hero is the cover colour at full depth, then hands over to the page glow. */
+:root .screen.book .book-hero-bg,
+:root[data-polish] .screen.book .book-hero-bg {
+  background:
+    radial-gradient(100% 70% at 50% 15%, color-mix(in oklab, var(--dyn) 85%, #fff 5%), transparent 75%),
+    linear-gradient(180deg, color-mix(in oklab, var(--dyn) 82%, #000) 0%, color-mix(in oklab, var(--dyn) 50%, transparent) 55%, transparent 100%);
+}
+:root[data-mode='light'] .screen.book .book-hero-bg,
+:root[data-polish][data-mode='light'] .screen.book .book-hero-bg {
+  background:
+    radial-gradient(100% 70% at 50% 15%, color-mix(in oklab, var(--dyn) 60%, transparent), transparent 75%),
+    linear-gradient(180deg, color-mix(in oklab, var(--dyn) 55%, var(--bg)) 0%, color-mix(in oklab, var(--dyn) 25%, transparent) 55%, transparent 100%);
+}
+/* Player: a deep, saturated backdrop from the cover instead of near-black. */
+.fp-bg:not(.fp-wall):not(.fp-living) {
+  background:
+    radial-gradient(120% 60% at 50% 18%, color-mix(in oklab, var(--dyn) 90%, transparent), transparent 75%),
+    linear-gradient(180deg, color-mix(in oklab, var(--dyn) 70%, #000) 0%, color-mix(in oklab, var(--dyn) 38%, #06050b) 60%, color-mix(in oklab, var(--dyn) 22%, #050409) 100%);
+}
+.fp-bg:not(.fp-wall):not(.fp-living) img { opacity: 0.5; filter: blur(60px) saturate(2.2) brightness(0.75); }
+.fp-bg:not(.fp-wall):not(.fp-living)::after { background: linear-gradient(180deg, transparent 35%, color-mix(in oklab, var(--dyn) 18%, rgba(5, 4, 12, 0.7)) 100%); }
+/* Its own layer inside the app, so the page's solid background can't cover it. */
+.app { position: relative; isolation: isolate; }
