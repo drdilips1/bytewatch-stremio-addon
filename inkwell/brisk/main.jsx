@@ -8,6 +8,7 @@ import { installSources, startWatching, watchFailures, watchEndings, findReadyNo
 import { App } from './app.jsx';
 import { watchLook } from './scenes.jsx';
 import { EDITION, seenEdition } from './whatsnew.js';
+import { tourSeen } from './tour.jsx';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
@@ -17,6 +18,7 @@ try {
   if (!s.briskV) {
     settings.set({ ...s, briskV: 1, voiceOff: true, skipCredits: true });
     seenEdition.set(EDITION); // a fresh install: everything is new, no "What's new" card
+    tourSeen.set(false); // …and a short tour instead
   }
 } catch {}
 installSources();

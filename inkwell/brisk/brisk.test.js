@@ -26,20 +26,22 @@ describe('Audibrisk search order', () => {
 });
 
 describe('Audibrisk built-in sources', () => {
-  it('the names people see: AudiobookBay, Knaben AudioBooks and Deep Search (Ink & Echo, renamed)', () => {
-    expect(bundle.addons.map((a) => a.name)).toEqual(['AudiobookBay', 'Knaben AudioBooks', 'Deep Search']);
+  it('the names people see: AudiobookBay and Knaben AudioBooks (Deep Search no longer built in)', () => {
+    expect(bundle.addons.map((a) => a.name)).toEqual(['AudiobookBay', 'Knaben AudioBooks']);
     expect(JSON.stringify(bundle.addons.map((a) => [a.name, a.description]))).not.toMatch(/ink|echo/i);
   });
-  it('only the public worker and Deep Search — nothing personal', () => {
+  it('only the public worker — nothing personal, no Deep Search client id', () => {
     const text = JSON.stringify(bundle.addons);
-    expect(text).not.toMatch(/audiohubapp|drdilip|extto|rutracker/i);
-    expect(bundle.addons.map((a) => a.id)).toEqual(['public-audiobookbay', 'public-knaben-audiobooks', 'inkandecho-v2-bestsearch-audiobook']);
+    expect(text).not.toMatch(/audiohubapp|drdilip|extto|rutracker|inkandecho|client=/i);
+    expect(bundle.addons.map((a) => a.id)).toEqual(['public-audiobookbay', 'public-knaben-audiobooks']);
   });
   it('an existing install swaps the old sources for the new ones by itself', () => {
     const old = ['my-audiobookbay', 'my-knaben-audiobooks', 'extto-audiohub', 'rutracker-english-audiobooks'].map((id) => ({ kind: 'source', url: '', manifest: { id } }));
     const ie = { kind: 'source', url: '', manifest: { id: 'inkandecho-v2-bestsearch-audiobook', version: 'old' } };
     const out = syncSources([...old, ie], bundle);
+    // Deep Search, already installed, stays (it is just no longer added to new installs).
     expect(out.map((a) => a.manifest.id).sort()).toEqual(['inkandecho-v2-bestsearch-audiobook', 'public-audiobookbay', 'public-knaben-audiobooks']);
+    expect(syncSources([], bundle).map((a) => a.manifest.id)).toEqual(['public-audiobookbay', 'public-knaben-audiobooks']);
     expect(syncSources(out, bundle)).toBe(out); // nothing to do the next time
     // Your own EXTto, added from its link, stays (only the old built-in copy, with no link, goes).
     const mine = { kind: 'source', url: 'https://example.org/addons/extto.json', manifest: { id: 'extto-audiohub' } };
@@ -181,7 +183,7 @@ describe('Audibrisk free books and Deep Search', () => {
   });
   it('Deep Search follows your service', async () => {
     const { deepSearchFor } = await import('./logic.js');
-    const deep = bundle.addons.find((a) => a.name === 'Deep Search');
+    const deep = (await import('./deep-search.json')).default;
     const rd = deepSearchFor(deep, 'realdebrid').adapters.source.request.url;
     expect(rd).toMatch(/debrid=realdebrid/);
     expect(rd).not.toMatch(/torboxTier/);

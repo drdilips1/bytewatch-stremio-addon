@@ -526,3 +526,18 @@ html.ios .b-row-item { box-shadow: none; }
 html[data-away] *, html[data-away] *::before, html[data-away] *::after { animation-play-state: paused !important; transition: none !important; }
 html[data-away] .b-book-bg { display: none; }
 html[data-away] .b-mini { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* First-run tour (tour.jsx) */
+.b-tour { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 18px) 26px calc(env(safe-area-inset-bottom, 0px) + 26px); background: var(--b-bg); color: var(--b-text); }
+.b-tour-skip { align-self: flex-end; padding: 8px 4px; color: var(--b-muted); font-size: 15px; background: none; border: 0; }
+.b-tour-card { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 440px; margin: 0 auto; width: 100%; animation: b-tour-in 0.35s ease both; }
+.b-tour-icon { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 22px; background: var(--b-card); border: 1px solid var(--b-line); box-shadow: var(--b-shadow); color: var(--b-acc); margin-bottom: 26px; }
+.b-tour-kicker { margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.16em; font-size: 12.5px; font-weight: 600; color: var(--b-muted); }
+.b-tour h2 { margin: 0 0 14px; font-family: var(--b-serif); font-weight: 400; font-size: 34px; line-height: 1.15; }
+.b-tour-card p { margin: 0; font-size: 16.5px; line-height: 1.55; color: var(--b-mid); }
+.b-tour-foot { display: flex; align-items: center; justify-content: space-between; max-width: 440px; margin: 0 auto; width: 100%; }
+.b-tour-foot .b-pill { padding: 13px 26px; font-size: 15.5px; }
+.b-tour-dots { display: flex; gap: 7px; }
+.b-tour-dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--b-line); background: color-mix(in srgb, var(--b-muted) 35%, transparent); transition: width 0.25s; }
+.b-tour-dots i.on { width: 22px; background: var(--b-acc); }
+@keyframes b-tour-in { from { opacity: 0; transform: translateY(10px); } }
