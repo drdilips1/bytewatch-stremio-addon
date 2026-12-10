@@ -319,7 +319,7 @@
   batched — ONE iPhone build per 4–5 Android builds, carrying everything since. "Build" alone = Android
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
-  Counter: last iPhone build = 1.0.21 (with Android v1.0.31, 10 Dec). Android builds since then: 1 (v1.0.32).
+  Counter: last iPhone build = 1.0.23 (matches Android v1.0.32, 10 Dec). Android builds since then: 0.
 - DONE 6 Dec (committed + pushed, NOT built): book page "About this book" — useBookExtra (screens.jsx)
   fetches missing description / narrator / length / year / series / rating when the page opens
   (au: → audible.details, others → shared meta lookup, one per page, kept for the session); only
@@ -412,7 +412,7 @@
   AudiobookBay + Knaben (public worker); Deep Search manifest kept in brisk/deep-search.json (tests
   only). Installs that already have it keep it (not retired; installSources still sets its service).
   vite.brisk.config EDITS drop Audiohub's Ink & Echo suggestions from sourceaddons.js, so no
-  inkandecho address / client id is in the public bundle. iPhone rebuilt 10 Dec to match.
+  inkandecho address / client id is in the public bundle. iPhone 1.0.23 (10 Dec) matches — AltStore source 1.0.23, IPA 200.
 - 10 Dec: user confirmed SCREEN-OFF PLAYBACK WORKS (v1.0.25+ fix). User plans to post Audibrisk on
   r/TorBoxApp himself ("made for TorBox", independent; no README/growth push — word of mouth only).
 - DONE 10 Dec (v1.0.31 + iPhone 1.0.21 / build 21 RELEASED — public APK + IPA 200, AltStore source 1.0.21; user "short tour on first run" + "build iPhone to match"): tour.jsx —
