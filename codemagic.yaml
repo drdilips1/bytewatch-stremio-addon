@@ -1,0 +1,158 @@
+# Audiohub+ iPhone app on Codemagic (codemagic.io): signed and uploaded to TestFlight.
+# Same steps as .github/workflows/audiohub-ios.yml (its TestFlight part), for when GitHub has no Mac free.
+# Set up once in Codemagic: add this repository, then Teams/App → Environment variables → group
+# "appstore" with APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (the .p8 text), each marked Secure.
+# Start it by hand: Start new build → branch claude/books-tbm-apk-enhancement-h1p51j → workflow
+# "Audiohub+ TestFlight". No triggers: a push never starts it.
+workflows:
+  audiohub-testflight:
+    name: Audiohub+ TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    working_directory: inkwell
+    environment:
+      groups:
+        - appstore
+      node: 22
+      xcode: latest
+      vars:
+        DEST: testflight
+    scripts:
+      - name: Install
+        script: |
+          npm ci
+          CORE=$(node -p "require('@capacitor/core/package.json').version")
+          # iPhone-only plugin (live transcript via Apple speech recognition). Listed as a
+          # dependency here only, so the Android app and its build are unaffected.
+          npm pkg set "dependencies.inkwell-transcribe-ios=file:ios-plugins/transcribe"
+          # iPhone-only: your own audiobook / ebook files (the Audiohub folder in the Files app).
+          npm pkg set "dependencies.inkwell-files-ios=file:ios-plugins/files"
+          # iPhone-only: the audiobook player (Apple's AVPlayer), same calls as the Android player.
+          npm pkg set "dependencies.inkwell-player-ios=file:ios-plugins/player"
+          # iPhone-only: unpacking Mobilism archives (.zip / .rar) so they play, as on Android.
+          npm pkg set "dependencies.inkwell-unpack-ios=file:ios-plugins/unpack"
+          # iPhone-only: Send to Kindle by e-mail from the app (the same mailFile call as Android).
+          npm pkg set "dependencies.inkwell-mail-ios=file:ios-plugins/mail"
+          # iPhone-only: offline downloads (Files → Audiohub → Downloads), the same calls as Android.
+          npm pkg set "dependencies.inkwell-downloads-ios=file:ios-plugins/downloads"
+          # iPhone-only: Apple's own voices (Enhanced / Premium too) for reading aloud and Listen.
+          npm pkg set "dependencies.inkwell-tts-ios=file:ios-plugins/tts"
+          # iPhone-only: home shares (SMB) through AMSMB2, the same calls as Android's InkwellSmb.
+          npm pkg set "dependencies.inkwell-smb-ios=file:ios-plugins/smb"
+          npm i --install-links --no-audit --no-fund "@capacitor/ios@$CORE" ./ios-plugins/transcribe ./ios-plugins/files ./ios-plugins/player ./ios-plugins/unpack ./ios-plugins/mail ./ios-plugins/downloads ./ios-plugins/tts ./ios-plugins/smb
+
+      - name: Build the screens
+        script: |
+          export VITE_APP_VERSION=ios-cm-$BUILD_NUMBER
+          npx vite build
+
+      - name: Generate the iOS project
+        script: |
+          npx cap add ios
+          npx cap sync ios
+          ls ios/App
+          echo "--- plugins in the iPhone app:"; cat ios/App/App/capacitor.config.json | grep -A8 packageClassList || true
+          cat ios/App/CapApp-SPM/Package.swift || true
+
+      - name: Icon, splash and permissions
+        script: |
+          A=ios/App/App/Assets.xcassets
+          icon=$(ls $A/AppIcon.appiconset/*.png | head -1)
+          # No transparency: App Store Connect refuses an icon with an alpha channel (via JPEG drops it).
+          sips -z 1024 1024 -s format jpeg public/icon-512.png --out /tmp/icon.jpg >/dev/null
+          sips -s format png /tmp/icon.jpg --out "$icon" >/dev/null
+          for f in $A/Splash.imageset/*.png; do
+            sips -z 512 512 public/icon-512.png --out /tmp/s.png >/dev/null
+            sips -p 2732 2732 --padColor 101012 /tmp/s.png --out "$f" >/dev/null
+          done
+          P=ios/App/App/Info.plist
+          pb() { /usr/libexec/PlistBuddy -c "$1" "$P" 2>/dev/null || true; }
+          pb "Delete :CFBundleDisplayName"
+          pb "Add :CFBundleDisplayName string Audiohub"
+          pb "Add :UIBackgroundModes array"
+          pb "Add :UIBackgroundModes:0 string audio"
+          pb "Add :NSAppTransportSecurity dict"
+          pb "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true"
+          pb "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent bool true"
+          pb "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true"
+          pb "Add :NSLocalNetworkUsageDescription string Audiohub connects to your home server (Audiobookshelf, qBittorrent, SABnzbd, shared folders)."
+          pb "Add :NSMicrophoneUsageDescription string Ask questions about your book by voice, and record your own voice notes in a book."
+          pb "Add :NSSpeechRecognitionUsageDescription string Shows the words of your audiobook as it plays (Text), and lets you ask questions by voice."
+          pb "Add :ITSAppUsesNonExemptEncryption bool false"
+          # The app's folder shows in the Files app (On My iPhone → Audiohub): put audiobooks there.
+          pb "Add :UIFileSharingEnabled bool true"
+          pb "Add :LSSupportsOpeningDocumentsInPlace bool true"
+          # audiohub:// links (shared quotes and bookmarks: "Open in Audiohub") open the app, as on Android.
+          pb "Add :CFBundleURLTypes array"
+          pb "Add :CFBundleURLTypes:0 dict"
+          pb "Add :CFBundleURLTypes:0:CFBundleURLName string app.audiohub.links"
+          pb "Add :CFBundleURLTypes:0:CFBundleURLSchemes array"
+          pb "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string audiohub"
+          /usr/libexec/PlistBuddy -c Print "$P"
+
+      - name: Privacy manifest
+        script: |
+          ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document --user-install
+          cp ios-store/PrivacyInfo.xcprivacy ios/App/App/PrivacyInfo.xcprivacy
+          ruby ios-store/add-privacy.rb ios/App/App.xcodeproj
+
+      - name: Quote widget (left out if it fails)
+        script: |
+          set +e
+          cp ios/App/App.xcodeproj/project.pbxproj "$CM_BUILD_DIR/../project.pbxproj.nowidget"
+          ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document --user-install
+          cp -R ios-widget/QuoteWidget ios/App/QuoteWidget
+          cp ios-widget/App.entitlements ios/App/App/App.entitlements
+          if ruby ios-widget/add-widget.rb ios/App/App.xcodeproj; then
+            touch "$CM_BUILD_DIR/../widget-added"
+          else
+            echo "::warning::Quote widget left out (adding it to the project failed)"
+            cp "$CM_BUILD_DIR/../project.pbxproj.nowidget" ios/App/App.xcodeproj/project.pbxproj
+            rm -rf ios/App/QuoteWidget ios/App/App/App.entitlements
+          fi
+          true
+
+      - name: Archive and upload to TestFlight
+        script: |
+          export TEAM="$APPLE_TEAM_ID"
+          export KEY_ID="$ASC_KEY_ID"
+          export ISSUER="$ASC_ISSUER_ID"
+          export KEY_P8="$ASC_KEY_P8"
+          export RUN=$((5000 + BUILD_NUMBER))
+          cd ios/App
+          for v in TEAM KEY_ID ISSUER KEY_P8; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8)"; exit 1; fi
+          done
+          KEY="$CM_BUILD_DIR/../AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          if [ -d App.xcworkspace ]; then SRC=(-workspace App.xcworkspace); else SRC=(-project App.xcodeproj); fi
+          archive() {
+            rm -rf build/App.xcarchive
+            xcodebuild -quiet "${SRC[@]}" -scheme App -configuration Release -destination 'generic/platform=iOS' \
+              -archivePath "$PWD/build/App.xcarchive" "${AUTH[@]}" \
+              DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+              MARKETING_VERSION="1.0.$RUN" CURRENT_PROJECT_VERSION="$RUN" archive
+          }
+          if ! archive; then
+            [ -d QuoteWidget ] || exit 1
+            echo "::warning::TestFlight: quote widget left out (it didn't sign) — archiving without it"
+            cp "$CM_BUILD_DIR/../project.pbxproj.nowidget" App.xcodeproj/project.pbxproj
+            rm -rf QuoteWidget App/App.entitlements
+            archive
+          fi
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$PWD/build/App.xcarchive" -exportOptionsPlist ExportOptions.plist \
+            -exportPath "$PWD/build/export" "${AUTH[@]}"
+          rm -f "$KEY"
+          echo "Uploaded build $RUN (1.0.$RUN) — it appears in App Store Connect → TestFlight after processing."
