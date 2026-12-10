@@ -11,4 +11,5 @@ export const NEWS = [
   'Books with messy file names get their covers found more often.',
   'Lost the internet? Your book carries on by itself, at the same second, once you’re back online.',
   'Settings has a Skip intro & credits switch.',
+  'New to Audibrisk? A short tour on first open — Settings → About → Show the tour plays it again.',
 ]

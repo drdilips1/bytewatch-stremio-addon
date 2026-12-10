@@ -319,7 +319,7 @@
   batched — ONE iPhone build per 4–5 Android builds, carrying everything since. "Build" alone = Android
   only (`[release brisk]`, never `[build brisk ios]`). When 4–5 Android builds have gone out since the
   last iPhone build, ask "Build iPhone too?" with the next Build; only on his yes add `[build brisk ios]`.
-  Counter: last iPhone build = 1.0.16 (with Android v1.0.26). Android builds since then: 4 (v1.0.27–v1.0.30) — ask "Build iPhone too?" now.
+  Counter: last iPhone build = with Android v1.0.31 (10 Dec). Android builds since then: 0.
 - DONE 6 Dec (committed + pushed, NOT built): book page "About this book" — useBookExtra (screens.jsx)
   fetches missing description / narrator / length / year / series / rating when the page opens
   (au: → audible.details, others → shared meta lookup, one per page, kept for the session); only
@@ -408,6 +408,12 @@
   failure or <2 finds keeps the old row. Unbuilt.
 - DONE 6 Dec (unbuilt): "Skip intro & credits" switch in Settings → Playback (settings.skipCredits, on by
   default, same as the player sheet's switch, now also named so). Playback heading shows on iPhone too.
+- 10 Dec: user confirmed SCREEN-OFF PLAYBACK WORKS (v1.0.25+ fix). User plans to post Audibrisk on
+  r/TorBoxApp himself ("made for TorBox", independent; no README/growth push — word of mouth only).
+- DONE 10 Dec (v1.0.31 + iPhone, user "short tour on first run" + "build iPhone to match"): tour.jsx —
+  4 cards (search/tap; debrid + ⚡ Instant + LibriVox; shelf + hold a cover; player + screen off),
+  Skip / Next / Start listening; fresh installs only (briskTourSeen default true, main.jsx sets false
+  when !briskV); Settings → About → Show the tour. Samples handoff/samples/brisk-tour-*.png.
 - DONE 6 Dec (v1.0.30 RELEASED, user "Build 1 to 4" + Skip intro switch):
   (1) findReadyNow: non-fiction only (logic isNonfiction: Audible category ladders, any fiction
   category excludes), woven (logic weave) from best sellers / popular today (18 mo) / all time

@@ -12,6 +12,7 @@ import './update.js';
 import { useStore } from '../src/lib/store.js';
 import { useBackClose } from '../src/lib/nav.js';
 import { powerNow, askPower, notNow } from './power.js';
+import { Tour } from './tour.jsx';
 
 const ROUTES = { book: BookPage, people: PeoplePage };
 
@@ -45,6 +46,7 @@ export function App() {
       {hasBook && route.overlay !== 'player' && <MiniPlayer />}
       {route.overlay === 'player' && <FullPlayer />}
       <KeepPlaying />
+      <Tour />
       <Toaster />
     </div>
   );

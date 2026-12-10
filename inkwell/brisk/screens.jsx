@@ -17,6 +17,7 @@ import { summary as listenSummary, finishGuess } from '../src/lib/stats.js';
 import { audible } from '../src/sources/catalogs.js';
 import { bookmarks } from '../src/lib/store.js';
 import { EDITION, NEWS, seenEdition } from './whatsnew.js';
+import { tourSeen } from './tour.jsx';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { persisted } from '../src/lib/store.js';
@@ -1548,6 +1549,15 @@ function SettingsSheet({ close }) {
         <Sources />
         <h4 class="b-sheet-h">About</h4>
         <UpdateRow />
+        <div class="b-set-row">
+          <div>
+            <b>Show the tour</b>
+            <small>The four-card welcome from the first time you opened Audibrisk</small>
+          </div>
+          <button class="b-pill" onClick={() => (close(), tourSeen.set(false))}>
+            Show
+          </button>
+        </div>
         <BackupRow />
         <div class="b-set-row">
           <div>
