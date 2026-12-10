@@ -408,7 +408,7 @@
   failure or <2 finds keeps the old row. Unbuilt.
 - DONE 6 Dec (unbuilt): "Skip intro & credits" switch in Settings → Playback (settings.skipCredits, on by
   default, same as the player sheet's switch, now also named so). Playback heading shows on iPhone too.
-- DONE 10 Dec (v1.0.32, user "remove Deep Search from public build"): audio-sources.json now only
+- DONE 10 Dec (v1.0.32 RELEASED, user "remove Deep Search from public build"): audio-sources.json now only
   AudiobookBay + Knaben (public worker); Deep Search manifest kept in brisk/deep-search.json (tests
   only). Installs that already have it keep it (not retired; installSources still sets its service).
   vite.brisk.config EDITS drop Audiohub's Ink & Echo suggestions from sourceaddons.js, so no
