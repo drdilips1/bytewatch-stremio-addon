@@ -40,3 +40,4 @@ AllDebrid, Premiumize (any or all), a folder on the phone, and a folded Sources 
 - v1.0.30 (6 Dec): non-fiction Ready row, Find cover search box + name fix, cover guesses, back-online resume, Skip intro switch.
 - v1.0.31 + iPhone (10 Dec): first-run tour; iPhone brought up to date.
 - v1.0.32 (10 Dec): Deep Search no longer built in (AudiobookBay + Knaben only); existing installs keep it.
+- iPhone (10 Dec): rebuilt to match v1.0.32 (Deep Search no longer built in).

@@ -412,7 +412,7 @@
   AudiobookBay + Knaben (public worker); Deep Search manifest kept in brisk/deep-search.json (tests
   only). Installs that already have it keep it (not retired; installSources still sets its service).
   vite.brisk.config EDITS drop Audiohub's Ink & Echo suggestions from sourceaddons.js, so no
-  inkandecho address / client id is in the public bundle. iPhone 1.0.21 still has it — next iPhone build.
+  inkandecho address / client id is in the public bundle. iPhone rebuilt 10 Dec to match.
 - 10 Dec: user confirmed SCREEN-OFF PLAYBACK WORKS (v1.0.25+ fix). User plans to post Audibrisk on
   r/TorBoxApp himself ("made for TorBox", independent; no README/growth push — word of mouth only).
 - DONE 10 Dec (v1.0.31 + iPhone 1.0.21 / build 21 RELEASED — public APK + IPA 200, AltStore source 1.0.21; user "short tour on first run" + "build iPhone to match"): tour.jsx —
