@@ -613,3 +613,4 @@ Missing / weaker:
 - Build 1 Dec (later): Batch 9 follow-ups — quote widget paper & ribbon (Android) + iPhone quote widget (failure-safe), player chapter line fix, smoother Follow the audio, Get both on iPhone (no other-phone copies, clearer errors).
 - Build 1 Dec (evening): iPhone transcript timing for VBR MP3s (Xing/Info index), Audiobook + ebook checked before offered + synced pairs, shared quotes find your copy at once / get-and-play in one tap, Home Continue glowing dots + swipe.
 - Build 7 Dec: rich cover-colour glow behind the whole page (book page, other pages from the playing book, player), AudioYam ports — light-theme bar switch, Stats All time, gone podcast feeds found again, free classics in 27 languages, compact Your copies.
+- Build 10 Dec: TestFlight upload added to the iPhone build; cover colour from the cover's main colour (Dynamic colour on once); Driving mode no longer opens on every start.

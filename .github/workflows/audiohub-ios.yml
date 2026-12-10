@@ -1,5 +1,5 @@
 name: Audiohub iPhone app
-# Last started by a push on 7 Dec (Audiohub+ build: rich colour glow + AudioYam ports C–G).
+# Last started by a push on 10 Dec (Audiohub+ build: first TestFlight upload + cover colour and Driving mode fixes).
 
 # Two outputs (a push makes both; by hand you can pick one):
 #  • altstore: an unsigned .ipa for sideloading with SideStore / AltStore (signed with your Apple ID,
