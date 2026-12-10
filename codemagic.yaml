@@ -1,7 +1,7 @@
 # Audiohub+ iPhone app on Codemagic (codemagic.io): signed and uploaded to TestFlight.
 # Same steps as .github/workflows/audiohub-ios.yml (its TestFlight part), for when GitHub has no Mac free.
-# Set up once in Codemagic: add this repository, then Teams/App → Environment variables → group
-# "appstore" with APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (the .p8 text), each marked Secure.
+# Set up once in Codemagic: add this repository. Signing and upload use the team's App Store Connect
+# integration named under integrations: below (Team settings → Integrations → Developer Portal).
 # Start it by hand: Start new build → branch claude/books-tbm-apk-enhancement-h1p51j → workflow
 # "Audiohub+ TestFlight". No triggers: a push never starts it.
 workflows:
@@ -10,9 +10,9 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 90
     working_directory: inkwell
+    integrations:
+      app_store_connect: CODEMAGIC_INTEGRATION_NAME
     environment:
-      groups:
-        - appstore
       node: 22
       xcode: latest
       vars:
@@ -114,10 +114,11 @@ workflows:
 
       - name: Archive and upload to TestFlight
         script: |
-          export TEAM="$APPLE_TEAM_ID"
-          export KEY_ID="$ASC_KEY_ID"
-          export ISSUER="$ASC_ISSUER_ID"
-          export KEY_P8="$ASC_KEY_P8"
+          # The team's App Store Connect integration (Codemagic sets APP_STORE_CONNECT_*), else the "appstore" group.
+          export TEAM="${APPLE_TEAM_ID:-4237333LB9}"
+          export KEY_ID="${APP_STORE_CONNECT_KEY_IDENTIFIER:-$ASC_KEY_ID}"
+          export ISSUER="${APP_STORE_CONNECT_ISSUER_ID:-$ASC_ISSUER_ID}"
+          export KEY_P8="${APP_STORE_CONNECT_PRIVATE_KEY:-$ASC_KEY_P8}"
           export RUN=$((5000 + BUILD_NUMBER))
           cd ios/App
           for v in TEAM KEY_ID ISSUER KEY_P8; do
