@@ -11,7 +11,7 @@ workflows:
     max_build_duration: 90
     working_directory: inkwell
     integrations:
-      app_store_connect: CODEMAGIC_INTEGRATION_NAME
+      app_store_connect: CODEMAGIC
     environment:
       node: 22
       xcode: latest
