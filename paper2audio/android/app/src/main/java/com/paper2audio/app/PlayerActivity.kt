@@ -325,6 +325,18 @@ class PlayerActivity : Activity() {
         val doc = Speaker.doc
         LiteSheet(this, item?.title ?: doc?.title ?: "This book", listOfNotNull(item?.author ?: doc?.author).firstOrNull())
             .section("Reading")
+            .apply {
+                // The last saved audio and its captions, to send to another app (video editor, WhatsApp, Drive…).
+                val audio = Exporter.resultUri
+                if (audio != null && !Exporter.running) row(R.drawable.ic_send, if (Exporter.captionsUri != null) "Share the audio and captions" else "Share the saved audio",
+                    if (Exporter.captionsUri != null) "The audio file and its captions (.srt)" else null) {
+                    val uris = arrayListOf(audio).apply { Exporter.captionsUri?.let { add(it) } }
+                    val send = if (uris.size > 1) Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                        else Intent(Intent.ACTION_SEND).setType(contentResolver.getType(audio) ?: "audio/*").putExtra(Intent.EXTRA_STREAM, audio)
+                    runCatching { startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share")) }
+                        .onFailure { toast("No app to share with") }
+                }
+            }
             // Also under Voice & options → Download, where it was hard to find.
             .row(R.drawable.ic_save, if (Exporter.running) "Stop saving the audio file" else "Save as an audio file",
                 if (Exporter.running) Exporter.message else "MP3/M4A in Downloads, with the voice chosen now") {

@@ -82,6 +82,8 @@ object Exporter {
         return parts.joinToString(" · ")
     }
     var resultUri: Uri? = null
+    /** The captions (SRT) saved with the last audio file, if any. */
+    var captionsUri: Uri? = null
         private set
 
     /** The last file finished while saving several (chapters or parts): playable before the rest is done. */
@@ -128,6 +130,7 @@ object Exporter {
         startedAt = System.currentTimeMillis()
         message = "Starting… (the first part takes a few seconds)"
         resultUri = null
+        captionsUri = null
         listeners.forEach { it() }
         ReaderService.start(app)
         job = scope.launch {
@@ -165,7 +168,7 @@ object Exporter {
                 val (uri, where) = result!!
                 update {
                     resultUri = uri
-                    message = "Saved to $where (in the Files app)"
+                    message = "Saved to $where (in the Files app)" + if (captionsUri != null) ", with captions (.srt)" else ""
                 }
             } catch (e: CancellationException) {
                 update { message = "Cancelled" }
@@ -198,6 +201,7 @@ object Exporter {
         val local = plan.any { LocalTts.isLocal(it.second.voiceId) }
         plan.map { it.second.voiceId }.distinct().forEach { id -> LocalTts.missing(id)?.let { error("Download the ${it.title} first") } }
         val out = createOutput(context, doc.title, if (mp3) "mp3" else "m4a", if (mp3) "audio/mpeg" else "audio/mp4")
+        val cues = ArrayList<Captions.Cue>()
         var writer: AacWriter? = null
         var ok = false
         try {
@@ -210,6 +214,7 @@ object Exporter {
                     var next = 0
                     var done = 0
                     val pause = ShortArray(24000 * 280 / 1000)
+                    var atMs = 0L
                     while (done < plan.size) {
                         while (inFlight.size < parallel && next < plan.size) {
                             val (text, v) = plan[next++]
@@ -220,6 +225,14 @@ object Exporter {
                         if (mp3) {
                             file.inputStream().use { it.copyTo(os) }
                             bytesOut += file.length()
+                            // Captions: the piece's length as the file holds it.
+                            val ms = runCatching {
+                                android.media.MediaMetadataRetriever().run {
+                                    try { setDataSource(file.path); extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() } finally { release() }
+                                }
+                            }.getOrNull() ?: 0L
+                            cues += Captions.cues(plan[done].first, atMs, atMs + ms)
+                            atMs += ms
                         } else {
                             val pcm = withContext(Dispatchers.Default) { AudioDecode.load(file) }
                             val w = writer ?: AacWriter(out.pfd.fileDescriptor, pcm.sampleRate, 1).also { writer = it }
@@ -234,6 +247,9 @@ object Exporter {
                                 ShortArray(y.size) { (y[it].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
                             }
                             w.writePcm(toBytes(samples), samples.size * 2)
+                            val ms = samples.size * 1000L / w.sampleRate
+                            cues += Captions.cues(plan[done].first, atMs, atMs + ms)
+                            atMs += ms + pause.size * 1000L / w.sampleRate
                             w.writePcm(toBytes(pause), pause.size * 2)
                             bytesOut = partBytes + w.bytesWritten
                         }
@@ -255,6 +271,18 @@ object Exporter {
             runCatching { out.pfd.close() }
             if (ok) out.commit() else out.discard()
         }
+        // Captions beside the audio (same name, .srt), for video editors and players.
+        if (cues.isNotEmpty()) runCatching {
+            val srt = createOutput(context, doc.title, "srt", "application/x-subrip")
+            try {
+                ParcelFileDescriptor.AutoCloseOutputStream(srt.pfd).use { it.write(Captions.srt(cues).toByteArray()) }
+                srt.commit()
+                captionsUri = srt.uri
+            } catch (e: Exception) {
+                srt.discard()
+                throw e
+            }
+        }.onFailure { AppLog.e("Export", "Captions not saved", it) }
         return out.uri to out.where
     }
 
