@@ -2,6 +2,9 @@
 
 Ideas from the user and open follow-ups. Newest first; move items to the handoff notes when done.
 
+## Done, waiting for "Build"
+- Captions: long sentences split into even halves (no one-word captions like "idea." flashing for 0.3 s).
+
 ## Done in 6.9.19
 - Captions: every saved audio file (Script to audio's Download, Save as an audio file) gets a matching .srt in Downloads (exact sentence times, 2 lines of ~42 chars); ⋮ menu → Share the audio and captions.
 

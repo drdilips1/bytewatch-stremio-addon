@@ -22,18 +22,25 @@ object Captions {
         }
     }
 
-    /** Text cut into pieces of at most [max] characters: at a comma or other clause break if one is near, else a space. */
+    /**
+     * Text cut into even pieces of at most about [max] characters: at a clause break (comma…) near each even point,
+     * else the nearest space. Cutting at the last space before [max] left one-word captions ("idea.") that flashed
+     * for a third of a second.
+     */
     private fun split(t: String, max: Int): List<String> {
+        val n = (t.length + max - 1) / max
+        if (n <= 1) return listOf(t)
         val out = ArrayList<String>()
-        var s = t
-        while (s.length > max) {
-            val window = s.substring(0, max + 1)
-            val clause = Regex("""[,;:—–]\s""").findAll(window).map { it.range.first + 1 }.lastOrNull { it >= max / 2 }
-            val cut = clause ?: window.lastIndexOf(' ').takeIf { it >= max / 3 } ?: max
-            out += s.substring(0, cut).trim()
-            s = s.substring(cut).trim()
+        var rest = t
+        for (k in n downTo 2) {
+            val target = rest.length / k.toDouble()
+            val clauses = Regex("""[,;:\u2014\u2013]\s""").findAll(rest).map { it.range.first + 1 }.filter { kotlin.math.abs(it - target) <= 14 }
+            val spaces = rest.indices.filter { rest[it] == ' ' }
+            val cut = clauses.minByOrNull { kotlin.math.abs(it - target) } ?: spaces.minByOrNull { kotlin.math.abs(it - target) } ?: break
+            out += rest.substring(0, cut).trim()
+            rest = rest.substring(cut).trim()
         }
-        if (s.isNotEmpty()) out += s
+        if (rest.isNotEmpty()) out += rest
         return out
     }
 
