@@ -15,8 +15,8 @@ android {
         targetSdk = 34
         // Samsung Galaxy and nearly all current phones are 64-bit ARM; this keeps the APK small.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 47
-        versionName = "6.9.18"
+        versionCode = 48
+        versionName = "6.9.19"
     }
 
     buildFeatures { buildConfig = true }
