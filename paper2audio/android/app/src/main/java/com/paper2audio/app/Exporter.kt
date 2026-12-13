@@ -131,6 +131,7 @@ object Exporter {
         message = "Starting… (the first part takes a few seconds)"
         resultUri = null
         captionsUri = null
+        skipped = 0
         listeners.forEach { it() }
         ReaderService.start(app)
         job = scope.launch {
@@ -168,7 +169,8 @@ object Exporter {
                 val (uri, where) = result!!
                 update {
                     resultUri = uri
-                    message = "Saved to $where (in the Files app)" + if (captionsUri != null) ", with captions (.srt)" else ""
+                    message = "Saved to $where (in the Files app)" + (if (captionsUri != null) ", with captions (.srt)" else "") +
+                        when (skipped) { 0 -> ""; 1 -> ". 1 line the voice couldn't read was left out"; else -> ". $skipped lines the voice couldn't read were left out" }
                 }
             } catch (e: CancellationException) {
                 update { message = "Cancelled" }
@@ -210,7 +212,7 @@ object Exporter {
                 coroutineScope {
                     // On-device: two engines side by side where the phone has the memory (the spare one never waits for listening).
                     val parallel = if (!local) 10 else if (LocalTts.hasSpare) 2 else 1
-                    val inFlight = ArrayDeque<kotlinx.coroutines.Deferred<File>>()
+                    val inFlight = ArrayDeque<kotlinx.coroutines.Deferred<File?>>()
                     var next = 0
                     var done = 0
                     val pause = ShortArray(24000 * 280 / 1000)
@@ -222,7 +224,13 @@ object Exporter {
                             inFlight.addLast(async(Dispatchers.IO) { renderRetrying(context, v, speed, text, spare) })
                         }
                         val file = inFlight.removeFirst().await()
-                        if (mp3) {
+                        if (file == null) {
+                            // The online voice gave nothing for this piece, again and again (a line it can't
+                            // speak): skipped, so one piece doesn't cost the whole file.
+                            skipped++
+                            // Many in a row is the service refusing (too many requests), not odd lines: stop, clearly.
+                            if (skipped > 3) error("The Microsoft voice stopped answering (too many requests in a short time?). Try again in a while, or save with an on-device voice")
+                        } else if (mp3) {
                             file.inputStream().use { it.copyTo(os) }
                             bytesOut += file.length()
                             // Captions: the piece's length as the file holds it.
@@ -295,7 +303,15 @@ object Exporter {
         return b
     }
 
-    private suspend fun renderRetrying(context: Context, v: Voicing, speed: Float, text: String, spare: Boolean = false): File {
+    /** Pieces skipped in the last file: the online voice returned no audio for them, however often asked. */
+    private var skipped = 0
+
+    /**
+     * The piece's audio, retried on network errors. Null when the online voice keeps answering with no audio
+     * for it (a line it can't speak, e.g. only symbols): the file is saved without that piece. Other
+     * errors (no internet at all, a voice not downloaded) still stop the saving.
+     */
+    private suspend fun renderRetrying(context: Context, v: Voicing, speed: Float, text: String, spare: Boolean = false): File? {
         var wait = 2_000L
         repeat(3) {
             try {
@@ -305,7 +321,14 @@ object Exporter {
                 wait *= 2
             }
         }
-        return Renderer.render(context, v, speed, text, spare) // last try; its error is reported
+        return try {
+            Renderer.render(context, v, speed, text, spare) // last try
+        } catch (e: IOException) {
+            if (e.message?.contains("no audio") == true) {
+                AppLog.e("Export", "Skipped a piece the voice returned no audio for: ${text.take(80)}", e)
+                null
+            } else throw e
+        }
     }
 
     /** One document per chapter (text before the first chapter joins it), titled "01 Chapter". */

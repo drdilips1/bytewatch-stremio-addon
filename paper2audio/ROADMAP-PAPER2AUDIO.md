@@ -3,6 +3,7 @@
 Ideas from the user and open follow-ups. Newest first; move items to the handoff notes when done.
 
 ## Done, waiting for "Build"
+- Saving with a Microsoft voice: a line it returns no audio for is left out (and counted) instead of failing the whole file at 99%; more than 3 such lines stops with a clear "stopped answering" message.
 - Captions: long sentences split into even halves (no one-word captions like "idea." flashing for 0.3 s).
 
 ## Done in 6.9.19
