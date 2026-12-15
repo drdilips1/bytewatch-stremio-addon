@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { getJson, sendJson } from '../lib/http.js';
 import { addons, persisted, library } from '../lib/store.js';
 import { logError, redact } from '../lib/report.js';
-import { words, matches, cleanAuthor, otherBook, searchTitle } from '../lib/match.js';
+import { words, matches, cleanAuthor, otherBook, searchTitle, mainTitle } from '../lib/match.js';
 import { infoHash, torboxCached } from './debrid.js';
 
 export const isSourceManifest = (m) => !!(m && typeof m === 'object' && m.id && m.name && m.adapters?.source?.request?.url);
@@ -273,9 +273,15 @@ async function searchOnce(addon, vars, key, { title = '', author = '', query = '
         : await sendJson(url, method, fill(req.body || {}, vars, false), headers, { timeout });
     slowSources.delete(id);
   } catch (e) {
-    if (/timed out|timeout|took too long/i.test(e?.message || '')) slowSources.set(id, { fails: (slow && Date.now() - slow.at < 30 * 60e3 ? slow.fails : 0) + 1, at: Date.now() });
-    if (stalled) throw Object.assign(new Error(`${addon.manifest.name} isn't answering — skipped for now`), { final: true });
-    throw e;
+    // AudiobookBay's server unreachable from this phone (its name not found — a network's DNS —
+    // or the server down): the phone searches AudiobookBay itself at the site's own address
+    // (Android; same as AudioYam), answering in this source's shape.
+    data = await abbFromPhone(addon, url, src.response || {}, e, title || query).catch(() => null);
+    if (!data) {
+      if (/timed out|timeout|took too long/i.test(e?.message || '')) slowSources.set(id, { fails: (slow && Date.now() - slow.at < 30 * 60e3 ? slow.fails : 0) + 1, at: Date.now() });
+      if (stalled) throw Object.assign(new Error(`${addon.manifest.name} isn't answering — skipped for now`), { final: true });
+      throw e;
+    }
   }
 
   const res = src.response || {};
@@ -447,4 +453,41 @@ async function markInstant(results) {
   if (!instant.size) return null;
   const out = results.map((r) => (instant.has(r.hash) ? { ...r, cache: { ...r.cache, torbox: true, any: true } } : r));
   return out.sort((a, b) => Number(b.cache.any) - Number(a.cache.any) || Number(b.seeders !== 0) - Number(a.seeders !== 0) || b.score - a.score || (b.seeders || 0) - (a.seeders || 0));
+}
+
+/**
+ * An AudiobookBay source that failed (its worker couldn't reach the site): the same search from the
+ * phone (sources/abbdirect.js), put into the shape this source's manifest reads (its results path
+ * and field names). null when it isn't AudiobookBay, not Android, or the phone can't reach it either.
+ */
+async function abbFromPhone(addon, url, res, err, wanted = '') {
+  // Which addons the phone stands in for comes from the config (the store build names no site).
+  const { canSearchDirect, abbSearchDirect, helpsAddon } = await import('./abbdirect.js');
+  if (!canSearchDirect() || !(await helpsAddon(addon, url))) return null;
+  // A GET source carries the words in its link (?q=); Audiohub+'s own server takes them in the body.
+  let q = '';
+  try {
+    q = new URL(url).searchParams.get('q') || '';
+  } catch {}
+  if (!q) q = mainTitle(wanted) || wanted;
+  if (!q) return null;
+  const { logError } = await import('../lib/report.js');
+  try {
+    const { results } = await abbSearchDirect(q);
+    logError(`source ${addon.manifest.name}`, `the worker failed (${err?.status ? `HTTP ${err.status} ` : ''}${String(err?.message || err).slice(0, 80)}); searched from the phone: ${results.length} results`);
+    const map = res.mapping || {};
+    const items = results.map((r) => {
+      const o = {};
+      for (const [field, key] of Object.entries(map)) if (typeof key === 'string' && r[field] !== undefined) o[key] = r[field];
+      return Object.keys(map).length ? o : r;
+    });
+    const path = String(res.resultsPath || '').split('.').filter(Boolean);
+    if (!path.length) return items;
+    const out = {};
+    path.reduce((node, k, i) => (node[k] = i === path.length - 1 ? items : {}), out);
+    return out;
+  } catch (e) {
+    logError(`source ${addon.manifest.name}`, e.message);
+    return null;
+  }
 }

@@ -624,3 +624,10 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - **Not done:** port B (AudioYam f809ce2: tall cover shown whole, Dynamic colour on play/ring/chapter pill/switches) — patch in the AudioYam clone; much of its colour part is now covered by the glow.
 - **Ask the user after this build:** glow on the book page / Home / player with real covers, readable text in light theme, the earlier 1.0.274 / iPhone #159 items. AudiobookBay 502 on the public worker still waits for the user's choice (deploy newer public-addons.js / custom domain / fall back to api.audiohubapp.com).
 - **Shared code:** all of this is in `inkwell/src/`, so Hearth, Duet and Audibrisk get it too.
+
+- 13 Dec (Codemagic/Dipash window): AudiobookBay phone fallback ported from AudioYam. When Audiohub+'s own
+  ABB server (api.audiohubapp.com/abb) can't be reached from the phone (the user's phone: "couldn't be reached —
+  … DNS"; the server itself answered fine), Android searches audiobookbay.lu itself at its pinned address
+  (InkwellWeb.pinnedGet, sources/abbdirect.js, lib/abbparse.js; addresses from AudioYam's config/abb.json on
+  `work`). Hook in sourceaddons.js searchOnce; query = the main title (the + server takes it in the body).
+  Not built yet: needs the next Android build.
