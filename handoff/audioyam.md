@@ -766,3 +766,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 ## Note 30 Nov — LiveContainer import (Reddit, LazzyEviil)
 - Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
 - Fixed first in Audiohub+ (InkwellLocalPlugin.swift, not built yet): ebooks are picked as iOS's own copy (asCopy), which needs no file access; on a failed copy the message names LiveContainer's "Fix File Picker" setting. Port to AudioYam once confirmed in Audiohub+.
+
+## RELEASED 15 Dec — v1.0.77
+- AudioYam **v1.0.77** public (main = work = b81f961): Android release + in-app update, web app. iPhone AltStore not built (ask). What's new EDITION `dec-2026-b` (5 cards).
+- In it: Bluetooth crash fix #18 (data: cover → small file:// JPEG, 400 px bitmap loader, no periodic position updates, grouped seeks), chapter jump #16 (no resume rewind on jump, old part hushed), Premiumize My files + one folder deeper, Easynews chapter grouping (rdgroups withoutPart), language chips above Sources (booklang resultLang), Discover "Books in" (catalogs MARKETS/booksIn: audible.de/fr/es/it/co.jp), SABnzbd/NZBGet button label, Find books link fix (pageBooks/linkTitle, no AI path), report Busy line, store wording, smaller source buttons, free classics 27 langs, Unicode title matching, My debrid fixes.
+- Builds: #75 test, #76 store APK+AAB (a669616), #77 release.
+- Open: Audibrisk Premiumize fix awaiting user OK in that window; Reddit replies (sinai5151, Zee-Bln) and GitHub #17/#18 replies drafted, not posted; covers missing in store player (ask); Docker 500 watcher log; translated-title search; App Store / Play setup.
