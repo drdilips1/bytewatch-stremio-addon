@@ -1,0 +1,102 @@
+diff --git a/inkwell/src/sources/moredebrid.js b/inkwell/src/sources/moredebrid.js
+index b1f6de1..c39d915 100644
+--- a/inkwell/src/sources/moredebrid.js
++++ b/inkwell/src/sources/moredebrid.js
+@@ -80,8 +80,7 @@ export async function moreLibrary(provider) {
+       .filter((m) => Number(m.statusCode) === 4)
+       .map((m) => ({ id: m.id, name: m.filename, files: (m.links || []).map((l) => ({ name: l.filename, size: Number(l.size) || 0, link: l.link })), at: (Number(m.completionDate || m.uploadDate) || 0) * 1000 }));
+   } else if (provider === 'premiumize') {
+-    const list = (await pm('/transfer/list')).transfers || [];
+-    items = list.filter((t) => t.status === 'finished' && (t.folder_id || t.file_id)).map((t) => ({ id: t.folder_id ? `f-${t.folder_id}` : `i-${t.file_id}`, name: t.name, files: null, at: 0 }));
++    items = await pmLibrary();
+   } else if (provider === 'debridlink') {
+     for (let page = 0; page < 5; page++) {
+       const r = await dl('/seedbox/list', { perPage: 50, page });
+@@ -103,6 +102,47 @@ export async function moreLibrary(provider) {
+     .map((x) => x.b);
+ }
+ 
++// Premiumize: finished transfers AND what's in My files. Clearing "Finished transfers" on
++// premiumize.me used to empty the library though the books were still in My files (a Reddit report,
++// Dec 2026). Each top folder of My files is a book, unless it only holds other books' folders (an
++// "Audiobooks" folder): then each sub-folder is one — but CD1 / Disc 2 / Part 03 are parts, not books.
++const PM_PART = /^\s*(cd|disc|disk|part|teil|vol(ume)?|band)?[\s._-]*\d{1,3}\s*$/i;
++const pmSplit = new Map(); // top folder id -> its sub-folders as books (or null: the folder is one book)
++async function pmLibrary() {
++  const transfers = ((await pm('/transfer/list').catch(() => null))?.transfers || [])
++    .filter((t) => t.status === 'finished' && (t.folder_id || t.file_id))
++    .map((t) => ({ id: t.folder_id ? `f-${t.folder_id}` : `i-${t.file_id}`, name: t.name, files: null, at: 0 }));
++  const root = (await pm('/folder/list').catch(() => null))?.content || [];
++  const mine = [];
++  const gone = new Set(); // top folders shown as their sub-folders instead
++  let looked = 0;
++  for (const c of root) {
++    const at = (Number(c.created_at) || 0) * 1000;
++    if (c.type === 'file') {
++      if (AUDIO.test(c.name || '') || EBOOK.test(c.name || '')) mine.push({ id: `i-${c.id}`, name: c.name, files: [{ name: c.name, size: Number(c.size) || 0, url: c.link }], at });
++      continue;
++    }
++    if (c.type !== 'folder') continue;
++    // One level deeper, once per session (a big My files isn't re-read every few minutes).
++    if (!pmSplit.has(c.id) && looked < 60) {
++      looked++;
++      const inner = (await pm('/folder/list', { id: c.id }).catch(() => null))?.content;
++      const subs = (inner || []).filter((x) => x.type === 'folder');
++      const audioHere = (inner || []).some((x) => x.type === 'file' && AUDIO.test(x.name || ''));
++      pmSplit.set(c.id, inner && subs.length && !audioHere && !subs.every((x) => PM_PART.test(x.name || '')) ? subs.map((x) => ({ id: x.id, name: x.name })) : null);
++    }
++    const split = pmSplit.get(c.id);
++    if (split) {
++      gone.add(`f-${c.id}`);
++      for (const x of split) mine.push({ id: `f-${x.id}`, name: x.name, files: null, at });
++    } else mine.push({ id: `f-${c.id}`, name: c.name, files: null, at });
++  }
++  const byId = new Map(mine.map((x) => [x.id, x]));
++  const out = transfers.filter((t) => !gone.has(t.id)).map((t) => ({ ...t, at: byId.get(t.id)?.at || 0 }));
++  const have = new Set(out.map((t) => t.id));
++  return [...out, ...mine.filter((x) => !have.has(x.id))];
++}
++
+ /** A Premiumize folder's files (its sub-folders too, a few levels down). */
+ async function pmFolder(id, depth = 0) {
+   const r = await pm('/folder/list', { id });
+diff --git a/inkwell/tests/moredebrid.test.js b/inkwell/tests/moredebrid.test.js
+index 132d9fe..5138e03 100644
+--- a/inkwell/tests/moredebrid.test.js
++++ b/inkwell/tests/moredebrid.test.js
+@@ -54,6 +54,35 @@ describe('Premiumize', () => {
+   });
+ });
+ 
++describe('Premiumize library: My files, not only finished transfers', () => {
++  it('finds books in My files after the transfers were cleared; an "Audiobooks" folder gives its sub-folders; CD1/CD2 stay one book', async () => {
++    answers.push(
++      [/transfer\/list/, { status: 'success', transfers: [] }],
++      [/folder\/list\?apikey=k2&id=AB/, { status: 'success', content: [{ type: 'folder', id: 'S1', name: 'Tana French - The Searcher' }, { type: 'folder', id: 'S2', name: 'Andy Weir - Project Hail Mary' }] }],
++      [/folder\/list\?apikey=k2&id=DUNE/, { status: 'success', content: [{ type: 'folder', id: 'C1', name: 'CD1' }, { type: 'folder', id: 'C2', name: 'CD 2' }] }],
++      [/folder\/list\?apikey=k2&id=MOV/, { status: 'success', content: [{ type: 'file', id: 'm', name: 'movie.mkv' }] }],
++      [/folder\/list\?apikey=k2$/, { status: 'success', content: [
++        { type: 'folder', id: 'AB', name: 'Audiobooks', created_at: 100 },
++        { type: 'folder', id: 'DUNE', name: 'Frank Herbert - Dune', created_at: 300 },
++        { type: 'folder', id: 'MOV', name: 'Some Movie 1080p', created_at: 50 },
++        { type: 'file', id: 'L', name: 'Educated.m4b', size: 9, link: 'https://pm/e.m4b', created_at: 200 },
++      ] }]
++    );
++    const books = await m.moreLibrary('premiumize');
++    expect(books.map((b) => b.uid)).toEqual(['pm:f-DUNE', 'pm:i-L', 'pm:f-S1', 'pm:f-S2']);
++    expect(books[0]).toMatchObject({ title: 'Dune', author: 'Frank Herbert' });
++  });
++  it('a finished transfer still in My files shows once', async () => {
++    answers.push(
++      [/transfer\/list/, { status: 'success', transfers: [{ status: 'finished', folder_id: 'X1', name: 'Sapiens' }] }],
++      [/folder\/list\?apikey=k2&id=X1/, { status: 'success', content: [{ type: 'file', id: 'a', name: '01.mp3' }] }],
++      [/folder\/list\?apikey=k2$/, { status: 'success', content: [{ type: 'folder', id: 'X1', name: 'Sapiens', created_at: 5 }] }]
++    );
++    const books = await m.moreLibrary('premiumize');
++    expect(books.map((b) => b.uid)).toEqual(['pm:f-X1']);
++  });
++});
++
+ describe('Debrid-Link', () => {
+   it('lists finished seedbox torrents; their links play as they are', async () => {
+     answers.push([/seedbox\/list/, { success: true, value: [{ id: 'z1', name: 'The Hobbit - J.R.R. Tolkien', downloadPercent: 100, files: [{ name: 'Hobbit.m4b', size: 9, downloadUrl: 'https://dl/h.m4b' }] }], pagination: {} }]);

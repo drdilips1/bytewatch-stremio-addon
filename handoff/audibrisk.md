@@ -408,6 +408,12 @@
   failure or <2 finds keeps the old row. Unbuilt.
 - DONE 6 Dec (unbuilt): "Skip intro & credits" switch in Settings → Playback (settings.skipCredits, on by
   default, same as the player sheet's switch, now also named so). Playback heading shows on iPhone too.
+- WAITING 15 Dec: Premiumize library showed only finished transfers (cleared on premiumize.me → empty
+  library though books are in My files; Reddit report via the AudioYam session). Fix ready, NOT applied:
+  handoff/patches/premiumize-myfiles.patch (shared inkwell/src/sources/moredebrid.js: transfers + My
+  files root, one level deeper, CD/Disc/Part rule, dedupe; + tests; all 465 tests pass). Shared with
+  Audiohub+, Hearth, Duet — asked the user: apply shared + build Audibrisk, or Audibrisk-only?
+  Apply with: git apply handoff/patches/premiumize-myfiles.patch
 - DONE 10 Dec (v1.0.32 RELEASED, user "remove Deep Search from public build"): audio-sources.json now only
   AudiobookBay + Knaben (public worker); Deep Search manifest kept in brisk/deep-search.json (tests
   only). Installs that already have it keep it (not retired; installSources still sets its service).
