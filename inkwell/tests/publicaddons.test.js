@@ -1,6 +1,6 @@
 // The public addons worker: its files point at itself, nothing personal, searches kept and limited.
 import { describe, it, expect } from 'vitest';
-import worker, { overLimit, searchKey, abbParse, abbAnswered, libgenDown, spellings } from '../workers/public-addons.js';
+import worker, { overLimit, searchKey, abbParse, abbAnswered, libgenDown } from '../workers/public-addons.js';
 import { readFileSync } from 'node:fs';
 
 const ctx = { waitUntil: () => {} };
@@ -47,35 +47,5 @@ describe('public addons worker', () => {
     expect(libgenDown([{ page: 1, ok: false, upstreamStatus: null, error: 'No LibGen mirror answered.' }])).toBe(true);
     expect(libgenDown([{ page: 1, ok: false, upstreamStatus: 503 }])).toBe(true);
     expect(libgenDown([])).toBe(false);
-  });
-});
-
-describe('other-language spellings', () => {
-  it('English searches stay one search', () => {
-    expect(spellings('Project Hail Mary Andy Weir')).toEqual(['Project Hail Mary Andy Weir']);
-  });
-  it('accents also search plain and German spellings', () => {
-    expect(spellings('Der Schwarm Frank Schätzing')).toEqual(['Der Schwarm Frank Schätzing', 'Der Schwarm Frank Schatzing', 'Der Schwarm Frank Schaetzing']);
-    expect(spellings('Les Misérables')).toEqual(['Les Misérables', 'Les Miserables']);
-    expect(spellings('Straße')).toEqual(['Straße', 'Strasse']);
-  });
-  it('Knaben merges the spellings, no repeats', async () => {
-    const asked = [];
-    const real = globalThis.fetch;
-    globalThis.caches ||= { default: { match: async () => null, put: async () => {} } };
-    globalThis.fetch = async (u, init) => {
-      const q = JSON.parse(init.body).query;
-      asked.push(q);
-      const hits = q.includes('ä') ? [{ title: 'Frank Schätzing - Der Schwarm', hash: 'A'.repeat(40) }] : [{ title: 'Schatzing - Der Schwarm (Hörbuch)', hash: 'b'.repeat(40) }, { title: 'dup', hash: 'a'.repeat(40) }];
-      return new Response(JSON.stringify({ hits }), { status: 200 });
-    };
-    try {
-      const r = await worker.fetch(new Request('https://x/knaben/audiobooks?q=' + encodeURIComponent('Der Schwarm Schätzing')), {}, { waitUntil() {} });
-      const d = await r.json();
-      expect(asked.length).toBe(3);
-      expect(d.hits.map((h) => h.hash)).toEqual(['a'.repeat(40), 'b'.repeat(40)]);
-    } finally {
-      globalThis.fetch = real;
-    }
   });
 });

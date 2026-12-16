@@ -20,8 +20,7 @@
 // Deploy. Share https://sources.booksources.workers.dev/addons/all.json
 // (moving it to another address? change ORIGIN below).
 
-const VERSION_PUBLIC = "1.0.2"; // 1.0.2 (16 Dec): accented searches also try the plain spellings ("Schätzing" → "Schatzing", "Schaetzing").
-// 1.0.1 (27 Nov): AudiobookBay / LibGen searches with nothing found are no results, not "down"
+const VERSION_PUBLIC = "1.0.1"; // 1.0.1 (27 Nov): AudiobookBay / LibGen searches with nothing found are no results, not "down"
 // This worker's public address: the addon files and download links all point here.
 const ORIGIN = "https://sources.booksources.workers.dev";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
@@ -205,24 +204,9 @@ async function abbWithHash(item) {
   }
 }
 
-/**
- * The ways a non-English name is written in release names: as typed, without its accents, and
- * German style (ä → ae, ß → ss). Plain English searches stay the one search they always were.
- */
-export function spellings(q) {
-  const s = String(q || "");
-  if (!/[\u00C0-\u024F]/.test(s)) return [s];
-  const plain = (t) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae").replace(/[łŁ]/g, "l");
-  const german = plain(s.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue"));
-  return [...new Set([s, plain(s), german])];
-}
-
 async function abbSearch(q) {
-  // The first spelling as before (its errors are the answer); the others only add what they find.
-  const [first, ...more] = spellings(q);
-  const pages = [await abbSearchPage(first), ...(await Promise.all(more.map((m) => abbSearchPage(m).catch(() => null))))].filter(Boolean);
-  const seen = new Set();
-  const found = pages.flatMap(({ host, html }) => abbParse(html, host)).filter((r) => !seen.has(r.pageUrl) && seen.add(r.pageUrl)).slice(0, ABB_PAGES);
+  const { host, html } = await abbSearchPage(q);
+  const found = abbParse(html, host).slice(0, ABB_PAGES);
   return { results: (await Promise.all(found.map(abbWithHash))).filter(Boolean) };
 }
 
@@ -233,12 +217,6 @@ const KNABEN = {
   ebooks: [9001000, 9000000, 10000000],
 };
 async function knabenSearch(kind, q) {
-  const [first, ...more] = spellings(q);
-  const all = [await knabenOnce(kind, first), ...(await Promise.all(more.map((m) => knabenOnce(kind, m).catch(() => null))))].filter(Boolean);
-  const seen = new Set();
-  return { hits: all.flatMap((a) => a.hits).filter((h) => { const k = h.hash || h.magnetUrl; return !seen.has(k) && seen.add(k); }) };
-}
-async function knabenOnce(kind, q) {
   const r = await get(
     "https://api.knaben.org/v1",
     { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: q, search_field: "title", size: 50, categories: KNABEN[kind] }) },
