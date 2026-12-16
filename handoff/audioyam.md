@@ -772,3 +772,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - In it: Bluetooth crash fix #18 (data: cover → small file:// JPEG, 400 px bitmap loader, no periodic position updates, grouped seeks), chapter jump #16 (no resume rewind on jump, old part hushed), Premiumize My files + one folder deeper, Easynews chapter grouping (rdgroups withoutPart), language chips above Sources (booklang resultLang), Discover "Books in" (catalogs MARKETS/booksIn: audible.de/fr/es/it/co.jp), SABnzbd/NZBGet button label, Find books link fix (pageBooks/linkTitle, no AI path), report Busy line, store wording, smaller source buttons, free classics 27 langs, Unicode title matching, My debrid fixes.
 - Builds: #75 test, #76 store APK+AAB (a669616), #77 release.
 - Open: Audibrisk Premiumize fix awaiting user OK in that window; Reddit replies (sinai5151, Zee-Bln) and GitHub #17/#18 replies drafted, not posted; covers missing in store player (ask); Docker 500 watcher log; translated-title search; App Store / Play setup.
+
+## v1.0.83 released (16 Dec) — main = work = 9eb963d
+- Recommendations real books only: catalogs.js realBook (no summaries, podcast-like, < 1 h) in Home notOwned/topicPool; isPodcast (typed, or no narrator + "podcast"); SUMMARY regex in products().
+- Sources "Search <lang> releases" (source-results.jsx): Discover's booksIn market, Wikidata title (translations.js), ONE search only on tap. Automatic second search was tried (test #78) and reverted: it used up AudiobookBay's 10/min limit and made search slow.
+- Sleep timer "Go back" 5–60 min (settings.sleepBack, catchup.jsx), issue #19.
+- Checked: Knaben/ABB have very few other-language audiobooks (Hörbuch 19 releases total); no new worker. RuTracker stays out (tracker code). Public worker unchanged (1.0.2 spelling change reverted).
+- Still: GitHub replies #10–#19 and Reddit replies not posted; #15 ideas (tab merge, smaller podcast cards) on hold; store player covers set aside.
