@@ -121,7 +121,7 @@ object HindiText {
 
     /** One sentence as the engine should get it: numbers in words, characters it knows, a sentence mark at the end. */
     fun forEngine(sentence: String): String {
-        var s = normalize(numbersToWords(sentence))
+        var s = Urdu.initialSh(Urdu.addNukta(normalize(numbersToWords(sentence))))
         if (s.isEmpty()) return s
         if (s.last() !in ".?!") s = s.trimEnd(',', ':') + "."
         // The engine makers pad very short lines at the front: the model does poorly on very few tokens.

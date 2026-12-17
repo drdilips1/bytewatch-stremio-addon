@@ -4,7 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.net.Uri
 import android.os.Build
@@ -54,12 +56,25 @@ object Studio {
     var lastSaved: List<File> = emptyList()
         private set
 
-    private fun post(j: Job, msg: String?) = main.post { if (job === j) { status = msg; listener?.invoke() } }
+    private lateinit var appContext: Context
+
+    private fun post(j: Job, msg: String?) = main.post {
+        if (job !== j) return@post
+        status = msg
+        listener?.invoke()
+        if (msg != null) PlaybackService.start(appContext, msg)
+    }
+
+    /** Where in the script the last sentence heard starts, so "from here" resumes there, even after the app was closed. */
+    fun resumeOffset(context: Context) = context.getSharedPreferences("hindiawaaz", Context.MODE_PRIVATE).getInt("resume", 0)
+
+    private fun remember(offset: Int) = appContext.getSharedPreferences("hindiawaaz", Context.MODE_PRIVATE).edit().putInt("resume", offset).apply()
 
     /** Ends run [j] on screen, unless a newer run has started since. */
     private fun done(j: Job, msg: String?) = main.post {
         if (job !== j) return@post
         job = null
+        PlaybackService.stop(appContext)
         busy = false
         playing = false
         status = msg
@@ -113,13 +128,14 @@ object Studio {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
+        val app = context.applicationContext
+        appContext = app
         val j = Job()
         job = j
         busy = true
         playing = true
         val start = from.coerceIn(0, sentences.lastIndex)
         post(j, "आवाज़ बन रही है…")
-        val app = context.applicationContext
         var failure: String? = null
         val queue = LinkedBlockingQueue<Chunk>(4)
         val end = Chunk(sentences[0], FloatArray(0))
@@ -154,27 +170,51 @@ object Studio {
                 .setBufferSizeInBytes(maxOf(min, RATE * 4 / 2))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
+            // Audio focus: another app's sound or a call pauses the voice (resumed after), a notification makes it
+            // quieter for a moment, and another player taking over for good stops it. Without this a notification
+            // sound cut the voice off.
+            val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val paused = java.util.concurrent.atomic.AtomicBoolean(false)
+            val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setWillPauseWhenDucked(false)
+                .setOnAudioFocusChangeListener { change ->
+                    when (change) {
+                        AudioManager.AUDIOFOCUS_LOSS -> { j.stopped = true; done(j, null) }
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { paused.set(true); runCatching { track.pause() } }
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> runCatching { track.setVolume(0.3f) }
+                        AudioManager.AUDIOFOCUS_GAIN -> { runCatching { track.setVolume(1f); track.play() }; paused.set(false) }
+                    }
+                }
+                .build()
             try {
+                am.requestAudioFocus(focus)
                 track.play()
                 maker.start()
                 while (!j.stopped) {
                     val c = queue.poll(200, TimeUnit.MILLISECONDS) ?: continue
                     if (c === end) break
+                    remember(c.sentence.start)
                     main.post { if (job === j) onSentence?.invoke(c.sentence.start, c.sentence.start + c.sentence.shown.length) }
                     val x = c.samples
                     var pos = 0
                     while (pos < x.size && !j.stopped) {
+                        if (paused.get()) { Thread.sleep(100); continue }
                         // Small writes, so Stop is heard within about 0.1 s.
                         val n = track.write(x, pos, minOf(2400, x.size - pos), AudioTrack.WRITE_BLOCKING)
                         if (n <= 0) break
                         pos += n
                     }
                 }
-                if (!j.stopped) Thread.sleep(400) // let the last sentence finish playing
+                if (!j.stopped) {
+                    Thread.sleep(400) // let the last sentence finish playing
+                    remember(0) // heard to the end: "from here" starts over
+                }
             } catch (e: Exception) {
                 failure = failure ?: "चलाने में गड़बड़: ${e.message}"
             } finally {
                 j.stopped = true
+                am.abandonAudioFocusRequest(focus)
                 runCatching { track.pause(); track.flush(); track.stop() }
                 track.release()
                 trimCache(app)
@@ -189,10 +229,12 @@ object Studio {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
+        val app = context.applicationContext
+        appContext = app
         val j = Job()
         job = j
         busy = true
-        val app = context.applicationContext
+        post(j, "सहेजा जा रहा है…")
         Thread {
             try {
                 val outDir = File(app.filesDir, "saved").apply { mkdirs() }

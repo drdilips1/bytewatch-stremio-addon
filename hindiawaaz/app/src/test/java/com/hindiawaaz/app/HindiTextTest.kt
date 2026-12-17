@@ -58,4 +58,20 @@ class HindiTextTest {
         assertEquals(2, HindiText.sentenceAt(s, script.indexOf("\n") + 1))
         assertEquals(2, HindiText.sentenceAt(s, script.length))
     }
+
+    private fun nfd(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+
+    @Test fun urdu() {
+        // Nukta given back to common loanwords; ambiguous words left alone.
+        assertEquals(nfd("यह ज़रूरी फ़ैसला है"), Urdu.addNukta("यह जरूरी फैसला है"))
+        assertEquals("राज और सजा", Urdu.addNukta("राज और सजा"))
+        assertEquals(nfd("बाज़ार"), Urdu.addNukta(nfd("बाज़ार")))
+        // Word-initial श as "sh" + vowel; inside words and conjuncts as written.
+        assertEquals("shआमिल", Urdu.initialSh("शामिल"))
+        assertEquals("shअहर", Urdu.initialSh("शहर"))
+        assertEquals("देश में shउरू", Urdu.initialSh("देश में शुरू"))
+        assertEquals("श्री", Urdu.initialSh("श्री"))
+        assertEquals("shआंत", Urdu.initialSh("शांत"))
+        assertTrue(HindiText.forEngine("इसमें शामिल होना जरूरी है।").contains("shआमिल"))
+    }
 }

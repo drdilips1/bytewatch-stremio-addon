@@ -73,6 +73,8 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#F7EFE6")
         setContentView(build())
         script.setText(prefs.getString("script", ""))
+        // Back where listening last stopped (also after the app was closed): "from here" carries on there.
+        Studio.resumeOffset(this).takeIf { it in 1..script.text.length }?.let { script.setSelection(it) }
         EnginePack.listener = { refresh() }
         Studio.listener = { refresh() }
         // The sentence being read is selected in the script (so after Stop, "from here" carries on from it).
@@ -346,6 +348,12 @@ class MainActivity : Activity() {
         prefs.edit().putString("script", raw).apply()
         val from = if (fromCursor) HindiText.sentenceAt(HindiText.sentences(raw), script.selectionStart.coerceAtLeast(0)) else 0
         player?.release(); player = null
+        // Android 13+: the notification with its Stop button needs permission (asked once; listening works either way).
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotify", false) &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("askedNotify", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+        }
         // The script as written (not trimmed), so sentence positions match what is on screen.
         Studio.listen(this, v, raw, speed, from)
         refresh()
@@ -507,5 +515,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_MIC = 1
         private const val REQ_IMPORT = 2
+        private const val REQ_NOTIFY = 3
     }
 }
