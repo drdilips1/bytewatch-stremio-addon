@@ -77,14 +77,9 @@ class MainActivity : Activity() {
         Studio.resumeOffset(this).takeIf { it in 1..script.text.length }?.let { script.setSelection(it) }
         EnginePack.listener = { refresh() }
         Studio.listener = { refresh() }
-        // The sentence being read is selected in the script (so after Stop, "from here" carries on from it).
-        Studio.onSentence = { start, end ->
-            val len = script.text.length
-            if (end <= len) {
-                script.setSelection(start, end)
-                script.bringPointIntoView(start)
-            }
-        }
+        // The word being read is highlighted strongly, its sentence lightly; the cursor goes to the sentence,
+        // so after Stop "from here" carries on from it.
+        Studio.onWord = { word, sentence -> highlight(word, sentence) }
         refreshVoices()
         refresh()
         if (!HindiTts.supported) toast("यह फ़ोन आवाज़ इंजन नहीं चला सकता (64-बिट ARM फ़ोन चाहिए)")
@@ -93,7 +88,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         EnginePack.listener = null
         Studio.listener = null
-        Studio.onSentence = null
+        Studio.onWord = null
         player?.release()
         super.onDestroy()
     }
@@ -277,12 +272,37 @@ class MainActivity : Activity() {
         shareButton.isEnabled = !Studio.busy && Studio.lastSaved.isNotEmpty()
         listOf(listenButton, hereButton, saveButton, shareButton).forEach { it.alpha = if (it.isEnabled) 1f else 0.4f }
         busyBar.visibility = if (Studio.busy) View.VISIBLE else View.GONE
+        if (!Studio.busy && ::script.isInitialized) clearHighlight()
         status.text = Studio.status ?: when {
             !installed -> "पहले ऊपर से इंजन डाउनलोड करें।"
             selectedVoice == null -> "पहले एक आवाज़ रिकॉर्ड करें या फ़ाइल से लें।"
             else -> ""
         }
         refreshInfo()
+    }
+
+    private val wordSpan = android.text.style.BackgroundColorSpan(Color.parseColor("#FFC98A"))
+    private val sentenceSpan = android.text.style.BackgroundColorSpan(Color.parseColor("#FDEBD8"))
+    private var lastSentence = -1
+
+    private fun highlight(word: IntRange, sentence: IntRange) {
+        val e = script.text
+        if (sentence.last >= e.length || word.last >= e.length) return
+        e.removeSpan(wordSpan)
+        e.removeSpan(sentenceSpan)
+        e.setSpan(sentenceSpan, sentence.first, sentence.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        e.setSpan(wordSpan, word.first, word.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (sentence.first != lastSentence) {
+            lastSentence = sentence.first
+            script.setSelection(sentence.first)
+        }
+        script.bringPointIntoView(word.first)
+    }
+
+    private fun clearHighlight() {
+        script.text.removeSpan(wordSpan)
+        script.text.removeSpan(sentenceSpan)
+        lastSentence = -1
     }
 
     private fun refreshInfo() {

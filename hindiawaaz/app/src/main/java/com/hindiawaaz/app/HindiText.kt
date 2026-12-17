@@ -169,5 +169,45 @@ object HindiText {
         return if (offset > s.start + s.shown.length && i < sentences.lastIndex) i + 1 else i
     }
 
+    /** A word of a sentence: where it is in the script, and where (in samples) it starts being spoken. */
+    data class Word(val start: Int, val end: Int, val at: Int)
+
+    private val WORD_RE = Regex("""\S+""")
+
+    /**
+     * When each word of [s] is spoken within its audio [speech] (24 kHz): the engine gives no word timings, so the
+     * voiced part of the audio is shared out by how long each word is when said (numbers as their words), with a
+     * comma's pause after words that end one.
+     */
+    fun wordTimes(s: Sentence, speech: FloatArray, rate: Int): List<Word> {
+        val words = WORD_RE.findAll(s.shown).toList()
+        if (words.isEmpty() || speech.isEmpty()) return emptyList()
+        val frame = rate / 100
+        val n = speech.size / frame
+        var first = 0
+        var last = speech.size
+        if (n > 4) {
+            val rms = FloatArray(n) { f ->
+                var e = 0.0
+                for (i in f * frame until (f + 1) * frame) e += speech[i] * speech[i]
+                kotlin.math.sqrt(e / frame).toFloat()
+            }
+            val loud = rms.sorted()[(n * 0.9).toInt()]
+            first = (rms.indexOfFirst { it > loud * 0.1f }.coerceAtLeast(0)) * frame
+            last = ((rms.indexOfLast { it > loud * 0.1f } + 1).coerceAtLeast(1)) * frame
+        }
+        val weights = words.map { m ->
+            val spoken = normalize(numbersToWords(m.value)).count { it.isLetter() || it in '\u0900'..'\u097F' }.coerceAtLeast(1)
+            spoken + (if (m.value.last() in ",;:\u2014") 4 else 0) + 1.0
+        }
+        val total = weights.sum()
+        var acc = 0.0
+        return words.mapIndexed { i, m ->
+            val at = first + ((last - first) * acc / total).toInt()
+            acc += weights[i]
+            Word(s.start + m.range.first, s.start + m.range.last + 1, at)
+        }
+    }
+
     fun estimateSeconds(script: String) = sentences(script).sumOf { it.shown.length / 16.0 + 0.5 }
 }

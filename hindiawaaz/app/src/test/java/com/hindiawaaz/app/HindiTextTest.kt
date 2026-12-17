@@ -74,4 +74,18 @@ class HindiTextTest {
         assertEquals("shआंत", Urdu.initialSh("शांत"))
         assertTrue(HindiText.forEngine("इसमें शामिल होना जरूरी है।").contains("shआमिल"))
     }
+
+    @Test fun wordTimes() {
+        val script = "पहले कुछ। मेरा जन्म 1985 में हुआ, सच में।"
+        val s = HindiText.sentences(script)[1]
+        val rate = 24_000
+        // 0.3 s silence, 3 s of "speech", 0.2 s silence.
+        val speech = FloatArray((rate * 3.5).toInt()) { i -> if (i in rate * 3 / 10 until rate * 33 / 10) 0.5f * kotlin.math.sin(i * 0.05f) else 0f }
+        val w = HindiText.wordTimes(s, speech, rate)
+        assertEquals(listOf("मेरा", "जन्म", "1985", "में", "हुआ,", "सच", "में।"), w.map { script.substring(it.start, it.end) })
+        assertEquals(rate * 0.3, w.first().at.toDouble(), rate / 50.0)
+        assertTrue(w.zipWithNext().all { (a, b) -> b.at > a.at })
+        // The number (said as three words) gets more time than "में".
+        assertTrue(w[3].at - w[2].at > w[4].at - w[3].at)
+    }
 }

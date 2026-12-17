@@ -48,8 +48,14 @@ object Studio {
 
     @Volatile private var job: Job? = null
 
-    /** Called on the main thread with the [start, end) of the sentence that starts playing (in the script). */
-    var onSentence: ((Int, Int) -> Unit)? = null
+    /**
+     * Called on the main thread as the voice reads: the word being said and its sentence, as [start, end) in the
+     * script (follows what is heard: the speaker's play position, not what has been made).
+     */
+    var onWord: ((word: IntRange, sentence: IntRange) -> Unit)? = null
+
+    /** A word on the playback timeline: from audio frame [frame] on, script range [word] in [sentence]. */
+    private class Mark(val frame: Long, val word: IntRange, val sentence: IntRange)
     var listener: (() -> Unit)? = null
 
     /** The last saved audio and captions (internal copies, for sharing). */
@@ -121,7 +127,7 @@ object Studio {
 
     // ---- Listen ----
 
-    private class Chunk(val sentence: HindiText.Sentence, val samples: FloatArray)
+    private class Chunk(val sentence: HindiText.Sentence, val speech: FloatArray, val gap: FloatArray)
 
     /** Reads [script] aloud from sentence [from] (0 = the start). */
     fun listen(context: Context, voiceId: String, script: String, speed: Float, from: Int = 0) {
@@ -138,7 +144,7 @@ object Studio {
         post(j, "आवाज़ बन रही है…")
         var failure: String? = null
         val queue = LinkedBlockingQueue<Chunk>(4)
-        val end = Chunk(sentences[0], FloatArray(0))
+        val end = Chunk(sentences[0], FloatArray(0), FloatArray(0))
         fun offer(c: Chunk) {
             // Never blocks for good: gives up once stopped (a full queue used to hold Stop for up to a minute).
             while (!queue.offer(c, 200, TimeUnit.MILLISECONDS)) if (j.stopped) return
@@ -150,7 +156,7 @@ object Studio {
                     val s = sentences[i]
                     post(j, "वाक्य ${i + 1} / ${sentences.size}")
                     val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed)
-                    offer(Chunk(s, x + gap(s, speed)))
+                    offer(Chunk(s, x, gap(s, speed)))
                 }
             } catch (e: HindiTts.Cancelled) {
                 // Stopped mid-sentence.
@@ -187,16 +193,39 @@ object Studio {
                     }
                 }
                 .build()
+            // The words on the playback timeline, and a ticker that highlights the one being heard.
+            val marks = ArrayList<Mark>()
+            var written = 0L
+            var shown: Mark? = null
+            val tick = object : Runnable {
+                override fun run() {
+                    if (job !== j || j.stopped) return
+                    val head = runCatching { track.playbackHeadPosition.toLong() and 0xffffffffL }.getOrDefault(0L)
+                    val now = synchronized(marks) { marks.lastOrNull { it.frame <= head } }
+                    if (now != null && now !== shown) {
+                        if (shown?.sentence != now.sentence) remember(now.sentence.first)
+                        shown = now
+                        onWord?.invoke(now.word, now.sentence)
+                    }
+                    main.postDelayed(this, 50)
+                }
+            }
             try {
                 am.requestAudioFocus(focus)
                 track.play()
                 maker.start()
+                main.post(tick)
                 while (!j.stopped) {
                     val c = queue.poll(200, TimeUnit.MILLISECONDS) ?: continue
                     if (c === end) break
-                    remember(c.sentence.start)
-                    main.post { if (job === j) onSentence?.invoke(c.sentence.start, c.sentence.start + c.sentence.shown.length) }
-                    val x = c.samples
+                    val range = c.sentence.start until c.sentence.start + c.sentence.shown.length
+                    val words = HindiText.wordTimes(c.sentence, c.speech, RATE)
+                    synchronized(marks) {
+                        if (words.isEmpty()) marks += Mark(written, range, range)
+                        for (w in words) marks += Mark(written + w.at, w.start until w.end, range)
+                    }
+                    val x = c.speech + c.gap
+                    written += x.size
                     var pos = 0
                     while (pos < x.size && !j.stopped) {
                         if (paused.get()) { Thread.sleep(100); continue }
