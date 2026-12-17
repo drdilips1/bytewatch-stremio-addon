@@ -11,8 +11,11 @@ import java.text.Normalizer
  *  - it reads one sentence well but drops later ones in a longer piece, so a script is read sentence by sentence.
  */
 object HindiText {
-    /** One sentence of the script: [shown] as written (for captions), [paragraphEnd] when a blank line or line break follows. */
-    data class Sentence(val shown: String, val paragraphEnd: Boolean)
+    /**
+     * One sentence of the script: [shown] as written (for captions), [paragraphEnd] when a line break follows,
+     * [start] where it begins in the script (to start playing there, and to highlight it while it plays).
+     */
+    data class Sentence(val shown: String, val paragraphEnd: Boolean, val start: Int = 0)
 
     /** Longest piece read in one go; longer sentences are split at a comma near the middle. */
     private const val MAX_CHARS = 220
@@ -131,11 +134,17 @@ object HindiText {
     /** The script cut into sentences, in order; long ones split at a comma near the middle. */
     fun sentences(script: String): List<Sentence> {
         val out = ArrayList<Sentence>()
-        val lines = script.replace("\r", "").split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        val lines = script.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        var at = 0
         for (line in lines) {
             val parts = SENTENCE_END.split(line).map { it.trim() }.filter { it.any(Char::isLetterOrDigit) }
             val pieces = parts.flatMap { splitLong(it) }
-            pieces.forEachIndexed { i, p -> out += Sentence(p, paragraphEnd = i == pieces.lastIndex) }
+            pieces.forEachIndexed { i, p ->
+                val found = script.indexOf(p, at)
+                val start = if (found >= 0) found else at
+                at = if (found >= 0) found + p.length else at
+                out += Sentence(p, paragraphEnd = i == pieces.lastIndex, start = start)
+            }
         }
         return out
     }
@@ -151,5 +160,14 @@ object HindiText {
     }
 
     /** About how long [script] takes to read, in seconds (the engine says about 16 characters a second). */
+    /** The sentence the cursor at [offset] is in (or the next one after it); 0 when before the first. */
+    fun sentenceAt(sentences: List<Sentence>, offset: Int): Int {
+        val i = sentences.indexOfLast { it.start <= offset }
+        if (i < 0) return 0
+        // In the gap after a sentence's end: the next one.
+        val s = sentences[i]
+        return if (offset > s.start + s.shown.length && i < sentences.lastIndex) i + 1 else i
+    }
+
     fun estimateSeconds(script: String) = sentences(script).sumOf { it.shown.length / 16.0 + 0.5 }
 }

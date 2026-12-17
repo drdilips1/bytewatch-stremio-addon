@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var script: EditText
     private lateinit var scriptInfo: TextView
     private lateinit var listenButton: Button
+    private lateinit var hereButton: Button
     private lateinit var saveButton: Button
     private lateinit var shareButton: Button
     private lateinit var status: TextView
@@ -74,6 +75,14 @@ class MainActivity : Activity() {
         script.setText(prefs.getString("script", ""))
         EnginePack.listener = { refresh() }
         Studio.listener = { refresh() }
+        // The sentence being read is selected in the script (so after Stop, "from here" carries on from it).
+        Studio.onSentence = { start, end ->
+            val len = script.text.length
+            if (end <= len) {
+                script.setSelection(start, end)
+                script.bringPointIntoView(start)
+            }
+        }
         refreshVoices()
         refresh()
         if (!HindiTts.supported) toast("यह फ़ोन आवाज़ इंजन नहीं चला सकता (64-बिट ARM फ़ोन चाहिए)")
@@ -82,6 +91,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         EnginePack.listener = null
         Studio.listener = null
+        Studio.onSentence = null
         player?.release()
         super.onDestroy()
     }
@@ -219,8 +229,13 @@ class MainActivity : Activity() {
             addView(text("2×", 12f, muted).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
         })
         actCard.gap(8)
-        listenButton = button("▶ सुनें", primary = true) { if (Studio.busy) Studio.stop() else listen() }
-        actCard.addView(listenButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
+        listenButton = button("▶ शुरू से सुनें", primary = true) { if (Studio.busy) Studio.stop() else listen(fromCursor = false) }
+        hereButton = button("▶ यहाँ से") { listen(fromCursor = true) }
+        actCard.addView(row(listenButton, hereButton).apply {
+            (getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1.6f
+            for (i in 0 until childCount) getChildAt(i).layoutParams.height = dp(50)
+        })
+        actCard.addView(text("\"यहाँ से\": स्क्रिप्ट में किसी वाक्य पर टैप करें, फिर दबाएँ।", 12f, muted))
         actCard.gap(8)
         saveButton = button("सहेजें (M4A + कैप्शन .srt)") { save() }
         shareButton = button("भेजें") { Studio.share(this) }
@@ -253,11 +268,12 @@ class MainActivity : Activity() {
         engineButton.text = if (EnginePack.installing) "रोकें" else "डाउनलोड करें (${EnginePack.SIZE_MB} MB, एक बार)"
 
         val ready = installed && selectedVoice != null && HindiTts.supported
-        listenButton.text = if (Studio.busy && Studio.playing) "■ रोकें" else if (Studio.busy) "■ रोकें" else "▶ सुनें"
+        listenButton.text = if (Studio.busy) "■ रोकें" else "▶ शुरू से सुनें"
         listenButton.isEnabled = Studio.busy || ready
+        hereButton.isEnabled = !Studio.busy && ready
         saveButton.isEnabled = !Studio.busy && ready
         shareButton.isEnabled = !Studio.busy && Studio.lastSaved.isNotEmpty()
-        listOf(listenButton, saveButton, shareButton).forEach { it.alpha = if (it.isEnabled) 1f else 0.4f }
+        listOf(listenButton, hereButton, saveButton, shareButton).forEach { it.alpha = if (it.isEnabled) 1f else 0.4f }
         busyBar.visibility = if (Studio.busy) View.VISIBLE else View.GONE
         status.text = Studio.status ?: when {
             !installed -> "पहले ऊपर से इंजन डाउनलोड करें।"
@@ -290,7 +306,14 @@ class MainActivity : Activity() {
                 isChecked = v.id == sel
             })
         }
-        voiceGroup.setOnCheckedChangeListener { g, id -> g.findViewById<View>(id)?.tag?.let { selectedVoice = it as String; refresh() } }
+        voiceGroup.setOnCheckedChangeListener { g, id ->
+            g.findViewById<View>(id)?.tag?.let {
+                // Another voice: what is playing stops at once, ready to listen in the new one.
+                if (Studio.busy && Studio.playing) Studio.stop()
+                selectedVoice = it as String
+                refresh()
+            }
+        }
         voiceEmpty.visibility = if (voices.isEmpty()) View.VISIBLE else View.GONE
         voiceActions.visibility = if (voices.isEmpty()) View.GONE else View.VISIBLE
         refresh()
@@ -315,11 +338,16 @@ class MainActivity : Activity() {
         return t
     }
 
-    private fun listen() {
+    /** Reads the script from its start, or from the sentence the cursor is in. */
+    private fun listen(fromCursor: Boolean) {
         val v = selectedVoice ?: return
-        val t = scriptOrWarn() ?: return
+        val raw = script.text.toString()
+        if (raw.isBlank()) { toast("पहले स्क्रिप्ट लिखें या पेस्ट करें"); return }
+        prefs.edit().putString("script", raw).apply()
+        val from = if (fromCursor) HindiText.sentenceAt(HindiText.sentences(raw), script.selectionStart.coerceAtLeast(0)) else 0
         player?.release(); player = null
-        Studio.listen(this, v, t, speed)
+        // The script as written (not trimmed), so sentence positions match what is on screen.
+        Studio.listen(this, v, raw, speed, from)
         refresh()
     }
 

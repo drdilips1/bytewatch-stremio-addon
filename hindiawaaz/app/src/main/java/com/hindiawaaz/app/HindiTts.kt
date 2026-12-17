@@ -46,8 +46,15 @@ object HindiTts {
     /** One fixed take of the voice for every sentence: the same person on every line. */
     private fun seedFor(voiceId: String) = (voiceId.hashCode() and 0x7fffffff) % 100_000 + 1
 
-    /** [sentence] (as written) spoken by copied voice [voiceId]: 24 kHz float samples. */
-    fun speak(voiceId: String, sentence: String): FloatArray = synchronized(lock) {
+    /** Thrown when [speak] was stopped mid-sentence. */
+    class Cancelled : Exception("रोका गया")
+
+    /**
+     * [sentence] (as written) spoken by copied voice [voiceId]: 24 kHz float samples. [cancelled] is asked as the
+     * engine works (every few hundred ms of speech): true abandons the sentence with [Cancelled].
+     */
+    fun speak(voiceId: String, sentence: String, cancelled: () -> Boolean = { false }): FloatArray = synchronized(lock) {
+        if (cancelled()) throw Cancelled()
         if (!EnginePack.isInstalled()) error("पहले हिंदी आवाज़ इंजन डाउनलोड करें")
         val ref = Voices.reference(voiceId) ?: error("यह आवाज़ हटा दी गई है")
         val spoken = HindiText.forEngine(sentence)
@@ -58,7 +65,7 @@ object HindiTts {
         val room = Voices.REFERENCE_SECONDS * ref.sampleRate - ref.sampleRate / 10
         val lead = Sample.endOnPause(Sample.cutAtPause(ref.samples, ref.sampleRate, room), ref.sampleRate)
         val hears = (lead.size + ref.sampleRate - 1) / ref.sampleRate
-        fun gen(seed: Int) = tts.generateWithConfig(
+        fun gen(seed: Int) = tts.generateWithConfigAndCallback(
             spoken,
             GenerationConfig(
                 referenceAudio = lead,
@@ -76,7 +83,7 @@ object HindiTts {
                     "frames_after_eos" to "2",
                 ),
             ),
-        )
+        ) { if (cancelled()) 0 else 1 }.also { if (cancelled()) throw Cancelled() }
         val seed = seedFor(voiceId)
         val first = gen(seed)
         // Far too long or short for its words means the model lost its way: one more take, keep the closer one.

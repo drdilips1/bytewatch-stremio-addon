@@ -48,4 +48,14 @@ class HindiTextTest {
         assertTrue(HindiText.sentences(long).size > 1)
         assertTrue(HindiText.sentences(long).all { it.shown.length <= 220 })
     }
+
+    @Test fun positions() {
+        val script = "पहला वाक्य है। दूसरा वाक्य है।\n\nतीसरा वाक्य है?"
+        val s = HindiText.sentences(script)
+        for (x in s) assertEquals(x.shown, script.substring(x.start, x.start + x.shown.length))
+        assertEquals(0, HindiText.sentenceAt(s, 0))
+        assertEquals(1, HindiText.sentenceAt(s, script.indexOf("दूसरा") + 3))
+        assertEquals(2, HindiText.sentenceAt(s, script.indexOf("\n") + 1))
+        assertEquals(2, HindiText.sentenceAt(s, script.length))
+    }
 }

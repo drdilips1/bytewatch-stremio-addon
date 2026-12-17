@@ -17,6 +17,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * Turns a script into speech in a copied voice, sentence by sentence: hear it (each sentence plays as soon as
@@ -38,15 +39,32 @@ object Studio {
         private set
     @Volatile var playing = false
         private set
-    @Volatile private var stopRequested = false
+    /** One Listen or Save run; stopping it frees the screen at once, and its threads wind down on their own. */
+    private class Job {
+        @Volatile var stopped = false
+    }
+
+    @Volatile private var job: Job? = null
+
+    /** Called on the main thread with the [start, end) of the sentence that starts playing (in the script). */
+    var onSentence: ((Int, Int) -> Unit)? = null
     var listener: (() -> Unit)? = null
 
     /** The last saved audio and captions (internal copies, for sharing). */
     var lastSaved: List<File> = emptyList()
         private set
 
-    private fun post(msg: String?) = main.post { status = msg; listener?.invoke() }
-    private fun done(msg: String?) = main.post { busy = false; playing = false; status = msg; listener?.invoke() }
+    private fun post(j: Job, msg: String?) = main.post { if (job === j) { status = msg; listener?.invoke() } }
+
+    /** Ends run [j] on screen, unless a newer run has started since. */
+    private fun done(j: Job, msg: String?) = main.post {
+        if (job !== j) return@post
+        job = null
+        busy = false
+        playing = false
+        status = msg
+        listener?.invoke()
+    }
 
     // ---- Sentences already made, kept on disk as 16-bit PCM ----
 
@@ -56,10 +74,10 @@ object Studio {
         return File(File(context.cacheDir, "pieces").apply { mkdirs() }, "$name.pcm")
     }
 
-    private fun piece(context: Context, voiceId: String, sentence: String): FloatArray {
+    private fun piece(context: Context, voiceId: String, sentence: String, j: Job): FloatArray {
         val f = pieceFile(context, voiceId, sentence)
         if (f.exists()) return Wav.Pcm(f.readBytes(), RATE).toFloats()
-        val x = HindiTts.speak(voiceId, sentence)
+        val x = HindiTts.speak(voiceId, sentence) { j.stopped }
         val tmp = File(f.path + ".part")
         tmp.writeBytes(Wav.Pcm.of(x, RATE).bytes)
         tmp.renameTo(f)
@@ -79,37 +97,53 @@ object Studio {
 
     private fun gap(s: HindiText.Sentence, speed: Float) = FloatArray((RATE * (if (s.paragraphEnd) PARAGRAPH_GAP_MS else GAP_MS) / 1000 / speed).toInt())
 
+    /** Stops Listen or Save right away: the screen is free at once; a sentence being made is abandoned mid-way. */
     fun stop() {
-        stopRequested = true
+        val j = job ?: return
+        j.stopped = true
+        done(j, if (playing) null else "सहेजना रोका गया")
     }
 
     // ---- Listen ----
 
-    fun listen(context: Context, voiceId: String, script: String, speed: Float) {
+    private class Chunk(val sentence: HindiText.Sentence, val samples: FloatArray)
+
+    /** Reads [script] aloud from sentence [from] (0 = the start). */
+    fun listen(context: Context, voiceId: String, script: String, speed: Float, from: Int = 0) {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
+        val j = Job()
+        job = j
         busy = true
         playing = true
-        stopRequested = false
-        post("आवाज़ बन रही है…")
+        val start = from.coerceIn(0, sentences.lastIndex)
+        post(j, "आवाज़ बन रही है…")
         val app = context.applicationContext
         var failure: String? = null
-        val queue = LinkedBlockingQueue<FloatArray>(4)
-        val end = FloatArray(0)
+        val queue = LinkedBlockingQueue<Chunk>(4)
+        val end = Chunk(sentences[0], FloatArray(0))
+        fun offer(c: Chunk) {
+            // Never blocks for good: gives up once stopped (a full queue used to hold Stop for up to a minute).
+            while (!queue.offer(c, 200, TimeUnit.MILLISECONDS)) if (j.stopped) return
+        }
         val maker = Thread {
             try {
-                for ((i, s) in sentences.withIndex()) {
-                    if (stopRequested) break
-                    post("बोल रहा है: वाक्य ${i + 1} / ${sentences.size}")
-                    val x = Stretch.speed(piece(app, voiceId, s.shown), RATE, speed)
-                    queue.put(x + gap(s, speed))
+                for (i in start until sentences.size) {
+                    if (j.stopped) break
+                    val s = sentences[i]
+                    post(j, "वाक्य ${i + 1} / ${sentences.size}")
+                    val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed)
+                    offer(Chunk(s, x + gap(s, speed)))
                 }
+            } catch (e: HindiTts.Cancelled) {
+                // Stopped mid-sentence.
             } catch (e: Exception) {
                 failure = "आवाज़ नहीं बन पाई: ${e.message}"
-                stopRequested = true
+                j.stopped = true
             } finally {
-                queue.put(end)
+                queue.clear()
+                queue.offer(end)
             }
         }
         Thread {
@@ -123,28 +157,28 @@ object Studio {
             try {
                 track.play()
                 maker.start()
-                while (true) {
-                    val x = queue.take()
-                    if (x === end) break
+                while (!j.stopped) {
+                    val c = queue.poll(200, TimeUnit.MILLISECONDS) ?: continue
+                    if (c === end) break
+                    main.post { if (job === j) onSentence?.invoke(c.sentence.start, c.sentence.start + c.sentence.shown.length) }
+                    val x = c.samples
                     var pos = 0
-                    while (pos < x.size && !stopRequested) {
-                        val n = track.write(x, pos, minOf(4800, x.size - pos), AudioTrack.WRITE_BLOCKING)
+                    while (pos < x.size && !j.stopped) {
+                        // Small writes, so Stop is heard within about 0.1 s.
+                        val n = track.write(x, pos, minOf(2400, x.size - pos), AudioTrack.WRITE_BLOCKING)
                         if (n <= 0) break
                         pos += n
                     }
-                    if (stopRequested) break
                 }
-                if (!stopRequested) {
-                    // Let the last sentence finish playing.
-                    Thread.sleep(400)
-                }
+                if (!j.stopped) Thread.sleep(400) // let the last sentence finish playing
+            } catch (e: Exception) {
+                failure = failure ?: "चलाने में गड़बड़: ${e.message}"
             } finally {
-                stopRequested = true
+                j.stopped = true
                 runCatching { track.pause(); track.flush(); track.stop() }
                 track.release()
-                maker.join(60_000)
                 trimCache(app)
-                done(failure)
+                done(j, failure)
             }
         }.start()
     }
@@ -155,8 +189,9 @@ object Studio {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
+        val j = Job()
+        job = j
         busy = true
-        stopRequested = false
         val app = context.applicationContext
         Thread {
             try {
@@ -174,9 +209,9 @@ object Studio {
                         writer.writePcm(Wav.Pcm.of(lead, RATE).bytes, lead.size * 2)
                         samples += lead.size
                         for ((i, s) in sentences.withIndex()) {
-                            if (stopRequested) error("रोका गया")
-                            post("सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
-                            val x = Stretch.speed(piece(app, voiceId, s.shown), RATE, speed)
+                            if (j.stopped) throw HindiTts.Cancelled()
+                            post(j, "सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
+                            val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed)
                             val startMs = samples * 1000 / RATE
                             val endMs = (samples + x.size) * 1000 / RATE
                             cues += Captions.cues(s.shown, startMs, endMs)
@@ -196,9 +231,9 @@ object Studio {
                 publish(app, srt, "application/x-subrip")
                 main.post { lastSaved = listOf(audio, srt) }
                 trimCache(app)
-                done("सहेजा गया: Downloads/$FOLDER/${audio.name} और ${srt.name}")
+                done(j, "सहेजा गया: Downloads/$FOLDER/${audio.name} और ${srt.name}")
             } catch (e: Exception) {
-                done(if (stopRequested) "सहेजना रोका गया" else "सहेजा नहीं जा सका: ${e.message}")
+                done(j, if (j.stopped) "सहेजना रोका गया" else "सहेजा नहीं जा सका: ${e.message}")
             }
         }.start()
     }
