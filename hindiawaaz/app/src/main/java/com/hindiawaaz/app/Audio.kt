@@ -75,7 +75,29 @@ object Wav {
 }
 
 /** Streams 16-bit PCM into an AAC encoder and an MP4 container. */
-class AacWriter(fd: FileDescriptor, val sampleRate: Int, val channels: Int) {
+/** A 16-bit mono WAV written piece by piece (any length); sizes are filled in by [close]. */
+class WavStream(private val file: File, private val rate: Int) : java.io.Closeable {
+    private val out = java.io.BufferedOutputStream(file.outputStream(), 1 shl 16)
+    private var data = 0L
+
+    init { out.write(ByteArray(44)) }
+
+    fun write(pcm: ByteArray) { out.write(pcm); data += pcm.size }
+
+    override fun close() {
+        out.close()
+        RandomAccessFile(file, "rw").use { f ->
+            f.write(ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+                put("RIFF".toByteArray()); putInt((36 + data).toInt()); put("WAVE".toByteArray())
+                put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(1)
+                putInt(rate); putInt(rate * 2); putShort(2); putShort(16)
+                put("data".toByteArray()); putInt(data.toInt())
+            }.array())
+        }
+    }
+}
+
+class AacWriter(fd: FileDescriptor, val sampleRate: Int, val channels: Int, private val bitRate: Int = 64_000) {
     /** Encoded bytes written to the file so far. */
     var bytesWritten = 0L
         private set
@@ -89,7 +111,7 @@ class AacWriter(fd: FileDescriptor, val sampleRate: Int, val channels: Int) {
     init {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, 64_000)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
         }
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)

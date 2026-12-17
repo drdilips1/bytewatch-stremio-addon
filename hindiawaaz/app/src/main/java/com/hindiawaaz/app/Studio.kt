@@ -130,7 +130,7 @@ object Studio {
     private class Chunk(val sentence: HindiText.Sentence, val speech: FloatArray, val gap: FloatArray)
 
     /** Reads [script] aloud from sentence [from] (0 = the start). */
-    fun listen(context: Context, voiceId: String, script: String, speed: Float, from: Int = 0) {
+    fun listen(context: Context, voiceId: String, script: String, speed: Float, from: Int = 0, master: Boolean = true) {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
@@ -155,7 +155,7 @@ object Studio {
                     if (j.stopped) break
                     val s = sentences[i]
                     post(j, "वाक्य ${i + 1} / ${sentences.size}")
-                    val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed)
+                    val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed).let { if (master) Master.process(it, RATE) else it }
                     offer(Chunk(s, x, gap(s, speed)))
                 }
             } catch (e: HindiTts.Cancelled) {
@@ -255,7 +255,7 @@ object Studio {
 
     // ---- Save (M4A + SRT) ----
 
-    fun save(context: Context, voiceId: String, script: String, title: String, speed: Float) {
+    fun save(context: Context, voiceId: String, script: String, title: String, speed: Float, master: Boolean, wav: Boolean) {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
@@ -272,38 +272,49 @@ object Studio {
                 val safe = title.replace(Regex("""[\\/:*?"<>|\n]+"""), " ").trim().take(60).ifBlank { "Hindi Awaaz" }
                 val audio = File(outDir, "$safe.m4a")
                 val srt = File(outDir, "$safe.srt")
+                val wavFile = File(outDir, "$safe.wav")
                 val cues = ArrayList<Captions.Cue>()
+                // Mastered files are 48 kHz at 128 kbps, as podcast and video tools expect; the voice itself is made at 24 kHz.
+                val outRate = if (master) RATE * 2 else RATE
+                val wavOut = if (wav) WavStream(wavFile, outRate) else null
                 ParcelFileDescriptor.open(audio, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE).use { pfd ->
-                    val writer = AacWriter(pfd.fileDescriptor, RATE, 1)
+                    val writer = AacWriter(pfd.fileDescriptor, outRate, 1, if (master) 128_000 else 64_000)
+                    fun put(x: FloatArray) {
+                        val bytes = Wav.Pcm.of(if (master) Master.upsample2(x) else x, outRate).bytes
+                        writer.writePcm(bytes, bytes.size)
+                        wavOut?.write(bytes)
+                    }
                     try {
                         var samples = 0L
                         val lead = FloatArray(RATE / 5)
-                        writer.writePcm(Wav.Pcm.of(lead, RATE).bytes, lead.size * 2)
+                        put(lead)
                         samples += lead.size
                         for ((i, s) in sentences.withIndex()) {
                             if (j.stopped) throw HindiTts.Cancelled()
                             post(j, "सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
-                            val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed)
+                            val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed).let { if (master) Master.process(it, RATE) else it }
                             val startMs = samples * 1000 / RATE
                             val endMs = (samples + x.size) * 1000 / RATE
                             cues += Captions.cues(s.shown, startMs, endMs)
                             val all = x + gap(s, speed)
-                            val bytes = Wav.Pcm.of(all, RATE).bytes
-                            writer.writePcm(bytes, bytes.size)
+                            put(all)
                             samples += all.size
                         }
                         writer.finish()
+                        wavOut?.close()
                     } catch (e: Throwable) {
                         writer.release()
+                        runCatching { wavOut?.close() }
                         throw e
                     }
                 }
                 srt.writeText(Captions.srt(cues))
                 publish(app, audio, "audio/mp4")
                 publish(app, srt, "application/x-subrip")
-                main.post { lastSaved = listOf(audio, srt) }
+                if (wav) publish(app, wavFile, "audio/wav")
+                main.post { lastSaved = listOfNotNull(audio, srt, wavFile.takeIf { wav }) }
                 trimCache(app)
-                done(j, "सहेजा गया: Downloads/$FOLDER/${audio.name} और ${srt.name}")
+                done(j, "सहेजा गया: Downloads/$FOLDER/${audio.name}${if (wav) ", ${wavFile.name}" else ""} और ${srt.name}")
             } catch (e: Throwable) {
                 done(j, if (j.stopped) "सहेजना रोका गया" else "सहेजा नहीं जा सका: ${e.message ?: e.javaClass.simpleName}")
             }

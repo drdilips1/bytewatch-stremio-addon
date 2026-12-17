@@ -257,6 +257,9 @@ class MainActivity : Activity() {
         hereHint = text("", 12f, muted)
         actCard.addView(hereHint)
         actCard.gap(8)
+        actCard.addView(check("स्टूडियो क्वालिटी: साफ़, भरी हुई और हर वाक्य में एक-सी आवाज़ (-16 LUFS, 48 kHz)", "master", true))
+        actCard.addView(check("WAV भी सहेजें (एडिटिंग के लिए)", "wav", false))
+        actCard.gap(8)
         saveButton = button("सहेजें (M4A + कैप्शन .srt)") { save() }
         shareButton = button("भेजें") { Studio.share(this) }
         actCard.addView(row(saveButton, shareButton).apply { (getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1.8f })
@@ -350,6 +353,15 @@ class MainActivity : Activity() {
         lastSentence = -1
     }
 
+    private fun check(label: String, key: String, default: Boolean) = android.widget.CheckBox(this).apply {
+        text = label
+        textSize = 14f
+        setTextColor(ink)
+        isChecked = prefs.getBoolean(key, default)
+        buttonTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#D9601A"))
+        setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
+    }
+
     private fun refreshInfo() {
         if (!::scriptInfo.isInitialized) return
         val t = script.text.toString()
@@ -420,7 +432,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
         }
         // The script as written (not trimmed), so sentence positions match what is on screen.
-        Studio.listen(this, v, raw, speed, from)
+        Studio.listen(this, v, raw, speed, from, prefs.getBoolean("master", true))
         startedAt = System.currentTimeMillis()
         sounding = false
         refresh()
@@ -437,7 +449,7 @@ class MainActivity : Activity() {
         val t = scriptOrWarn() ?: return
         val first = HindiText.sentences(t).firstOrNull()?.shown ?: "Hindi Awaaz"
         val title = first.trimEnd('।', '॥', '.', '?', '!').take(40)
-        Studio.save(this, v, t, title, speed)
+        Studio.save(this, v, t, title, speed, prefs.getBoolean("master", true), prefs.getBoolean("wav", false))
         refresh()
     }
 
