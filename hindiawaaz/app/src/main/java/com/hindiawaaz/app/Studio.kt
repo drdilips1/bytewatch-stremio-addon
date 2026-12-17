@@ -116,7 +116,7 @@ object Studio {
         }
     }
 
-    private fun gap(s: HindiText.Sentence, speed: Float) = FloatArray((RATE * (if (s.paragraphEnd) PARAGRAPH_GAP_MS else GAP_MS) / 1000 / speed).toInt())
+    private fun gap(s: HindiText.Sentence, speed: Float, rate: Int = RATE) = FloatArray((rate * (if (s.paragraphEnd) PARAGRAPH_GAP_MS else GAP_MS) / 1000 / speed).toInt())
 
     /** Stops Listen or Save right away: the screen is free at once; a sentence being made is abandoned mid-way. */
     fun stop() {
@@ -145,6 +145,8 @@ object Studio {
         var failure: String? = null
         val queue = LinkedBlockingQueue<Chunk>(4)
         val end = Chunk(sentences[0], FloatArray(0), FloatArray(0))
+        // Studio quality plays at 48 kHz: its air lies above what 24 kHz can carry.
+        val playRate = if (master) RATE * 2 else RATE
         fun offer(c: Chunk) {
             // Never blocks for good: gives up once stopped (a full queue used to hold Stop for up to a minute).
             while (!queue.offer(c, 200, TimeUnit.MILLISECONDS)) if (j.stopped) return
@@ -156,7 +158,7 @@ object Studio {
                     val s = sentences[i]
                     post(j, "वाक्य ${i + 1} / ${sentences.size}")
                     val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed).let { if (master) Master.process(it, RATE) else it }
-                    offer(Chunk(s, x, gap(s, speed)))
+                    offer(Chunk(s, x, gap(s, speed, playRate)))
                 }
             } catch (e: HindiTts.Cancelled) {
                 // Stopped mid-sentence.
@@ -170,11 +172,11 @@ object Studio {
             }
         }
         Thread {
-            val min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+            val min = AudioTrack.getMinBufferSize(playRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
             val track = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(maxOf(min, RATE * 4 / 2))
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(playRate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(maxOf(min, playRate * 4 / 2))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
             // Audio focus: another app's sound or a call pauses the voice (resumed after), a notification makes it
@@ -220,7 +222,7 @@ object Studio {
                     val c = queue.poll(200, TimeUnit.MILLISECONDS) ?: continue
                     if (c === end) break
                     val range = c.sentence.start until c.sentence.start + c.sentence.shown.length
-                    val words = HindiText.wordTimes(c.sentence, c.speech, RATE)
+                    val words = HindiText.wordTimes(c.sentence, c.speech, playRate)
                     synchronized(marks) {
                         if (words.isEmpty()) marks += Mark(written, range, range)
                         for (w in words) marks += Mark(written + w.at, w.start until w.end, range)
@@ -231,7 +233,7 @@ object Studio {
                     while (pos < x.size && !j.stopped) {
                         if (paused.get()) { Thread.sleep(100); continue }
                         // Small writes, so Stop is heard within about 0.1 s.
-                        val n = track.write(x, pos, minOf(2400, x.size - pos), AudioTrack.WRITE_BLOCKING)
+                        val n = track.write(x, pos, minOf(playRate / 10, x.size - pos), AudioTrack.WRITE_BLOCKING)
                         if (n <= 0) break
                         pos += n
                     }
@@ -280,23 +282,23 @@ object Studio {
                 ParcelFileDescriptor.open(audio, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE).use { pfd ->
                     val writer = AacWriter(pfd.fileDescriptor, outRate, 1, if (master) 128_000 else 64_000)
                     fun put(x: FloatArray) {
-                        val bytes = Wav.Pcm.of(if (master) Master.upsample2(x) else x, outRate).bytes
+                        val bytes = Wav.Pcm.of(x, outRate).bytes
                         writer.writePcm(bytes, bytes.size)
                         wavOut?.write(bytes)
                     }
                     try {
                         var samples = 0L
-                        val lead = FloatArray(RATE / 5)
+                        val lead = FloatArray(outRate / 5)
                         put(lead)
                         samples += lead.size
                         for ((i, s) in sentences.withIndex()) {
                             if (j.stopped) throw HindiTts.Cancelled()
                             post(j, "सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
                             val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed).let { if (master) Master.process(it, RATE) else it }
-                            val startMs = samples * 1000 / RATE
-                            val endMs = (samples + x.size) * 1000 / RATE
+                            val startMs = samples * 1000 / outRate
+                            val endMs = (samples + x.size) * 1000 / outRate
                             cues += Captions.cues(s.shown, startMs, endMs)
-                            val all = x + gap(s, speed)
+                            val all = x + gap(s, speed, outRate)
                             put(all)
                             samples += all.size
                         }

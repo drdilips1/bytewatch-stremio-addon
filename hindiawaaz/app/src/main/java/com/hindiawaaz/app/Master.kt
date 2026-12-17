@@ -13,26 +13,72 @@ import kotlin.math.sqrt
 
 /**
  * Mastering for spoken audio, the chain a podcast or video voice-over gets:
- * rumble cut, less mud and more presence, softer "s", gentle compression, the same loudness for every sentence
- * (-16 LUFS, the usual target for podcasts and online video) and a peak limit (-1.5 dBFS) so nothing clips after encoding.
+ * rumble cut, less mud, more presence and sparkle ("khanak"), softer "s", gentle compression, then at 48 kHz an
+ * "air" exciter (the engine makes nothing above 12 kHz), the same loudness for every sentence (-14 LUFS, the level
+ * of YouTube and Spotify) and a peak limit so nothing clips after encoding.
  */
 object Master {
-    const val TARGET_LUFS = -16.0
-    private const val CEILING = 0.84f // -1.5 dBFS
+    const val TARGET_LUFS = -14.0
+    private const val CEILING = 0.85f // -1.4 dBFS (true peak stays under -1 dBTP)
 
+    /** How much air is mixed in, as a level below the voice (dB). */
+    var airDb = -25.0
+
+    /** The treble lift ("khanak") above 5 kHz, in dB. */
+    var shelfDb = 3.0
+
+    /** [input] at [rate] (24 kHz) in, mastered audio at twice the rate out. */
     fun process(input: FloatArray, rate: Int): FloatArray {
         if (input.isEmpty()) return input
-        var x = input.copyOf()
+        val x = input.copyOf()
         Biquad.highPass(rate, 80.0, 0.707).run(x)
         Biquad.peak(rate, 300.0, 1.0, -1.5).run(x)
         Biquad.peak(rate, 3200.0, 0.9, 2.0).run(x)
+        Biquad.highShelf(rate, 5000.0, 0.7, shelfDb).run(x)
         deEss(x, rate)
         gainTo(x, rate, -20.0)
         compress(x, rate)
-        gainTo(x, rate, TARGET_LUFS)
-        x = limit(x, rate)
-        fade(x, rate)
-        return x
+        val r2 = rate * 2
+        var y = upsample2(x)
+        air(y, r2)
+        // Twice: the limiter takes a little loudness back the first time.
+        repeat(2) { gainTo(y, r2, TARGET_LUFS); y = limit(y, r2) }
+        fade(y, r2)
+        return y
+    }
+
+    /**
+     * Air: the 3 kHz+ band is softly saturated, which makes its harmonics, and only those above 11 kHz are mixed back
+     * in, quietly. The ear hears sparkle and crisp consonants, as from a good microphone.
+     */
+    private fun air(x: FloatArray, rate: Int) {
+        val band = x.copyOf()
+        Biquad.highPass(rate, 3000.0, 0.707).run(band)
+        var e = 0.0
+        for (v in band) e += v.toDouble() * v
+        val rms = sqrt(e / band.size)
+        if (rms < 1e-5) return
+        val drive = (3.0 / rms).toFloat()
+        for (i in band.indices) band[i] = kotlin.math.tanh(drive * band[i]) / drive
+        // Steep (48 dB per octave), so none of the distortion lands where the words are.
+        repeat(4) { Biquad.highPass(rate, 11000.0, 0.707).run(band) }
+        var a = 0.0; var t = 0.0
+        for (i in x.indices) { a += band[i].toDouble() * band[i]; t += x[i].toDouble() * x[i] }
+        if (a < 1e-12) return
+        val g = (sqrt(t / a) * 10.0.pow(airDb / 20)).toFloat()
+        // Only on voiced sound (vowels and the like): air on a burst turned क into ख, and on "s" it hisses.
+        val low = x.copyOf()
+        repeat(2) { Biquad.lowPass(rate, 1000.0, 0.707).run(low) }
+        val c = exp(-1.0 / (0.008 * rate))
+        val cw = exp(-1.0 / (0.004 * rate))
+        var el = 0.0; var ea = 0.0; var w = 0.0
+        for (i in x.indices) {
+            el = c * el + (1 - c) * low[i] * low[i]
+            ea = c * ea + (1 - c) * x[i] * x[i]
+            val voiced = ((el / (ea + 1e-12) - 0.5) / 0.35).coerceIn(0.0, 1.0)
+            w = cw * w + (1 - cw) * voiced
+            x[i] += (g * w).toFloat() * band[i]
+        }
     }
 
     // ---- Loudness (ITU-R BS.1770: K-weighting, 400 ms blocks, absolute and relative gates) ----
@@ -187,6 +233,11 @@ class Biquad(private val b0: Double, private val b1: Double, private val b2: Dou
         fun highPass(rate: Int, f: Double, q: Double): Biquad {
             val w = 2 * PI * f / rate; val al = sin(w) / (2 * q); val c = cos(w)
             return make((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al)
+        }
+
+        fun lowPass(rate: Int, f: Double, q: Double): Biquad {
+            val w = 2 * PI * f / rate; val al = sin(w) / (2 * q); val c = cos(w)
+            return make((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al)
         }
 
         fun peak(rate: Int, f: Double, q: Double, db: Double): Biquad {
