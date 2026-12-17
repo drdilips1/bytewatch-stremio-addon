@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         hereHint = text("", 12f, muted)
         actCard.addView(hereHint)
         actCard.gap(8)
-        actCard.addView(check("स्टूडियो क्वालिटी: साफ़, भरी हुई और हर वाक्य में एक-सी आवाज़ (-16 LUFS, 48 kHz)", "master", true))
+        actCard.addView(check("स्टूडियो क्वालिटी: तेज़, खनकदार, साफ़ और हर वाक्य में एक-सी आवाज़ (-14 LUFS, 48 kHz)", "master", true))
         actCard.addView(check("WAV भी सहेजें (एडिटिंग के लिए)", "wav", false))
         actCard.gap(8)
         saveButton = button("सहेजें (M4A + कैप्शन .srt)") { save() }
