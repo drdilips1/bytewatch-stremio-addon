@@ -1,0 +1,238 @@
+package com.hindiawaaz.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import androidx.core.content.FileProvider
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.LinkedBlockingQueue
+
+/**
+ * Turns a script into speech in a copied voice, sentence by sentence: hear it (each sentence plays as soon as
+ * it is made), save it as M4A with SRT captions, share both. Sentences already made are kept on disk, so
+ * saving after listening (or listening again) doesn't make them twice.
+ */
+object Studio {
+    private const val RATE = HindiTts.RATE
+    private const val GAP_MS = 450
+    private const val PARAGRAPH_GAP_MS = 800
+    const val FOLDER = "Hindi Awaaz"
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /** What's happening, for the screen: null = idle. */
+    @Volatile var status: String? = null
+        private set
+    @Volatile var busy = false
+        private set
+    @Volatile var playing = false
+        private set
+    @Volatile private var stopRequested = false
+    var listener: (() -> Unit)? = null
+
+    /** The last saved audio and captions (internal copies, for sharing). */
+    var lastSaved: List<File> = emptyList()
+        private set
+
+    private fun post(msg: String?) = main.post { status = msg; listener?.invoke() }
+    private fun done(msg: String?) = main.post { busy = false; playing = false; status = msg; listener?.invoke() }
+
+    // ---- Sentences already made, kept on disk as 16-bit PCM ----
+
+    private fun pieceFile(context: Context, voiceId: String, sentence: String): File {
+        val md = MessageDigest.getInstance("SHA-1").digest("v1|$voiceId|$sentence".toByteArray())
+        val name = md.joinToString("") { "%02x".format(it) }
+        return File(File(context.cacheDir, "pieces").apply { mkdirs() }, "$name.pcm")
+    }
+
+    private fun piece(context: Context, voiceId: String, sentence: String): FloatArray {
+        val f = pieceFile(context, voiceId, sentence)
+        if (f.exists()) return Wav.Pcm(f.readBytes(), RATE).toFloats()
+        val x = HindiTts.speak(voiceId, sentence)
+        val tmp = File(f.path + ".part")
+        tmp.writeBytes(Wav.Pcm.of(x, RATE).bytes)
+        tmp.renameTo(f)
+        return x
+    }
+
+    /** Keeps the sentence cache under about 300 MB (oldest first). */
+    private fun trimCache(context: Context) {
+        val files = File(context.cacheDir, "pieces").listFiles()?.sortedBy { it.lastModified() } ?: return
+        var total = files.sumOf { it.length() }
+        for (f in files) {
+            if (total < 300L * 1024 * 1024) break
+            total -= f.length()
+            f.delete()
+        }
+    }
+
+    private fun gap(s: HindiText.Sentence) = FloatArray(RATE * (if (s.paragraphEnd) PARAGRAPH_GAP_MS else GAP_MS) / 1000)
+
+    fun stop() {
+        stopRequested = true
+    }
+
+    // ---- Listen ----
+
+    fun listen(context: Context, voiceId: String, script: String) {
+        if (busy) return
+        val sentences = HindiText.sentences(script)
+        if (sentences.isEmpty()) return
+        busy = true
+        playing = true
+        stopRequested = false
+        post("आवाज़ बन रही है…")
+        val app = context.applicationContext
+        var failure: String? = null
+        val queue = LinkedBlockingQueue<FloatArray>(4)
+        val end = FloatArray(0)
+        val maker = Thread {
+            try {
+                for ((i, s) in sentences.withIndex()) {
+                    if (stopRequested) break
+                    post("बोल रहा है: वाक्य ${i + 1} / ${sentences.size}")
+                    val x = piece(app, voiceId, s.shown)
+                    queue.put(x + gap(s))
+                }
+            } catch (e: Exception) {
+                failure = "आवाज़ नहीं बन पाई: ${e.message}"
+                stopRequested = true
+            } finally {
+                queue.put(end)
+            }
+        }
+        Thread {
+            val min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(maxOf(min, RATE * 4 / 2))
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+            try {
+                track.play()
+                maker.start()
+                while (true) {
+                    val x = queue.take()
+                    if (x === end) break
+                    var pos = 0
+                    while (pos < x.size && !stopRequested) {
+                        val n = track.write(x, pos, minOf(4800, x.size - pos), AudioTrack.WRITE_BLOCKING)
+                        if (n <= 0) break
+                        pos += n
+                    }
+                    if (stopRequested) break
+                }
+                if (!stopRequested) {
+                    // Let the last sentence finish playing.
+                    Thread.sleep(400)
+                }
+            } finally {
+                stopRequested = true
+                runCatching { track.pause(); track.flush(); track.stop() }
+                track.release()
+                maker.join(60_000)
+                trimCache(app)
+                done(failure)
+            }
+        }.start()
+    }
+
+    // ---- Save (M4A + SRT) ----
+
+    fun save(context: Context, voiceId: String, script: String, title: String) {
+        if (busy) return
+        val sentences = HindiText.sentences(script)
+        if (sentences.isEmpty()) return
+        busy = true
+        stopRequested = false
+        val app = context.applicationContext
+        Thread {
+            try {
+                val outDir = File(app.filesDir, "saved").apply { mkdirs() }
+                outDir.listFiles()?.forEach { it.delete() }
+                val safe = title.replace(Regex("""[\\/:*?"<>|\n]+"""), " ").trim().take(60).ifBlank { "Hindi Awaaz" }
+                val audio = File(outDir, "$safe.m4a")
+                val srt = File(outDir, "$safe.srt")
+                val cues = ArrayList<Captions.Cue>()
+                ParcelFileDescriptor.open(audio, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE).use { pfd ->
+                    val writer = AacWriter(pfd.fileDescriptor, RATE, 1)
+                    try {
+                        var samples = 0L
+                        val lead = FloatArray(RATE / 5)
+                        writer.writePcm(Wav.Pcm.of(lead, RATE).bytes, lead.size * 2)
+                        samples += lead.size
+                        for ((i, s) in sentences.withIndex()) {
+                            if (stopRequested) error("रोका गया")
+                            post("सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
+                            val x = piece(app, voiceId, s.shown)
+                            val startMs = samples * 1000 / RATE
+                            val endMs = (samples + x.size) * 1000 / RATE
+                            cues += Captions.cues(s.shown, startMs, endMs)
+                            val all = x + gap(s)
+                            val bytes = Wav.Pcm.of(all, RATE).bytes
+                            writer.writePcm(bytes, bytes.size)
+                            samples += all.size
+                        }
+                        writer.finish()
+                    } catch (e: Exception) {
+                        writer.release()
+                        throw e
+                    }
+                }
+                srt.writeText(Captions.srt(cues))
+                publish(app, audio, "audio/mp4")
+                publish(app, srt, "application/x-subrip")
+                main.post { lastSaved = listOf(audio, srt) }
+                trimCache(app)
+                done("सहेजा गया: Downloads/$FOLDER/${audio.name} और ${srt.name}")
+            } catch (e: Exception) {
+                done(if (stopRequested) "सहेजना रोका गया" else "सहेजा नहीं जा सका: ${e.message}")
+            }
+        }.start()
+    }
+
+    /** A copy of [file] in Downloads/Hindi Awaaz, where people look for saved files. */
+    private fun publish(context: Context, file: File, mime: String) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val cr = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, file.name)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = cr.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: return
+            cr.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+            cr.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            return
+        }
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), FOLDER).apply { mkdirs() }
+        file.copyTo(File(dir, file.name), overwrite = true)
+    }
+
+    // ---- Share ----
+
+    fun share(context: Context) {
+        val files = lastSaved.filter { it.exists() }
+        if (files.isEmpty()) return
+        val uris = ArrayList<Uri>(files.map { FileProvider.getUriForFile(context, context.packageName + ".files", it) })
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "*/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "ऑडियो और कैप्शन भेजें"))
+    }
+}

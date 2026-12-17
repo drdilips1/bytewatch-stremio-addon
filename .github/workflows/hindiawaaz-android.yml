@@ -1,0 +1,84 @@
+name: Hindi Awaaz Android APK
+
+# Builds only on a push that touches hindiawaaz/ (or this file) and whose last commit has no "[skip ci]",
+# or when started by hand. GitHub also skips "[skip ci]" pushes itself; the check below makes it explicit.
+on:
+  push:
+    branches: [claude/hindi-awaaz]
+    paths:
+      - "hindiawaaz/**"
+      - ".github/workflows/hindiawaaz-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # publish the APK to the hindiawaaz-apk release
+
+concurrency:
+  group: hindiawaaz-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hindiawaaz
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch the voice engine (sherpa-onnx native library)
+        env:
+          SHERPA_ONNX_VERSION: v1.13.8 # must match app/src/main/java/com/k2fsa/sherpa/onnx/Tts.kt
+        run: |
+          curl -fsSL -o sherpa.tar.bz2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_ONNX_VERSION}/sherpa-onnx-${SHERPA_ONNX_VERSION}-android.tar.bz2"
+          mkdir -p sherpa app/src/main/jniLibs/arm64-v8a
+          tar xjf sherpa.tar.bz2 -C sherpa
+          cp -v $(find sherpa -path '*arm64-v8a/*.so') app/src/main/jniLibs/arm64-v8a/
+          test -f app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so
+          rm -rf sherpa sherpa.tar.bz2
+
+      - name: Test and build APK
+        env:
+          # Hindi Awaaz's own key only (never another app's).
+          KEYSTORE_B64: ${{ secrets.HINDIAWAAZ_KEYSTORE_B64 }}
+          HA_KEYSTORE_PASSWORD: ${{ secrets.HINDIAWAAZ_KEYSTORE_PASSWORD }}
+          HA_KEY_ALIAS: ${{ secrets.HINDIAWAAZ_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ha.keystore"
+            export HA_KEYSTORE="$RUNNER_TEMP/ha.keystore"
+          else
+            echo "::warning::No HINDIAWAAZ_KEYSTORE_B64 secret: signed with a temporary debug key (updates will need an uninstall)."
+          fi
+          chmod +x gradlew
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk HindiAwaaz.apk
+          ls -la HindiAwaaz.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --print-certs HindiAwaaz.apk | grep -i "SHA-256" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HindiAwaaz-apk
+          path: hindiawaaz/HindiAwaaz.apk
+
+      - name: Publish to the permanent download link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hindiawaaz-apk
+          name: Hindi Awaaz – Android app (latest build)
+          prerelease: true
+          overwrite_files: true
+          files: hindiawaaz/HindiAwaaz.apk
+          body: |
+            Latest build of Hindi Awaaz. Open this page on your phone and tap **HindiAwaaz.apk** to install.
+            Direct link: https://github.com/${{ github.repository }}/releases/download/hindiawaaz-apk/HindiAwaaz.apk

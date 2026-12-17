@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.HindiAwaaz" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#D9601A</item>
+        <item name="android:colorPrimaryDark">#B44A10</item>
+        <item name="android:colorAccent">#D9601A</item>
+        <item name="android:windowBackground">#F7EFE6</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -1,0 +1,51 @@
+package com.hindiawaaz.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HindiTextTest {
+    @Test fun numbers() {
+        assertEquals("पाँच", HindiText.words(5))
+        assertEquals("निन्यानबे", HindiText.words(99))
+        assertEquals("एक सौ एक", HindiText.words(101))
+        assertEquals("उन्नीस सौ पचासी", HindiText.words(1985))
+        assertEquals("दो हज़ार पच्चीस", HindiText.words(2025))
+        assertEquals("एक लाख", HindiText.words(100_000))
+        assertEquals("बारह लाख चौंतीस हज़ार पाँच सौ छप्पन", HindiText.words(1_234_556))
+        assertEquals("तीन करोड़", HindiText.words(30_000_000))
+    }
+
+    @Test fun numbersInText() {
+        assertEquals("मेरा जन्म उन्नीस सौ पचासी में हुआ था।", HindiText.numbersToWords("मेरा जन्म 1985 में हुआ था।"))
+        assertEquals("दाम पाँच सौ रुपये है", HindiText.numbersToWords("दाम ₹500 है"))
+        assertEquals("एक लाख रुपये", HindiText.numbersToWords("₹1,00,000"))
+        assertEquals("साढ़े नहीं, तीन दशमलव पाँच प्रतिशत", HindiText.numbersToWords("साढ़े नहीं, 3.5%"))
+        assertEquals("दस बजकर तीस मिनट पर", HindiText.numbersToWords("10:30 पर"))
+        assertEquals("दस से बारह लोग", HindiText.numbersToWords("10-12 लोग"))
+        assertEquals("पच्चीस", HindiText.numbersToWords("२५"))
+        assertEquals("नौ आठ सात छह पाँच चार तीन दो एक शून्य", HindiText.numbersToWords("9876543210"))
+        assertEquals("पाँच, छह और सात", HindiText.numbersToWords("5, 6 और 7"))
+    }
+
+    @Test fun engineText() {
+        val e = HindiText.forEngine("उसने ज़मीन पर पड़ी किताब उठाई और फ़ौरन पढ़ने लगा।")
+        assertFalse(e.any { it in '\u0958'..'\u095F' })
+        assertFalse(e.contains('।'))
+        assertTrue(e.endsWith("."))
+        assertFalse(HindiText.forEngine("मेरा जन्म 1985 में हुआ था।").any { it.isDigit() })
+        // Short lines are padded at the front.
+        assertTrue(HindiText.forEngine("नमस्ते!").startsWith("        "))
+        assertEquals("ठीक है?", HindiText.forEngine("ठीक है?").trim())
+    }
+
+    @Test fun sentences() {
+        val s = HindiText.sentences("नमस्ते! आज हम एक नई कहानी पढ़ेंगे। क्या आप तैयार हैं?\n\nचलिए शुरू करते हैं॥")
+        assertEquals(listOf("नमस्ते!", "आज हम एक नई कहानी पढ़ेंगे।", "क्या आप तैयार हैं?", "चलिए शुरू करते हैं॥"), s.map { it.shown })
+        assertEquals(listOf(false, false, true, true), s.map { it.paragraphEnd })
+        val long = (1..30).joinToString(", ") { "यह वाक्य का हिस्सा है" } + "।"
+        assertTrue(HindiText.sentences(long).size > 1)
+        assertTrue(HindiText.sentences(long).all { it.shown.length <= 220 })
+    }
+}

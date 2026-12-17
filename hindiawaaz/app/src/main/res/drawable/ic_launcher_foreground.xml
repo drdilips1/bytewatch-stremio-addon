@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A microphone with sound waves on both sides, and the Devanagari dot-and-bar (shirorekha) above it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- shirorekha -->
+    <path android:fillColor="#FFFFFF" android:pathData="M36,30h36v4h-36z" />
+    <!-- mic capsule hanging from the bar -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M47,34h14v20a7,7 0 0 1 -14,0z" />
+    <!-- mic holder -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.5" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M41,52a13,13 0 0 0 26,0 M54,65v8 M47,74h14" />
+    <!-- sound waves -->
+    <path android:strokeColor="#FFF3E0" android:strokeWidth="3" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M33,44a14,14 0 0 0 0,16 M27,40a21,21 0 0 0 0,24 M75,44a14,14 0 0 1 0,16 M81,40a21,21 0 0 1 0,24" />
+</vector>
