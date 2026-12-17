@@ -94,7 +94,9 @@ object HindiTts {
             if (d2 < d1) second else first
         }
         if (best.samples.isEmpty()) error("इंजन ने कोई आवाज़ नहीं बनाई")
-        val trimmed = Sample.trimRunOn(best.samples, best.sampleRate, spoken.trim())
+        val cut = Sample.trimRunOn(best.samples, best.sampleRate, spoken.trim())
+        // Yes/no questions end on a rise, which the engine doesn't make itself.
+        val trimmed = if (Prosody.risesAtEnd(sentence)) Prosody.raiseEnd(cut, best.sampleRate) else cut
         val bright = Brightness.match(Voices.appContext, voiceId, ref.samples, trimmed, best.sampleRate)
         val out = Sample.dehiss(bright, best.sampleRate, lowPass = Voices.get(voiceId)?.denoised ?: true)
         if (best.sampleRate == RATE) out else Voices.resample(out, best.sampleRate, RATE)

@@ -84,7 +84,7 @@ object Studio {
     // ---- Sentences already made, kept on disk as 16-bit PCM ----
 
     private fun pieceFile(context: Context, voiceId: String, sentence: String): File {
-        val md = MessageDigest.getInstance("SHA-1").digest("v1|$voiceId|$sentence".toByteArray())
+        val md = MessageDigest.getInstance("SHA-1").digest("v2|$voiceId|$sentence".toByteArray())
         val name = md.joinToString("") { "%02x".format(it) }
         return File(File(context.cacheDir, "pieces").apply { mkdirs() }, "$name.pcm")
     }
