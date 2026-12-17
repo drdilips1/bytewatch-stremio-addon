@@ -46,6 +46,10 @@ class MainActivity : Activity() {
     private lateinit var saveButton: Button
     private lateinit var shareButton: Button
     private lateinit var status: TextView
+    private lateinit var hereHint: TextView
+    private var startedAt = 0L
+    /** True once the first word is heard (the button says "getting ready" until then). */
+    private var sounding = false
     private lateinit var speedLabel: TextView
     private lateinit var busyBar: ProgressBar
     private var player: MediaPlayer? = null
@@ -79,7 +83,10 @@ class MainActivity : Activity() {
         Studio.listener = { refresh() }
         // The word being read is highlighted strongly, its sentence lightly; the cursor goes to the sentence,
         // so after Stop "from here" carries on from it.
-        Studio.onWord = { word, sentence -> highlight(word, sentence) }
+        Studio.onWord = { word, sentence ->
+            highlight(word, sentence)
+            if (!sounding) { sounding = true; refresh() }
+        }
         refreshVoices()
         refresh()
         if (!HindiTts.supported) toast("यह फ़ोन आवाज़ इंजन नहीं चला सकता (64-बिट ARM फ़ोन चाहिए)")
@@ -180,7 +187,13 @@ class MainActivity : Activity() {
 
         val scriptCard = card()
         scriptCard.addView(text("2. स्क्रिप्ट", 17f, bold = true))
-        script = EditText(this).apply {
+        // Tapping in the script picks the sentence "from here" starts at: it is tinted and named on the button.
+        script = object : EditText(this) {
+            override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+                super.onSelectionChanged(selStart, selEnd)
+                if (::script.isInitialized) showCursorSentence()
+            }
+        }.apply {
             hint = "यहाँ हिंदी में लिखें या पेस्ट करें…"
             minLines = 6
             gravity = Gravity.TOP or Gravity.START
@@ -190,7 +203,7 @@ class MainActivity : Activity() {
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable?) = refreshInfo()
+                override fun afterTextChanged(s: Editable?) { refreshInfo(); showCursorSentence() }
             })
         }
         scriptCard.addView(script)
@@ -226,21 +239,27 @@ class MainActivity : Activity() {
             addView(text("2×", 12f, muted).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
         })
         actCard.gap(8)
-        listenButton = button("▶ शुरू से सुनें", primary = true) { if (Studio.busy) Studio.stop() else listen(fromCursor = false) }
+        listenButton = button("▶ शुरू से सुनें", primary = true) {
+            // A second tap in the first moment is a double tap, not "stop".
+            if (!Studio.busy) listen(fromCursor = false)
+            else if (System.currentTimeMillis() - startedAt > 800) Studio.stop()
+        }
         hereButton = button("▶ यहाँ से") { listen(fromCursor = true) }
         actCard.addView(row(listenButton, hereButton).apply {
             (getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1.6f
             for (i in 0 until childCount) getChildAt(i).layoutParams.height = dp(50)
         })
-        actCard.addView(text("\"यहाँ से\": स्क्रिप्ट में किसी वाक्य पर टैप करें, फिर दबाएँ।", 12f, muted))
+        // Right under the buttons, so it is always in view: what is happening after a tap.
+        busyBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true }
+        actCard.addView(busyBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(6) })
+        status = text("", 15f, Color.parseColor("#B04A10"), bold = true)
+        actCard.addView(status)
+        hereHint = text("", 12f, muted)
+        actCard.addView(hereHint)
         actCard.gap(8)
         saveButton = button("सहेजें (M4A + कैप्शन .srt)") { save() }
         shareButton = button("भेजें") { Studio.share(this) }
         actCard.addView(row(saveButton, shareButton).apply { (getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1.8f })
-        busyBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true }
-        actCard.addView(busyBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(10) })
-        status = text("", 14f, muted)
-        actCard.addView(status)
         col.addView(actCard)
         col.gap(16)
 
@@ -265,14 +284,18 @@ class MainActivity : Activity() {
         engineButton.text = if (EnginePack.installing) "रोकें" else "डाउनलोड करें (${EnginePack.SIZE_MB} MB, एक बार)"
 
         val ready = installed && selectedVoice != null && HindiTts.supported
-        listenButton.text = if (Studio.busy) "■ रोकें" else "▶ शुरू से सुनें"
+        listenButton.text = when {
+            !Studio.busy -> "▶ शुरू से सुनें"
+            Studio.playing && !sounding -> "■ रोकें (तैयार हो रही है…)"
+            else -> "■ रोकें"
+        }
         listenButton.isEnabled = Studio.busy || ready
-        hereButton.isEnabled = !Studio.busy && ready
+        hereButton.isEnabled = !Studio.busy && ready && HindiText.sentences(script.text.toString()).size > 1
         saveButton.isEnabled = !Studio.busy && ready
         shareButton.isEnabled = !Studio.busy && Studio.lastSaved.isNotEmpty()
         listOf(listenButton, hereButton, saveButton, shareButton).forEach { it.alpha = if (it.isEnabled) 1f else 0.4f }
         busyBar.visibility = if (Studio.busy) View.VISIBLE else View.GONE
-        if (!Studio.busy && ::script.isInitialized) clearHighlight()
+        if (!Studio.busy && ::script.isInitialized) { clearHighlight(); showCursorSentence() }
         status.text = Studio.status ?: when {
             !installed -> "पहले ऊपर से इंजन डाउनलोड करें।"
             selectedVoice == null -> "पहले एक आवाज़ रिकॉर्ड करें या फ़ाइल से लें।"
@@ -297,6 +320,28 @@ class MainActivity : Activity() {
             script.setSelection(sentence.first)
         }
         script.bringPointIntoView(word.first)
+    }
+
+    /** While idle: tints the sentence the cursor is in and names it on the "from here" button. */
+    private fun showCursorSentence() {
+        if (!::hereButton.isInitialized || Studio.busy) return
+        val e = script.text
+        val all = HindiText.sentences(e.toString())
+        e.removeSpan(sentenceSpan)
+        if (all.size < 2) {
+            hereButton.text = "▶ यहाँ से"
+            hereHint.text = if (all.isEmpty()) "" else "एक से ज़्यादा वाक्य हों, तो किसी वाक्य पर टैप करके वहीं से सुन सकते हैं।"
+            hereButton.isEnabled = false; hereButton.alpha = 0.4f
+            return
+        }
+        val i = HindiText.sentenceAt(all, script.selectionStart.coerceAtLeast(0))
+        val st = all[i]
+        val end = (st.start + st.shown.length).coerceAtMost(e.length)
+        if (st.start < end) e.setSpan(sentenceSpan, st.start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        hereButton.text = "▶ वाक्य ${i + 1} से"
+        hereHint.text = "रंगीन वाक्य (${i + 1} / ${all.size}) से सुनने के लिए \"वाक्य ${i + 1} से\" दबाएँ। दूसरा वाक्य चुनने के लिए उस पर टैप करें।"
+        val ok = selectedVoice != null && EnginePack.isInstalled() && HindiTts.supported
+        hereButton.isEnabled = ok; hereButton.alpha = if (ok) 1f else 0.4f
     }
 
     private fun clearHighlight() {
@@ -376,7 +421,15 @@ class MainActivity : Activity() {
         }
         // The script as written (not trimmed), so sentence positions match what is on screen.
         Studio.listen(this, v, raw, speed, from)
+        startedAt = System.currentTimeMillis()
+        sounding = false
         refresh()
+        // The sentence being made is tinted at once, before its sound is ready.
+        HindiText.sentences(raw).getOrNull(from)?.let { st ->
+            val end = (st.start + st.shown.length).coerceAtMost(script.text.length)
+            script.text.removeSpan(sentenceSpan)
+            if (st.start < end) script.text.setSpan(sentenceSpan, st.start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
     }
 
     private fun save() {
