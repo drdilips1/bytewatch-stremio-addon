@@ -25,6 +25,7 @@ import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 
@@ -44,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var saveButton: Button
     private lateinit var shareButton: Button
     private lateinit var status: TextView
+    private lateinit var speedLabel: TextView
     private lateinit var busyBar: ProgressBar
     private var player: MediaPlayer? = null
     private var pendingRecord = false
@@ -51,6 +53,13 @@ class MainActivity : Activity() {
     private val accent = Color.parseColor("#D9601A")
     private val ink = Color.parseColor("#2B2118")
     private val muted = Color.parseColor("#7A6A5C")
+
+    /** Speech speed for Listen and Save, 0.7–2× in steps of 0.1. */
+    private var speed: Float
+        get() = prefs.getFloat("speed", 1f).coerceIn(Stretch.MIN, Stretch.MAX)
+        set(v) = prefs.edit().putFloat("speed", v).apply()
+
+    private fun speedText(v: Float) = "रफ़्तार: ${"%.1f".format(v)}×" + if (kotlin.math.abs(v - 1f) < 0.01f) " (सामान्य)" else ""
 
     private var selectedVoice: String?
         get() = prefs.getString("voice", null)?.takeIf { Voices.get(it) != null } ?: Voices.list().lastOrNull()?.id
@@ -187,6 +196,28 @@ class MainActivity : Activity() {
 
         val actCard = card()
         actCard.addView(text("3. सुनें और सहेजें", 17f, bold = true))
+        speedLabel = text(speedText(speed), 15f)
+        actCard.addView(speedLabel)
+        val steps = ((Stretch.MAX - Stretch.MIN) * 10).toInt() // 0.7 … 2.0 in 0.1 steps
+        actCard.addView(SeekBar(this).apply {
+            max = steps
+            progress = ((speed - Stretch.MIN) * 10 + 0.5f).toInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, p: Int, fromUser: Boolean) {
+                    val v = Stretch.MIN + p / 10f
+                    speedLabel.text = speedText(v)
+                    if (fromUser) { speed = v; refreshInfo() }
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    if (Studio.busy && Studio.playing) toast("नई रफ़्तार अगली बार सुनने पर लागू होगी")
+                }
+            })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+        actCard.addView(LinearLayout(this).apply {
+            addView(text("0.7×", 12f, muted), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(text("2×", 12f, muted).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        })
         actCard.gap(8)
         listenButton = button("▶ सुनें", primary = true) { if (Studio.busy) Studio.stop() else listen() }
         actCard.addView(listenButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
@@ -240,7 +271,7 @@ class MainActivity : Activity() {
         if (!::scriptInfo.isInitialized) return
         val t = script.text.toString()
         val n = HindiText.sentences(t).size
-        val secs = HindiText.estimateSeconds(t).toInt()
+        val secs = (HindiText.estimateSeconds(t) / speed).toInt()
         scriptInfo.text = if (n == 0) "" else "$n वाक्य · लगभग ${if (secs < 60) "$secs सेकंड" else "${(secs + 30) / 60} मिनट"}"
     }
 
@@ -288,7 +319,7 @@ class MainActivity : Activity() {
         val v = selectedVoice ?: return
         val t = scriptOrWarn() ?: return
         player?.release(); player = null
-        Studio.listen(this, v, t)
+        Studio.listen(this, v, t, speed)
         refresh()
     }
 
@@ -297,7 +328,7 @@ class MainActivity : Activity() {
         val t = scriptOrWarn() ?: return
         val first = HindiText.sentences(t).firstOrNull()?.shown ?: "Hindi Awaaz"
         val title = first.trimEnd('।', '॥', '.', '?', '!').take(40)
-        Studio.save(this, v, t, title)
+        Studio.save(this, v, t, title, speed)
         refresh()
     }
 

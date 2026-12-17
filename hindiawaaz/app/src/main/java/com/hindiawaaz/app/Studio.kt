@@ -77,7 +77,7 @@ object Studio {
         }
     }
 
-    private fun gap(s: HindiText.Sentence) = FloatArray(RATE * (if (s.paragraphEnd) PARAGRAPH_GAP_MS else GAP_MS) / 1000)
+    private fun gap(s: HindiText.Sentence, speed: Float) = FloatArray((RATE * (if (s.paragraphEnd) PARAGRAPH_GAP_MS else GAP_MS) / 1000 / speed).toInt())
 
     fun stop() {
         stopRequested = true
@@ -85,7 +85,7 @@ object Studio {
 
     // ---- Listen ----
 
-    fun listen(context: Context, voiceId: String, script: String) {
+    fun listen(context: Context, voiceId: String, script: String, speed: Float) {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
@@ -102,8 +102,8 @@ object Studio {
                 for ((i, s) in sentences.withIndex()) {
                     if (stopRequested) break
                     post("बोल रहा है: वाक्य ${i + 1} / ${sentences.size}")
-                    val x = piece(app, voiceId, s.shown)
-                    queue.put(x + gap(s))
+                    val x = Stretch.speed(piece(app, voiceId, s.shown), RATE, speed)
+                    queue.put(x + gap(s, speed))
                 }
             } catch (e: Exception) {
                 failure = "आवाज़ नहीं बन पाई: ${e.message}"
@@ -151,7 +151,7 @@ object Studio {
 
     // ---- Save (M4A + SRT) ----
 
-    fun save(context: Context, voiceId: String, script: String, title: String) {
+    fun save(context: Context, voiceId: String, script: String, title: String, speed: Float) {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
@@ -176,11 +176,11 @@ object Studio {
                         for ((i, s) in sentences.withIndex()) {
                             if (stopRequested) error("रोका गया")
                             post("सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
-                            val x = piece(app, voiceId, s.shown)
+                            val x = Stretch.speed(piece(app, voiceId, s.shown), RATE, speed)
                             val startMs = samples * 1000 / RATE
                             val endMs = (samples + x.size) * 1000 / RATE
                             cues += Captions.cues(s.shown, startMs, endMs)
-                            val all = x + gap(s)
+                            val all = x + gap(s, speed)
                             val bytes = Wav.Pcm.of(all, RATE).bytes
                             writer.writePcm(bytes, bytes.size)
                             samples += all.size
