@@ -48,6 +48,25 @@ object Master {
     }
 
     /**
+     * A real microphone recording (already at its own rate, already de-noised): the same chain without the added air,
+     * since a microphone has its own; a smaller treble lift.
+     */
+    fun recording(input: FloatArray, rate: Int): FloatArray {
+        if (input.isEmpty()) return input
+        var x = input.copyOf()
+        Biquad.highPass(rate, 80.0, 0.707).run(x)
+        Biquad.peak(rate, 300.0, 1.0, -1.5).run(x)
+        Biquad.peak(rate, 3200.0, 0.9, 2.0).run(x)
+        Biquad.highShelf(rate, 5000.0, 0.7, shelfDb * 2 / 3).run(x)
+        deEss(x, rate)
+        gainTo(x, rate, -20.0)
+        compress(x, rate)
+        repeat(2) { gainTo(x, rate, TARGET_LUFS); x = limit(x, rate) }
+        fade(x, rate)
+        return x
+    }
+
+    /**
      * Air: the 3 kHz+ band is softly saturated, which makes its harmonics, and only those above 11 kHz are mixed back
      * in, quietly. The ear hears sparkle and crisp consonants, as from a good microphone.
      */

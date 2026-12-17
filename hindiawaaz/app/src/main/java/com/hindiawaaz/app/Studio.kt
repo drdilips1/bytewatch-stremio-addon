@@ -261,6 +261,65 @@ object Studio {
         if (busy) return
         val sentences = HindiText.sentences(script)
         if (sentences.isEmpty()) return
+        // Mastered files are 48 kHz at 128 kbps, as podcast and video tools expect; the voice itself is made at 24 kHz.
+        val outRate = if (master) RATE * 2 else RATE
+        output(context, title, outRate, if (master) 128_000 else 64_000, wav) { app, j, out ->
+            for ((i, s) in sentences.withIndex()) {
+                if (j.stopped) throw HindiTts.Cancelled()
+                post(j, "सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
+                val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed).let { if (master) Master.process(it, RATE) else it }
+                out.speech(s.shown, x)
+                out.put(gap(s, speed, outRate))
+            }
+        }
+    }
+
+    /**
+     * Saves the user's own reading of the script ([Reading.Take]s in a raw recording): each sentence's last take,
+     * cleaned (noise taken out, pauses tightened), at [speed], mastered if asked, with captions timed by the takes.
+     */
+    fun saveReading(context: Context, rec: Reading.Recording, sentences: List<HindiText.Sentence>, title: String, speed: Float, master: Boolean, wav: Boolean) {
+        if (busy) return
+        val rate = rec.rate
+        output(context, title, rate, if (master) 128_000 else 96_000, wav) { _, j, out ->
+            val takes = Reading.lastTakes(rec)
+            val noise = Reading.noiseProfile(rec)
+            for ((n, t) in takes.withIndex()) {
+                if (j.stopped) throw HindiTts.Cancelled()
+                post(j, "आपकी रिकॉर्डिंग सँवारी जा रही है: ${n * 100 / takes.size}% (वाक्य ${t.sentence + 1})")
+                val s = sentences.getOrNull(t.sentence) ?: continue
+                var x = Reading.speech(Reading.clean(rec.read(t.start, t.end), rate, noise), rate) ?: continue
+                x = Stretch.speed(x, rate, speed)
+                if (master) x = Master.recording(x, rate)
+                out.speech(s.shown, x)
+                out.put(gap(s, speed, rate))
+            }
+            if (out.cues.isEmpty()) error("रिकॉर्डिंग में कोई आवाज़ नहीं मिली")
+        }
+    }
+
+    /** Where saved audio goes: an M4A (and a WAV if asked), with captions alongside. */
+    class Out(val rate: Int, private val writer: AacWriter, private val wav: WavStream?) {
+        var samples = 0L
+            private set
+        val cues = ArrayList<Captions.Cue>()
+
+        fun put(x: FloatArray) {
+            val bytes = Wav.Pcm.of(x, rate).bytes
+            writer.writePcm(bytes, bytes.size)
+            wav?.write(bytes)
+            samples += x.size
+        }
+
+        /** [x] is [text] spoken: written, with captions for exactly its span. */
+        fun speech(text: String, x: FloatArray) {
+            val start = samples
+            put(x)
+            cues += Captions.cues(text, start * 1000 / rate, samples * 1000 / rate)
+        }
+    }
+
+    private fun output(context: Context, title: String, rate: Int, bitRate: Int, wav: Boolean, fill: (Context, Job, Out) -> Unit) {
         val app = context.applicationContext
         appContext = app
         val j = Job()
@@ -275,33 +334,15 @@ object Studio {
                 val audio = File(outDir, "$safe.m4a")
                 val srt = File(outDir, "$safe.srt")
                 val wavFile = File(outDir, "$safe.wav")
-                val cues = ArrayList<Captions.Cue>()
-                // Mastered files are 48 kHz at 128 kbps, as podcast and video tools expect; the voice itself is made at 24 kHz.
-                val outRate = if (master) RATE * 2 else RATE
-                val wavOut = if (wav) WavStream(wavFile, outRate) else null
+                val wavOut = if (wav) WavStream(wavFile, rate) else null
+                lateinit var cues: List<Captions.Cue>
                 ParcelFileDescriptor.open(audio, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE).use { pfd ->
-                    val writer = AacWriter(pfd.fileDescriptor, outRate, 1, if (master) 128_000 else 64_000)
-                    fun put(x: FloatArray) {
-                        val bytes = Wav.Pcm.of(x, outRate).bytes
-                        writer.writePcm(bytes, bytes.size)
-                        wavOut?.write(bytes)
-                    }
+                    val writer = AacWriter(pfd.fileDescriptor, rate, 1, bitRate)
                     try {
-                        var samples = 0L
-                        val lead = FloatArray(outRate / 5)
-                        put(lead)
-                        samples += lead.size
-                        for ((i, s) in sentences.withIndex()) {
-                            if (j.stopped) throw HindiTts.Cancelled()
-                            post(j, "सहेजा जा रहा है: ${i * 100 / sentences.size}% (वाक्य ${i + 1} / ${sentences.size})")
-                            val x = Stretch.speed(piece(app, voiceId, s.shown, j), RATE, speed).let { if (master) Master.process(it, RATE) else it }
-                            val startMs = samples * 1000 / outRate
-                            val endMs = (samples + x.size) * 1000 / outRate
-                            cues += Captions.cues(s.shown, startMs, endMs)
-                            val all = x + gap(s, speed, outRate)
-                            put(all)
-                            samples += all.size
-                        }
+                        val out = Out(rate, writer, wavOut)
+                        out.put(FloatArray(rate / 5))
+                        fill(app, j, out)
+                        cues = out.cues
                         writer.finish()
                         wavOut?.close()
                     } catch (e: Throwable) {

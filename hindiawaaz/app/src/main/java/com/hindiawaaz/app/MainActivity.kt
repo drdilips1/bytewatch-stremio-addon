@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.os.Bundle
+import java.io.File
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -44,6 +45,8 @@ class MainActivity : Activity() {
     private lateinit var listenButton: Button
     private lateinit var hereButton: Button
     private lateinit var saveButton: Button
+    private lateinit var readButton: Button
+    private var pendingReading = false
     private lateinit var shareButton: Button
     private lateinit var status: TextView
     private lateinit var hereHint: TextView
@@ -263,6 +266,10 @@ class MainActivity : Activity() {
         saveButton = button("सहेजें (M4A + कैप्शन .srt)") { save() }
         shareButton = button("भेजें") { Studio.share(this) }
         actCard.addView(row(saveButton, shareButton).apply { (getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1.8f })
+        actCard.gap(8)
+        readButton = button("🎙 खुद पढ़कर रिकॉर्ड करें (M4A + .srt)") { readAloud() }
+        actCard.addView(readButton, LinearLayout.LayoutParams(-1, -2))
+        actCard.addView(text("स्क्रिप्ट वाक्य-दर-वाक्य स्क्रीन पर आएगी; आपकी आवाज़ साफ़ और (टिक हो तो) स्टूडियो क्वालिटी में, कैप्शन के साथ सहेजी जाएगी।", 12f, muted))
         col.addView(actCard)
         col.gap(16)
 
@@ -296,7 +303,8 @@ class MainActivity : Activity() {
         hereButton.isEnabled = !Studio.busy && ready && HindiText.sentences(script.text.toString()).size > 1
         saveButton.isEnabled = !Studio.busy && ready
         shareButton.isEnabled = !Studio.busy && Studio.lastSaved.isNotEmpty()
-        listOf(listenButton, hereButton, saveButton, shareButton).forEach { it.alpha = if (it.isEnabled) 1f else 0.4f }
+        readButton.isEnabled = !Studio.busy
+        listOf(listenButton, hereButton, saveButton, shareButton, readButton).forEach { it.alpha = if (it.isEnabled) 1f else 0.4f }
         busyBar.visibility = if (Studio.busy) View.VISIBLE else View.GONE
         if (!Studio.busy && ::script.isInitialized) { clearHighlight(); showCursorSentence() }
         status.text = Studio.status ?: when {
@@ -564,6 +572,97 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    /**
+     * Teleprompter: the script one sentence at a time, large. "Next" when moving on (the taps time the captions),
+     * "again" to read a sentence once more (the last take is kept). The first second is silence, for the room's noise.
+     */
+    private fun readAloud() {
+        val raw = script.text.toString()
+        val sentences = HindiText.sentences(raw)
+        if (sentences.isEmpty()) { toast("पहले स्क्रिप्ट लिखें या पेस्ट करें"); return }
+        if (Studio.busy) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingReading = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            return
+        }
+        prefs.edit().putString("script", raw).apply()
+        val file = File(cacheDir, "reading.pcm")
+        val info = text("माइक के पास, शांत जगह पर, आराम से पढ़ें। \"शुरू करें\" दबाने के बाद 1 सेकंड चुप रहें।", 14f, muted)
+        val now = text(sentences[0].shown, 24f, bold = true).apply { setLineSpacing(0f, 1.2f); setPadding(0, dp(12), 0, dp(8)) }
+        val next = text(sentences.getOrNull(1)?.shown?.let { "आगे: $it" } ?: "", 16f, muted)
+        val level = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        val main = button("● शुरू करें", primary = true) {}
+        val again = button("↺ यह वाक्य दोबारा") {}.apply { isEnabled = false; alpha = 0.4f }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(info)
+            addView(ScrollView(context).apply {
+                addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(now); addView(next) })
+            }, LinearLayout.LayoutParams(-1, dp(280)))
+            addView(level, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(6) })
+            addView(main, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(8) })
+            addView(again, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }
+        var recorder: Reading.Recorder? = null
+        val starts = ArrayList<Pair<Int, Long>>()
+        var idx = 0
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("खुद पढ़कर रिकॉर्ड करें")
+            .setView(body)
+            .setNeutralButton("यहीं तक सहेजें", null)
+            .setNegativeButton("रद्द करें") { _, _ -> recorder?.stop(); file.delete() }
+            .setCancelable(false)
+            .create()
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        fun show() {
+            now.text = sentences[idx].shown
+            next.text = sentences.getOrNull(idx + 1)?.shown?.let { "आगे: $it" } ?: "(आख़िरी वाक्य)"
+            main.text = if (idx == sentences.lastIndex) "✓ पूरा, सहेजें" else "अगला वाक्य ▶"
+        }
+        fun finish() {
+            val r = recorder ?: return
+            val total = r.stop()
+            dialog.dismiss()
+            if (starts.isEmpty()) { file.delete(); return }
+            val rec = Reading.Recording(file, r.rate, starts.toList(), total)
+            val first = sentences.first().shown.trimEnd('।', '॥', '.', '?', '!').take(34)
+            Studio.saveReading(this, rec, sentences, "$first (मेरी आवाज़)", speed, prefs.getBoolean("master", true), prefs.getBoolean("wav", false))
+            refresh()
+        }
+        main.setOnClickListener {
+            val r = recorder
+            when {
+                r == null -> {
+                    val rec = Reading.Recorder(file) { peak, secs ->
+                        runOnUiThread {
+                            level.progress = (peak * 100).toInt()
+                            if (starts.isNotEmpty()) info.text = "रिकॉर्डिंग… ${secs.toInt() / 60}:${"%02d".format(secs.toInt() % 60)} · वाक्य ${idx + 1} / ${sentences.size}"
+                        }
+                    }
+                    try { rec.start() } catch (e: Exception) { toast(e.message ?: "माइक्रोफ़ोन नहीं चला"); return@setOnClickListener }
+                    recorder = rec
+                    main.isEnabled = false
+                    info.text = "चुप रहें… (कमरे की आवाज़ सुनी जा रही है)"
+                    now.postDelayed({
+                        if (!rec.isRunning) return@postDelayed
+                        starts += 0 to rec.samples
+                        main.isEnabled = true
+                        again.isEnabled = true; again.alpha = 1f
+                        info.text = "अब पढ़ें"
+                        show()
+                    }, (Reading.ROOM_SECONDS * 1000).toLong() + 150)
+                }
+                idx == sentences.lastIndex -> finish()
+                else -> { idx++; starts += idx to r.samples; show() }
+            }
+        }
+        again.setOnClickListener { recorder?.let { starts += idx to it.samples; info.text = "वाक्य ${idx + 1} फिर से पढ़ें" } }
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { if (starts.isEmpty()) { recorder?.stop(); file.delete(); dialog.dismiss() } else finish() } }
+        dialog.show()
+    }
+
     private fun importFile() {
         val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -590,6 +689,11 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC && pendingReading) {
+            pendingReading = false
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) readAloud()
+            else toast("रिकॉर्ड करने के लिए माइक्रोफ़ोन की अनुमति चाहिए")
+        }
         if (requestCode == REQ_MIC && pendingRecord) {
             pendingRecord = false
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) record()
