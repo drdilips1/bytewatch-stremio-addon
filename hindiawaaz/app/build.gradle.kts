@@ -15,8 +15,8 @@ android {
         targetSdk = 35
         // 64-bit ARM only (nearly every current phone); keeps the APK small.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.2.1"
     }
 
     // Hindi Awaaz's own key (never another app's): set by CI from the HINDIAWAAZ_* secrets.
