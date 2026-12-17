@@ -83,7 +83,8 @@ object HindiTts {
                     "frames_after_eos" to "2",
                 ),
             ),
-        ) { if (cancelled()) 0 else 1 }.also { if (cancelled()) throw Cancelled() }
+            CancelCheck(cancelled),
+        ).also { if (cancelled()) throw Cancelled() }
         val seed = seedFor(voiceId)
         val first = gen(seed)
         // Far too long or short for its words means the model lost its way: one more take, keep the closer one.
@@ -114,6 +115,15 @@ object HindiTts {
         val r = seconds / expected(text)
         return r in 0.55..1.8
     }
+}
+
+/**
+ * The engine's progress callback: returning 0 stops the sentence being made. A named class, not a lambda: the
+ * engine's native code looks for exactly `invoke(float[]): Integer`, which a Kotlin lambda doesn't have (1.2 crashed
+ * on Listen because of that). Kept by name in proguard-rules.pro.
+ */
+class CancelCheck(private val cancelled: () -> Boolean) : (FloatArray) -> Int {
+    override fun invoke(samples: FloatArray): Int = if (cancelled()) 0 else 1
 }
 
 /** Clean-up of the voice sample and of what the engine makes (from Paper to Audio's CloneCheck and RunOn). */

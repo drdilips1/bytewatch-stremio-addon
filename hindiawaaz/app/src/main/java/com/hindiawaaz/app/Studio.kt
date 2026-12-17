@@ -160,8 +160,9 @@ object Studio {
                 }
             } catch (e: HindiTts.Cancelled) {
                 // Stopped mid-sentence.
-            } catch (e: Exception) {
-                failure = "आवाज़ नहीं बन पाई: ${e.message}"
+            } catch (e: Throwable) {
+                // Any failure (also errors from the engine's native code) is shown, never a crash.
+                failure = "आवाज़ नहीं बन पाई: ${e.message ?: e.javaClass.simpleName}"
                 j.stopped = true
             } finally {
                 queue.clear()
@@ -239,8 +240,8 @@ object Studio {
                     Thread.sleep(400) // let the last sentence finish playing
                     remember(0) // heard to the end: "from here" starts over
                 }
-            } catch (e: Exception) {
-                failure = failure ?: "चलाने में गड़बड़: ${e.message}"
+            } catch (e: Throwable) {
+                failure = failure ?: "चलाने में गड़बड़: ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 j.stopped = true
                 am.abandonAudioFocusRequest(focus)
@@ -292,7 +293,7 @@ object Studio {
                             samples += all.size
                         }
                         writer.finish()
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
                         writer.release()
                         throw e
                     }
@@ -303,8 +304,8 @@ object Studio {
                 main.post { lastSaved = listOf(audio, srt) }
                 trimCache(app)
                 done(j, "सहेजा गया: Downloads/$FOLDER/${audio.name} और ${srt.name}")
-            } catch (e: Exception) {
-                done(j, if (j.stopped) "सहेजना रोका गया" else "सहेजा नहीं जा सका: ${e.message}")
+            } catch (e: Throwable) {
+                done(j, if (j.stopped) "सहेजना रोका गया" else "सहेजा नहीं जा सका: ${e.message ?: e.javaClass.simpleName}")
             }
         }.start()
     }
