@@ -104,6 +104,7 @@ class LiteMainActivity : Activity() {
         }
         Tonight.ensureScheduled(this)
         AppLog.offerCrashReport(this)
+        if (savedInstanceState == null) RatePrompt.maybeAsk(this)
         handleIntent(intent)
     }
 

@@ -422,6 +422,23 @@ function Library() {
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
 
+  // Apple's review popup, once, for someone who has been using the app: 5+ visits over 3+ days, a book in the library.
+  const hasBooks = !!books?.length;
+  useEffect(() => {
+    if (!native || !hasBooks) return;
+    try {
+      if (localStorage.getItem('narrato:rateAsked')) return;
+      const now = Date.now();
+      const first = +localStorage.getItem('narrato:firstOpen') || now;
+      localStorage.setItem('narrato:firstOpen', String(first));
+      const opens = (+localStorage.getItem('narrato:opens') || 0) + 1;
+      localStorage.setItem('narrato:opens', String(opens));
+      if (opens < 5 || now - first < 3 * 86400000) return;
+      localStorage.setItem('narrato:rateAsked', '1');
+      setTimeout(() => Speech.askReview().catch(() => {}), 2500);
+    } catch {}
+  }, [hasBooks]);
+
   // Files opened in the app from elsewhere (Files, Mail, Share → Narrato): added to the library.
   useEffect(() => {
     if (!native) return;

@@ -4,6 +4,7 @@ import AVFoundation
 import MediaPlayer
 import UIKit
 import Vision
+import StoreKit
 
 /// Reads the book aloud with the iPhone's own voices, by itself: the page hands over the
 /// paragraphs once, then this keeps reading with the screen off or in another app, shows the
@@ -27,7 +28,8 @@ public class PaperSpeechPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizer
         CAPPluginMethod(name: "downloadPack", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "sleep", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "recognize", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "takeOpened", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "takeOpened", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "askReview", returnType: CAPPluginReturnPromise)
     ]
 
     /// Where each chapter starts (paragraph numbers), for the sleep timer's "end of chapter".
@@ -81,6 +83,17 @@ public class PaperSpeechPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizer
     }
 
     // MARK: - Calls from the page
+
+    /// Narrato: Apple's own "Rate this app" popup (Apple decides whether it actually shows; at most 3 times a year).
+    @objc func askReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let scene = UIApplication.shared.connectedScenes
+                .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+                SKStoreReviewController.requestReview(in: scene)
+            }
+            call.resolve()
+        }
+    }
 
     @objc func start(_ call: CAPPluginCall) {
         let list: [String] = (call.getArray("paras") ?? []).map { ($0 as? String) ?? "" }
