@@ -32,7 +32,7 @@ The user chose: **no experiments on Play – add only to the stable line.**
 ## Builds (only when the user says so)
 
 - **"Build now Narrato"** / **"Build"** (see the GitHub rules above): on `claude/narrato-stable`, bump the `lite` flavor in
-  `paper2audio/android/app/build.gradle.kts` (next: **versionCode 43, versionName 1.9.33**), commit with
+  `paper2audio/android/app/build.gradle.kts` (next: **versionCode 44, versionName 1.9.34**), commit with
   `[narrato-only]` in the message, push the branch. CI "Paper2Audio Android APK" builds and publishes to the
   release **narrato-lite**: `Narrato.aab` (for Play) and `Narrato.apk` (phone test – it can't install over the
   Play copy, different signature; test through Play internal testing instead).
@@ -292,3 +292,12 @@ is set from its binary. Check Apple's verdict any time with a push whose message
 - iPhone: external group NARRATO PUBLIC approved by Beta App Review (8 Dec). **Build 17** (6 Dec, `530cd0c1`) VALID,
   has the voice-pace fix. Public link to be shared once enabled.
 - Reels: one 38 s reel with the iPhone-beta ending (`marketing/reel/`); the 5-reel plan is on hold.
+
+## 22 Dec 2026: batch 1 built (Android 1.9.33 code 43 + iPhone)
+- R8 on for release builds (rules from the dev line: sherpa-onnx, app code, JavascriptInterface, pdfbox, BouncyCastle).
+  Local check: lite release compiles, APK 62 → 46.7 MB, about 30% of classes obfuscated. Not run on a device here:
+  test every screen through Play internal testing before production.
+- One-time rating prompt: Android `RatePrompt.kt` (LiteSheet → Play page; 3+ days, 5+ opens, a book); iPhone
+  `askReview` in PaperSpeechPlugin (SKStoreReviewController) called from library.jsx with the same rule.
+- Plan for the next batches: `paper2audio/NARRATO-FEATURE-PLAN.md`. App Store listing: `marketing/app-store-listing.md`.
+- **Next Android build: versionCode 44, versionName 1.9.34.**
