@@ -755,6 +755,29 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
 - Fixed first in Audiohub+ (InkwellLocalPlugin.swift, not built yet): ebooks are picked as iOS's own copy (asCopy), which needs no file access; on a failed copy the message names LiveContainer's "Fix File Picker" setting. Port to AudioYam once confirmed in Audiohub+.
 
+## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
+- **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
+  (`dec-2026-d`): home-screen player widget (#20, paused when the app is swiped away, play resumes in the background),
+  Android Auto with the app closed (#21: skip buttons jump by your skip lengths, a finished episode leaves Continue).
+  No OceanofPDF in it (checked: only the ocean wallpaper files match "ocean").
+- **OceanofPDF (private, never in public AudioYam)** — works in test build #96 (v1.0.96, run 51541708764), slow
+  (the site's own timer + book page). Flow: hidden search in a book's sources (title + surname) → EPUB/PDF rows →
+  Read: a hidden WebView presses the format (click / requestSubmit / submit until it leaves the book page), the site's
+  code page text shows under the row, the user types the code (never automated, no cookie replay) → file fetched
+  (own fetch, else DownloadManager into the app folder, watched) → opens. Fallback: the site's page in a sheet.
+  - Code: Audiohub branch `ocean-test` **8a83005** (local to the AudioYam window) = Audiohub `test` branch now;
+    the user has the bundle (`audiohub-oceanpdf.bundle`, `ocean-test` on top of v1.0.83 9eb963d). Handoff doc for it
+    was given to the user (OCEANOFPDF-HANDOFF.md: files, flow, limits).
+  - Files: android `OceanBook.java`, `OceanDownload.java`, `OceanParse.java`, `OceanPDFActivity.java`,
+    `OceanPDFPlugin.java` (+ manifest activity/theme `AppTheme.OceanSheet`, MainActivity registers the plugin);
+    `src/lib/oceanpdf.js`, `src/components/ocean-results.jsx` (+ hooks in source-results.jsx, Discover.jsx,
+    ebook-search.jsx, styles.css), `tests/oceanpdf.test.js`, `docs/private-oceanofpdf.md`; flag `VITE_OCEANPDF_PRIVATE=true`.
+  - **User (24 Dec): port it to Audiohub+, then remove it from AudioYam's GitHub.** Handed to the Audiohub+ window
+    (it changes `inkwell/`; take the code from Audiohub `test` @ 8a83005 or the bundle; Audiohub+ is `app.inkwell.books`,
+    same package, so the Java ports as is). **Only after the port is confirmed:** reset Audiohub `test` to `work`,
+    delete the test-build artifacts of runs #86–#96, and the user closes draft PR #22 /
+    `feature/private-oceanofpdf-webview` (not made by Claude). Nothing removed yet.
+
 ## AUDIOHUB+ — what a new AudioYam window needs to know (24 Dec)
 - **Audiohub+** is the user's private, main app. AudioYam started as its public copy and the two share most code
   (same `src/`, `android/`, `ios-plugins/` layout, same `app.inkwell.books` Java package).
@@ -774,7 +797,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     + book folders, Easynews chapters, Usenet button names, Bluetooth metadata crash fix (#18), chapter jump (#16),
     smaller source buttons, links → book data, Discover books in another language + "Search <language> releases",
     real-books-only recommendations, sleep timer Go back (#19), home-screen player widget (#20, + paused when swiped
-    away), Android Auto with the app closed (#21). The user asked about porting these; not started.
+    away), Android Auto with the app closed (#21) — all released in v1.0.97. The user asked about porting these; not started.
+    Also wanted in Audiohub+ (24 Dec): the private OceanofPDF feature (see "24 Dec" above).
 - **Audiohub+ builds** (only when the user says "Build"; ask first):
   - Android: GitHub `inkwell-apk.yml` on its branch, signed with INKWELL_KEYSTORE_BASE64 only (never another key).
   - iPhone TestFlight: **Codemagic** app `bytewatch-stremio-addon` (id 6b1adb5c83f8e838aba62af5), workflow
