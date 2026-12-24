@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InkwellDownloadsPlugin.class);
         registerPlugin(InkwellTranscribePlugin.class);
         registerPlugin(InkwellWebPlugin.class);
+        registerPlugin(OceanPDFPlugin.class);
         registerPlugin(InkwellUpdatePlugin.class);
         registerPlugin(InkwellReadAloudPlugin.class);
         registerPlugin(InkwellListenPlugin.class);

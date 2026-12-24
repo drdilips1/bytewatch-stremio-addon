@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { langFits, bookLang, ebookSourceRank, isCompanion } from '../lib/booklang.js';
+import { CAN_OCEAN_PDF } from '../lib/oceanpdf.js';
+import { OceanInSources } from './ocean-results.jsx';
 import { Icon } from './icons.jsx';
 import { toast } from './common.jsx';
 import { searchSources, sourceAddons, fmtSize, sourceLabel, sureMatches } from '../sources/sourceaddons.js';
@@ -439,6 +441,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
       {!pending && !total && entries.length > 0 && <p class="muted pad-s">{looseCount ? 'No results that are clearly this book.' : 'No source results.'}</p>}
       {showKind === 'audio' && section('Audiobooks', audioGroups, moreAudio, setMoreAudio)}
       {showKind === 'ebook' && section('Ebooks', ebookGroups, moreEbooks, setMoreEbooks)}
+      {CAN_OCEAN_PDF && (title || query) && !book?.comic && <OceanInSources title={title || query} author={author} />}
       {looseCount > 0 && (
         <button class="btn ghost-wide src-fold" onClick={() => setShowLoose(!showLoose)}>
           <b>

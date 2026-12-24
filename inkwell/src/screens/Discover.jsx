@@ -3,6 +3,8 @@ import { memo } from 'preact/compat';
 import { Grid, Empty, Skeleton, AskButton } from '../components/common.jsx';
 import { Icon } from '../components/icons.jsx';
 import { searchAll, SOURCES, sourceRank } from '../sources/index.js';
+import { CAN_OCEAN_PDF } from '../lib/oceanpdf.js';
+import { OceanResults } from '../components/ocean-results.jsx';
 import { persisted, useStore } from '../lib/store.js';
 import { nav } from '../lib/nav.js';
 import { BooksellerAnswer, askNow, looksLikeRequest } from '../components/bookseller.jsx';
@@ -164,6 +166,7 @@ const Results = memo(function Results({ results, filter, setFilter, term, pendin
         <ResultGroup key={src} src={src} items={items} />
       ))}
       {sourceAddons().length > 0 && (filter === 'all' || filter === 'audio' || filter === 'text') && <SourceResults query={term} title={term} />}
+      {CAN_OCEAN_PDF && !sourceAddons().length && (filter === 'all' || filter === 'text') && <OceanResults term={term} />}
       {(results.au || !pending) && seed && <RelatedRows book={seed} label={seed.title} />}
       {!pending && !total && !sourceAddons().length && (
         <Empty icon="search" title="No matches">

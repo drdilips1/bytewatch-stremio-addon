@@ -16,6 +16,14 @@
     </style>
 
 
+    <!-- OceanofPDF's sheet (private builds): see-through, the app shows dimmed behind it. -->
+    <style name="AppTheme.OceanSheet" parent="AppTheme.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
+    </style>
+
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
     </style>

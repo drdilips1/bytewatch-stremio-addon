@@ -776,7 +776,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     (it changes `inkwell/`; take the code from Audiohub `test` @ 8a83005 or the bundle; Audiohub+ is `app.inkwell.books`,
     same package, so the Java ports as is). **Only after the port is confirmed:** reset Audiohub `test` to `work`,
     delete the test-build artifacts of runs #86–#96, and the user closes draft PR #22 /
-    `feature/private-oceanofpdf-webview` (not made by Claude). Nothing removed yet.
+    `feature/private-oceanofpdf-webview` (not made by Claude).
+  - **Ported to Audiohub+ (24 Dec)**: inkwell/ on `claude/books-tbm-apk-enhancement-h1p51j` (see handoff/audiohub-plus.md
+    "24 Dec"); then the AudioYam traces were removed (see below).
 
 ## AUDIOHUB+ — what a new AudioYam window needs to know (24 Dec)
 - **Audiohub+** is the user's private, main app. AudioYam started as its public copy and the two share most code

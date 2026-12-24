@@ -14489,3 +14489,18 @@ html[data-motion='off'] *::after {
 .fp-bg:not(.fp-wall):not(.fp-living)::after { background: linear-gradient(180deg, transparent 35%, color-mix(in oklab, var(--dyn) 18%, rgba(5, 4, 12, 0.7)) 100%); }
 /* Its own layer inside the app, so the page's solid background can't cover it. */
 .app { position: relative; isolation: isolate; }
+/* Private OceanofPDF results (personal builds only) */
+.er-ocean { gap: 10px; }
+.er-ocean-cover { flex: 0 0 40px; width: 40px; height: 56px; border-radius: 6px; object-fit: cover; background: var(--border); }
+.ocean-note { font-size: 12px; margin: 6px 2px 0; }
+.ocean-saved { color: var(--ok, #3a9a5b); }
+
+/* OceanofPDF (private builds): the steps and the site's code box under a source row */
+.ocean-step { display: flex; align-items: center; gap: 8px; padding: 8px 2px 2px; font-size: 13px; color: var(--muted, #a9a39a); }
+.ocean-step .link, .ocean-code-row .link { margin-left: auto; background: none; border: 0; color: inherit; font-size: 13px; }
+.ocean-code { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(127, 127, 127, 0.1); }
+.ocean-code-text { white-space: pre-line; margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
+.ocean-code img { max-width: 100%; max-height: 80px; border-radius: 6px; background: #fff; margin-bottom: 8px; }
+.ocean-code-warn { margin: 0 0 8px; font-size: 12px; color: #d9822b; }
+.ocean-code-row { display: flex; gap: 8px; align-items: center; }
+.ocean-code-row input { flex: 1; min-width: 0; font-size: 18px; letter-spacing: 3px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(127, 127, 127, 0.35); background: transparent; color: inherit; }

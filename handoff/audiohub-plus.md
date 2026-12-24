@@ -136,6 +136,18 @@
 - Easynews: audiobook pages search audio only (m4b/m4a/mp3), ebook pages EPUB/PDF; each result shows its type; ebooks get Read (fetched with the sign-in into a blob, then the reader keeps it); names cleaned (cleanName, tested: "Bren&Atilde;&Acirc;&copy;" → "Brené"); title over details layout. In v1.0.239.
 
 
+## 24 Dec — OceanofPDF (private) ported from AudioYam — on the branch, NOT built
+- From Audiohub `ocean-test` 8a83005 (worked in AudioYam test build #96). Hidden search in a book's sources (title +
+  surname) and Library → Ebooks / Discover → EPUB/PDF rows → Read: a hidden WebView presses the format, the site's code
+  text shows under the row, the user types the code (never automated, no cookie replay) → file fetched (own fetch, else
+  DownloadManager into the app folder, watched) → opens. Fallback: the site's page in a sheet. Slow (the site's timer).
+- Files (inkwell/): android `OceanBook`, `OceanDownload`, `OceanParse`, `OceanPDFActivity`, `OceanPDFPlugin`.java (+ manifest
+  activity, `AppTheme.OceanSheet` in styles.xml, MainActivity registers the plugin); `src/lib/oceanpdf.js`,
+  `src/components/ocean-results.jsx`, hooks in source-results.jsx / ebook-search.jsx / Discover.jsx, styles.css;
+  `tests/oceanpdf.test.js`, `docs/private-oceanofpdf.md`. On by `VITE_OCEANPDF_PRIVATE=true` in `.env.production`.
+- Shared `src/`: only active with the Android OceanPDF plugin, which only Audiohub+ registers — Audibrisk / Hearth / Duet
+  unaffected. Untested on a device in Audiohub+ until the user says "Build".
+
 ## Before every build (user, 22 Nov — after v1.0.240 broke playing Library books)
 - Playing audiobooks comes first. A change that touches finding / opening / playing a book (player.js, debrid.js, sources/index.js getDetails) needs a test of that path, or it doesn't go in the build — say so instead.
 - Nothing that changes the user's TorBox / Real-Debrid account (delete, re-add) ships switched on until tested on real books; new risky features go in off by default.

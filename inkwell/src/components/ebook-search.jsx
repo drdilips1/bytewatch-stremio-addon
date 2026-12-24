@@ -1,6 +1,4 @@
-// Library → Ebooks: one search across the ebooks on this phone, in your TorBox /
-// Real-Debrid cloud, and in your source results (direct EPUB / PDF links), with
-// Read / Save right there.
+// Library → Ebooks: search this phone, your cloud, installed sources and your private OceanofPDF catalogue.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Cover, toast } from './common.jsx';
 import { Icon } from './icons.jsx';
@@ -10,6 +8,8 @@ import { matches } from '../lib/match.js';
 import { localSrc, cloud } from '../sources/index.js';
 import { savedEbooks, loadCloudEbook, directEbookFile, directReaderBook } from '../lib/epub.js';
 import { searchSources, sourceLabel } from '../sources/sourceaddons.js';
+import { CAN_OCEAN_PDF } from '../lib/oceanpdf.js';
+import { OceanResults } from './ocean-results.jsx';
 
 const READER = /#ebook$/;
 const fmtMb = (n) => (n ? ` · ${(n / 1048576).toFixed(1)} MB` : '');
@@ -128,6 +128,8 @@ export function EbookSearchResults({ q }) {
           )}
         </>
       )}
+
+      {CAN_OCEAN_PDF && <OceanResults term={term} />}
 
       <h3 class="section-label pad">From your sources</h3>
       {srcHits == null ? (

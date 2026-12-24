@@ -86,6 +86,13 @@
 
         </activity>
 
+        <activity
+            android:name=".OceanPDFActivity"
+            android:theme="@style/AppTheme.OceanSheet"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false" />
+
         <!-- Home-screen widget: Play a scene, Driving mode -->
         <receiver
             android:name=".SceneWidget"
