@@ -778,7 +778,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     delete the test-build artifacts of runs #86–#96, and the user closes draft PR #22 /
     `feature/private-oceanofpdf-webview` (not made by Claude).
   - **Ported to Audiohub+ (24 Dec)**: inkwell/ on `claude/books-tbm-apk-enhancement-h1p51j` (see handoff/audiohub-plus.md
-    "24 Dec"); then the AudioYam traces were removed (see below).
+    "24 Dec", commit 1677508). **AudioYam GitHub cleanup (24 Dec):** `test` reset to `work` 5971d04; Actions runs
+    #86–#96 deleted (with their APK artifacts); PR #22 closed; Cinder catalogue kept without OceanofPDF on new branch
+    **`cinder-catalogue`** (51873ac, on v1.0.97, not merged). **Still there (refused from Claude's session):** branches
+    `feature/private-oceanofpdf-webview` + `feature/cinder-extension-catalogue` (user deletes them on GitHub) and the
+    `test-build` release's AudioYam-test.apk (an OceanofPDF build; a clean test build of `test` replaces it). PR #22's
+    diff stays readable on GitHub even after the branch goes (only GitHub support can purge it). Backup of all three
+    old branches: `audiohub-github-backup.bundle` (sent to the user). Local `ocean-test` kept in the AudioYam clone.
 
 ## AUDIOHUB+ — what a new AudioYam window needs to know (24 Dec)
 - **Audiohub+** is the user's private, main app. AudioYam started as its public copy and the two share most code
