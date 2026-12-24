@@ -754,3 +754,32 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 ## Note 30 Nov — LiveContainer import (Reddit, LazzyEviil)
 - Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
 - Fixed first in Audiohub+ (InkwellLocalPlugin.swift, not built yet): ebooks are picked as iOS's own copy (asCopy), which needs no file access; on a failed copy the message names LiveContainer's "Fix File Picker" setting. Port to AudioYam once confirmed in Audiohub+.
+
+## AUDIOHUB+ — what a new AudioYam window needs to know (24 Dec)
+- **Audiohub+** is the user's private, main app. AudioYam started as its public copy and the two share most code
+  (same `src/`, `android/`, `ios-plugins/` layout, same `app.inkwell.books` Java package).
+  - Code: **drdilips1/bytewatch-stremio-addon**, branch **`claude/books-tbm-apk-enhancement-h1p51j`**, folder **`inkwell/`**.
+  - Its handoff: `handoff/audiohub-plus.md` (same repo); shared rules: `handoff/RULES.md`; ideas: `inkwell/ROADMAP.md`.
+  - `inkwell/src/` is also used by Audibrisk, Hearth and Duet: say so before changing it.
+  - App IDs: Audiohub+ `app.inkwell.books` ("Audiohub Plus" in App Store Connect); AudioYam `app.audiohub.player`.
+- **Porting rules**
+  - AudioYam → Audiohub+: anything can go (Audiohub+ has everything AudioYam has, plus private sources).
+  - Audiohub+ → AudioYam: 3-way merge per file (`git merge-file`), then scrub and grep. **Never** into AudioYam:
+    Libby, MyAnonamouse, Mobilism, Anna's Archive, Bookshare, tracker code, own encrypted sync (see RULES.md).
+  - Port base Audiohub+ → AudioYam: a9383856 / d242d5b8 (29 Nov), plus the 1 Dec port (work 7a848f8).
+  - AudioYam → Audiohub+: taken up to 7 Dec (Audiohub+ b859075 "AudioYam ports C–G", through AudioYam f809ce2),
+    and on 13 Dec the AudiobookBay phone fallback (Audiohub+ 6d38332: abbdirect.js, abbparse.js, pinnedGet;
+    Audiohub+ reads AudioYam's `config/abb.json`, so keep that file on `work`).
+  - **Not yet in Audiohub+** (AudioYam b3b8d66 → 5971d04, 13–24 Dec): titles in every script, Premiumize My files
+    + book folders, Easynews chapters, Usenet button names, Bluetooth metadata crash fix (#18), chapter jump (#16),
+    smaller source buttons, links → book data, Discover books in another language + "Search <language> releases",
+    real-books-only recommendations, sleep timer Go back (#19), home-screen player widget (#20, + paused when swiped
+    away), Android Auto with the app closed (#21). The user asked about porting these; not started.
+- **Audiohub+ builds** (only when the user says "Build"; ask first):
+  - Android: GitHub `inkwell-apk.yml` on its branch, signed with INKWELL_KEYSTORE_BASE64 only (never another key).
+  - iPhone TestFlight: **Codemagic** app `bytewatch-stremio-addon` (id 6b1adb5c83f8e838aba62af5), workflow
+    `audiohub-testflight`, started through the Codemagic API (token is a session network secret) — build 5002
+    uploaded 10 Dec. External group "family" was submitted for Beta review. SideStore IPA: `audiohub-ios.yml`.
+  - Codemagic free tier: 500 Mac minutes/month shared with Dipash; an Audiohub+ build takes ~6 min.
+- **Who does what:** the Audiohub+ window changes `inkwell/` in bytewatch-stremio-addon; the AudioYam window changes
+  drdilips1/Audiohub. A port into Audiohub+ is done by (or handed to) the Audiohub+ window, which builds with its key.
