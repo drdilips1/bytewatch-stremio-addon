@@ -147,6 +147,10 @@
   `tests/oceanpdf.test.js`, `docs/private-oceanofpdf.md`. On by `VITE_OCEANPDF_PRIVATE=true` in `.env.production`.
 - Shared `src/`: only active with the Android OceanPDF plugin, which only Audiohub+ registers — Audibrisk / Hearth / Duet
   unaffected. Untested on a device in Audiohub+ until the user says "Build".
+- **Private builds (user, 24 Dec: "Build only for me to download")**: `inkwell-apk.yml` → Run workflow with
+  `private` = true: no release, no web app, 1-day artifact; Claude downloads it, sends the APK to the user in chat, then
+  deletes the run. ⚠ A normal Audiohub+ build (push / dispatch without `private`) now publishes OceanofPDF in a public
+  release + web app: ask the user which they want before every Audiohub+ build.
 
 ## Before every build (user, 22 Nov — after v1.0.240 broke playing Library books)
 - Playing audiobooks comes first. A change that touches finding / opening / playing a book (player.js, debrid.js, sources/index.js getDetails) needs a test of that path, or it doesn't go in the build — say so instead.
