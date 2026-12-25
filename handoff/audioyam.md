@@ -777,8 +777,18 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     Delete above the usual grid; book menu "Add a tag" → "Add to folder"; Folders chip row on Library home. Built on
     the existing # tags (`bookTags`, synced). Checked in the real web app with Playwright.
   - **Test build #100** (v1.0.100, run 51699657950) from `work` 7d912bf = batch 1 + batch 2. Not released.
-- **Batch 3:** extra free audiobook sites (GoldenAudiobooks, FullLengthAudioBooks, BookAudioBooks, Audiozaic, I Am Going
-  To Read), ComicVine details, `cinder-catalogue` branch: filter banned names from the live list before any merge.
+- **Batch 3 — on `work` (pushed [skip ci], not built):**
+  - **Free to stream** (`src/sources/wpaudio.js`, `src/components/free-streams.jsx`, 4ba71cb): FullLengthAudioBooks +
+    BookAudioBooks (same WordPress layout as Cinder's adapter: `article.post`, `h2.entry-title a`, `<audio>` per part,
+    `.page-links` numbered pages; MP3s only on the site or `ipaudio*.club/com`). In a book's Sources (audio): one search
+    (title + surname), exact matches; Play = openAndPlay; SOURCES `fla` / `bab` (hidden, free; not in the store build).
+    Sites not reachable from the session — parsing tested on sample pages in Chromium only.
+  - Left out: GoldenAudiobooks (needs browser cookies = site protection), Audiozaic (countdown + separate download
+    site), I Am Going To Read (someone's private server at a raw IP).
+  - **Comic Vine** (`src/lib/comicvine.js`): key in Settings → Metadata providers (full edition); comic pages show
+    publisher · since year · issues · link, and its summary when the page has none; cached a week.
+  - **`cinder-catalogue` branch** 229d55d: ebook-download extensions (contentType "books" / "ebook") left out, so none
+    of the never-list sites show; still not merged into `work`.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
