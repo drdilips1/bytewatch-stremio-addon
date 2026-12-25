@@ -806,6 +806,18 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   - Library Home: `FolderRows` — each folder with books is a `Shelf` of covers (See all opens it); replaced the chip row.
   - Surprise me 🎲: `surprise(again)` exported from discover-tabs.jsx; opens Book with `surprise: true`, Book's topbar shows 🎲 that `nav.replace`s with the next pick (session no-repeat set). Back → Discover.
   - Test build #102 (v1.0.102, adc0201): dictionary fix, Manga / Web novels sections, folder rows, dice. Not yet confirmed on phone.
+- **Journal design (Dipash look) — branch `journal` on Audiohub (87fe756, off work), NOT merged, not built.** Brief: the
+  user's AudioYam-Journal-handoff.md (copy of its CSS in `src/journal.css`, glow in `src/lib/glow.js`).
+  - Settings → Appearance → Design: Classic / Journal (+ Ink / Paper / Noir / Your theme). `settings.design`,
+    `settings.journalPalette`; `journalOf()` + `JOURNAL` in theme.js (sets data-design / data-journal, accent vars,
+    drops data-polish). Theme / accent / dice change while Journal → journalPalette 'yours' (app.jsx effect).
+  - Fonts: @fontsource/dm-serif-display (latin, latin-ext) + @fontsource-variable/manrope, imported in main.jsx.
+  - Glow: `useCoverGlow(url)` (src/lib/useglow.js, stack: last screen wins), `.jr-glow` in app.jsx; body transparent.
+  - Home: `src/components/journal-home.jsx` (JrMasthead with ThemeDice, JrFeature = one rec per day via persisted
+    `jrFeature`, JrContinue, JrShelf, JrList, JrNumbered); Home.jsx picks them when `jr`; other rows restyled by CSS.
+  - Book page: kicker + glow + pull-quote first sentence (Description), rest by CSS under `.screen.book` (needs that
+    specificity: styles.css has `:root .screen.book …` rules).
+  - Step 2 of the brief: screenshots sent, WAITING for the user's OK before player, Library, Discover, Beyond the book.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
