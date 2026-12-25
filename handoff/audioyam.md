@@ -765,7 +765,16 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     insert/update_user_book_read; 1 min after progress stops, ≥5 % and ≥10 min apart, finish once; books already in
     progress when sync starts are seeded (not sent); no podcasts/comics. Toggle Settings → Hardcover → Sync my progress
     (on by default). Mutations not tried against the live API from the session — check on the phone.
-- **Batch 2 (next):** library folders (sample first — design change), KOReader Sync.
+- **Batch 2:**
+  - **KOReader Sync — on `work` 284d2b1, pushed [skip ci], not built**: `src/lib/kosync.js` (kosync API from KOReader's
+    api.json: /users/create, /users/auth, PUT /syncs/progress, GET /syncs/progress/:doc; headers x-auth-user/x-auth-key
+    = md5(password); document = KOReader partialMD5 — 1 KB at `1024 << 2i`, i=-1…10, shift mod 32 so i=-1 → 0; tested
+    against a Python port). Push: percentage with empty `progress` (KOReader then GotoPercent). Reader: "KOReader ·
+    device · N% through — Go there" pill on open; push 20 s after reading stops + on leave. Settings → Reading &
+    Kindle → KOReader Sync. EPUBs saved on the phone only (needs the file for the id). Not tried against a live server.
+  - **Library folders — sample sent 25 Dec, waiting for the user's OK**: a Folders tab of tile folders (2×2 covers,
+    name, count, in progress, + New folder) built on the existing # tags (`bookTags`, already synced); a folder opens
+    its books in the usual grid with Rename / Delete. Earlier note "no folders you name yourself" was wrong — # tags exist.
 - **Batch 3:** extra free audiobook sites (GoldenAudiobooks, FullLengthAudioBooks, BookAudioBooks, Audiozaic, I Am Going
   To Read), ComicVine details, `cinder-catalogue` branch: filter banned names from the live list before any merge.
 
