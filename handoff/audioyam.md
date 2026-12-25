@@ -756,7 +756,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - Fixed first in Audiohub+ (InkwellLocalPlugin.swift, not built yet): ebooks are picked as iOS's own copy (asCopy), which needs no file access; on a failed copy the message names LiveContainer's "Fix File Picker" setting. Port to AudioYam once confirmed in Audiohub+.
 
 ## 25 Dec — Cinder Pro gaps, in batches (user: "Make batches and start work")
-- **Batch 1 — on `work`, pushed [skip ci], not built:**
+- **Batch 1 — on `work` 2fd50fa, test build #99 (v1.0.99, run 51695586660; replaced the OceanofPDF AudioYam-test.apk), not released:**
   - Reader **Define** (one word) = free dictionary: Wiktionary REST `en.wiktionary.org/api/rest_v1/page/definition/<word>`
     (`src/lib/dictionary.js`, AiSheet kind `dict` in reader-select.jsx); "Meaning here (AI)" when AI is on; multi-word
     "Meaning" stays AI. Wiktionary's reply shape not tried from the session (host blocked) — check on the phone.
