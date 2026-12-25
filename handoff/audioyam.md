@@ -789,7 +789,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     publisher · since year · issues · link, and its summary when the page has none; cached a week.
   - **`cinder-catalogue` branch** 229d55d: ebook-download extensions (contentType "books" / "ebook") left out, so none
     of the never-list sites show; still not merged into `work`.
-- **Batch 4 — on `work` (pushed [skip ci], not built):**
+- **Batch 4 — on `work`; batches 3+4 in test build #101 (56ddbe9), not yet confirmed on phone:**
   - **MangaDex** 2b1ce49 (`src/sources/mangadex.js`): official API; results in Discover searches and comic pages
     (not on audiobook/ebook pages) as comic rows read in the app; `comicJson()` turns its feed / at-home answers into
     the reader's { issues } / { pages } (chapters.js, comic-reader.jsx, IssueList use it). One chapter per number,
