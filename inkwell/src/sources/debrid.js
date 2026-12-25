@@ -820,7 +820,15 @@ async function tbEnsure(magnet, hash, onStatus) {
     await sleep(1000);
     it = (await tbList('torrents')).find((t) => String(t.hash || '').toLowerCase() === hash);
   }
-  return it;
+  if (it) return it;
+  // Nothing to go on (callers read it.id): TorBox queued it — your plan's active downloads are all
+  // in use — or hasn't listed it yet. Say so instead of failing with "reading 'id'".
+  if (r?.data?.queued_id != null || /queue/i.test(`${r?.detail || ''} ${r?.error || ''}`)) {
+    const e = new Error("TorBox put it in its queue — your plan's downloads are all busy. It starts when one finishes (or remove one in TorBox).");
+    e.pending = { provider: 'torbox', hash, progress: 0 };
+    throw e;
+  }
+  throw new Error("TorBox took it but hasn't listed it yet — try again in a minute");
 }
 
 async function rdEnsure(magnet, hash, onStatus) {

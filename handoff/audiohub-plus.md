@@ -647,3 +647,8 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
   (InkwellWeb.pinnedGet, sources/abbdirect.js, lib/abbparse.js; addresses from AudioYam's config/abb.json on
   `work`). Hook in sourceaddons.js searchOnce; query = the main title (the + server takes it in the body).
   Not built yet: needs the next Android build.
+- 25 Dec (Codemagic/Dipash window): "Cannot read properties of undefined (reading 'id')" on Play · TorBox (user's
+  report, 1.0.277): tbEnsure returned nothing when TorBox answered without a torrent_id (queued — plan's active
+  downloads full — or not listed yet) and prepareMagnet read it.id. Now: queued → pending error (play when ready),
+  else "hasn't listed it yet — try again in a minute". debrid.js only. AudioYam has the same tbEnsure: port it.
+  Not built yet.
