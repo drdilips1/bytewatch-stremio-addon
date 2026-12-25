@@ -755,6 +755,20 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 - Adding a file or folder does nothing for a user who runs the iPhone app inside LiveContainer (works on a normal install / iPad).
 - Fixed first in Audiohub+ (InkwellLocalPlugin.swift, not built yet): ebooks are picked as iOS's own copy (asCopy), which needs no file access; on a failed copy the message names LiveContainer's "Fix File Picker" setting. Port to AudioYam once confirmed in Audiohub+.
 
+## 25 Dec — Cinder Pro gaps, in batches (user: "Make batches and start work")
+- **Batch 1 — on `work`, pushed [skip ci], not built:**
+  - Reader **Define** (one word) = free dictionary: Wiktionary REST `en.wiktionary.org/api/rest_v1/page/definition/<word>`
+    (`src/lib/dictionary.js`, AiSheet kind `dict` in reader-select.jsx); "Meaning here (AI)" when AI is on; multi-word
+    "Meaning" stays AI. Wiktionary's reply shape not tried from the session (host blocked) — check on the phone.
+  - **Hardcover progress sync** (`src/lib/hcsync.js`, `syncProgress` in sources/hardcover.js): status Reading/Read +
+    `progress_pages` (ebooks, from Hardcover's `pages`) or `progress_seconds` (audio, `audio_seconds`) via
+    insert/update_user_book_read; 1 min after progress stops, ≥5 % and ≥10 min apart, finish once; books already in
+    progress when sync starts are seeded (not sent); no podcasts/comics. Toggle Settings → Hardcover → Sync my progress
+    (on by default). Mutations not tried against the live API from the session — check on the phone.
+- **Batch 2 (next):** library folders (sample first — design change), KOReader Sync.
+- **Batch 3:** extra free audiobook sites (GoldenAudiobooks, FullLengthAudioBooks, BookAudioBooks, Audiozaic, I Am Going
+  To Read), ComicVine details, `cinder-catalogue` branch: filter banned names from the live list before any merge.
+
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
   (`dec-2026-d`): home-screen player widget (#20, paused when the app is swiped away, play resumes in the background),
