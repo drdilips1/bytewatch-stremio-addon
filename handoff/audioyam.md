@@ -803,6 +803,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     Hardcover sync is in batch 1). Sites not reachable from the session: parsing tested on sample pages only.
   - e35e991 Dictionary: pointer meanings ("The state of being X", "Plural of X", "In an X manner") also show X's own first 2 meanings (`ref` / `refDefs` in dictionary.js). Not built yet.
   - 9adc4a2 + next: on phone (#101) Discover showed neither. Now Discover has its own **Manga** (`manga-results.jsx`) and **Web novels** sections, both lazy, full edition only, each showing Searching… / didn't answer: <error> / nothing found (errors also logged). MangaDex no longer injected into SourceResults (it was folded among addon rows). `src/lib/comicjson.js` loads mangadex.js only for MangaDex links, so the store build has no MangaDex. Royal Road human-check page → clear error.
+  - Library Home: `FolderRows` — each folder with books is a `Shelf` of covers (See all opens it); replaced the chip row.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
