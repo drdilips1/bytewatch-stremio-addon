@@ -772,9 +772,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     against a Python port). Push: percentage with empty `progress` (KOReader then GotoPercent). Reader: "KOReader ·
     device · N% through — Go there" pill on open; push 20 s after reading stops + on leave. Settings → Reading &
     Kindle → KOReader Sync. EPUBs saved on the phone only (needs the file for the id). Not tried against a live server.
-  - **Library folders — sample sent 25 Dec, waiting for the user's OK**: a Folders tab of tile folders (2×2 covers,
-    name, count, in progress, + New folder) built on the existing # tags (`bookTags`, already synced); a folder opens
-    its books in the usual grid with Rename / Delete. Earlier note "no folders you name yourself" was wrong — # tags exist.
+  - **Library folders — on `work` 7d912bf** (user OK'd the sample): Library tab "Folders" (`src/components/lib-folders.jsx`):
+    tiles (2×2 covers, count, in progress), + New folder (kept in `libFolders` until a book goes in), inside: Rename /
+    Delete above the usual grid; book menu "Add a tag" → "Add to folder"; Folders chip row on Library home. Built on
+    the existing # tags (`bookTags`, synced). Checked in the real web app with Playwright.
+  - **Test build #100** (v1.0.100, run 51699657950) from `work` 7d912bf = batch 1 + batch 2. Not released.
 - **Batch 3:** extra free audiobook sites (GoldenAudiobooks, FullLengthAudioBooks, BookAudioBooks, Audiozaic, I Am Going
   To Read), ComicVine details, `cinder-catalogue` branch: filter banned names from the live list before any merge.
 
