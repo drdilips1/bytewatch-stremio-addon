@@ -789,6 +789,18 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     publisher · since year · issues · link, and its summary when the page has none; cached a week.
   - **`cinder-catalogue` branch** 229d55d: ebook-download extensions (contentType "books" / "ebook") left out, so none
     of the never-list sites show; still not merged into `work`.
+- **Batch 4 — on `work` (pushed [skip ci], not built):**
+  - **MangaDex** 2b1ce49 (`src/sources/mangadex.js`): official API; results in Discover searches and comic pages
+    (not on audiobook/ebook pages) as comic rows read in the app; `comicJson()` turns its feed / at-home answers into
+    the reader's { issues } / { pages } (chapters.js, comic-reader.jsx, IssueList use it). One chapter per number,
+    `settings.mangaLang` (default en), safe + suggestive only, data-saver pictures; `settings.mangadex` false = off.
+  - **Royal Road** 56ddbe9 (`src/sources/royalroad.js`, `src/lib/makeepub.js` with fflate, `web-novels.jsx`):
+    Discover search → Web novels → Get the book = EPUB of up to 600 chapters (4 at a time) made on the phone, saved
+    with `keepBytes` (now exported from epub.js) as `rr:<id>`, opens in the reader; hidden anti-copy lines removed;
+    lazy-loaded, not in the store build. Made EPUB checked with the app's own epubToHtml in Chromium.
+  - Left out: WEBTOON (its pictures need its own Referer header, which the reader can't send; many are on MangaDex),
+    magazines (file hosts with accounts / countdowns), Seekquel (no public API; it imports Hardcover's CSV, and
+    Hardcover sync is in batch 1). Sites not reachable from the session: parsing tested on sample pages only.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
