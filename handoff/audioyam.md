@@ -801,6 +801,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   - Left out: WEBTOON (its pictures need its own Referer header, which the reader can't send; many are on MangaDex),
     magazines (file hosts with accounts / countdowns), Seekquel (no public API; it imports Hardcover's CSV, and
     Hardcover sync is in batch 1). Sites not reachable from the session: parsing tested on sample pages only.
+  - e35e991 Dictionary: pointer meanings ("The state of being X", "Plural of X", "In an X manner") also show X's own first 2 meanings (`ref` / `refDefs` in dictionary.js). Not built yet.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
