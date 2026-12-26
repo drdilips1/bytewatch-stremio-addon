@@ -867,6 +867,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         (my item 14 misread it): restored and redesigned. Journal book hero is a 3-col grid: Rating | Genre (first
         genre) | Publisher strip with labels and hairlines; then Save | Liked it | Not for me | Read later as four equal
         labelled cells (pill-lab / pill-txt spans, hidden in Classic). The ⋯-menu verdict copies were taken out again.
+    21. [done] "See that search is fast": source results already stream per addon and Discover's searchAll runs
+        every source in parallel; the one serial step was my short-title retry, now started alongside the first
+        search (serial only for addons with a requests-per-minute limit). Test build #106 = journal ed37a3c.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
