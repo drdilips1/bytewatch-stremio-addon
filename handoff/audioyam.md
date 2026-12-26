@@ -870,6 +870,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     21. [done] "See that search is fast": source results already stream per addon and Discover's searchAll runs
         every source in parallel; the one serial step was my short-title retry, now started alongside the first
         search (serial only for addons with a requests-per-minute limit). Test build #106 = journal ed37a3c.
+    22. #106 on phone: MangaDex "Timed out after 15s"; Royal Road "HTTP 403 — Just a moment…" (Cloudflare check on
+        every search). Royal Road can't be searched without bypassing it (not allowed): section now says so and links
+        to the site's search in the browser. MangaDex goes direct (relay worker inkwell/workers/audiohub.js RELAY_OK
+        lacks api.mangadex.org); timeout message now suggests a network block. Asked owner to open
+        https://api.mangadex.org/ping in the phone browser to see if the network blocks it.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
