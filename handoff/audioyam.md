@@ -817,7 +817,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     `jrFeature`, JrContinue, JrShelf, JrList, JrNumbered); Home.jsx picks them when `jr`; other rows restyled by CSS.
   - Book page: kicker + glow + pull-quote first sentence (Description), rest by CSS under `.screen.book` (needs that
     specificity: styles.css has `:root .screen.book …` rules).
-  - Step 2 of the brief: screenshots sent, WAITING for the user's OK before player, Library, Discover, Beyond the book.
+  - Test build #104 (87fe756) on phone: user liked it overall but said too spaced out, no sheen / contrast / clarity,
+    masthead misaligned. Round 2 f343174 (journal.css end): --gap 28, --edge 20, stronger text colours, 1px lines,
+    soft cover shadows + accent button top light, light-mode glow about half, Classic BookCard / pills / tiles /
+    mini player flattened, masthead short date + dice inside (checked 320–412 px). Not built yet.
+  - Next after OK: player, Library, Discover, Podcasts, Settings, Beyond the book.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
