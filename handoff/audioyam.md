@@ -853,6 +853,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     16. [done 6th round] Hero by Rhonda Byrne hidden in loose matches: the TorBox copy's name "Hero by Rhonda Byrne"
         was taken as the title; splitAuthor now reads "Title by Author" and sameBook drops a trailing "by <author>".
         Fixes are on journal; also wanted on work.
+    17. [done] The Secret (Rhonda Byrne): 123 unrelated results shown. run() returned the precise (title+author)
+        search's results unchecked, but many addons ignore the author. Now every result goes through sameBook; a
+        short title (<=2 words) with nothing that fits searches once more with "title author" as the words.
+        On journal; also wanted on work.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
