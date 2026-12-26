@@ -832,6 +832,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     6. [done a104c31] "In general margin is too much": --edge 16, --gap 22 everywhere in Journal.
     7. [done a104c31, on journal only] Addon error showed the name twice ("X X isn't answering"). Also wanted on work.
     - Not a code issue: "LibGen English EPUB isn't answering" is the user's own addon (AudioYam has no LibGen code).
+    8. [done 4th round] Too much gap everywhere (Discover top: one-line search, tabs as small words, tighter).
+    9. [done 4th round] Book page upper texts misaligned: .book-hero had 24px side padding on top of the content's;
+       now head and body share var(--edge); publisher / badges left-aligned.
+    10. [done 4th round] Your copies + "Last played" tag unsightly: plain list, Last played = small brass word,
+        first copy = 2px brass bar + filled dot, tags as plain small caps. Checked with injected sample markup.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
