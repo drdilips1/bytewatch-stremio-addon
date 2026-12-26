@@ -857,6 +857,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         search's results unchecked, but many addons ignore the author. Now every result goes through sameBook; a
         short title (<=2 words) with nothing that fits searches once more with "title author" as the words.
         On journal; also wanted on work.
+    18. [done] "Search too slow in general" (build #105): Journal Home fired 5 carousel rating lookups and fetched
+        the top list twice at start, queueing later requests. Slides now fetch their rating only once shown; the top
+        list is shared (topOnce). Not measured on the phone; confirm with the next build.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
