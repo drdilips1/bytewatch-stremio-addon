@@ -860,6 +860,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     18. [done] "Search too slow in general" (build #105): Journal Home fired 5 carousel rating lookups and fetched
         the top list twice at start, queueing later requests. Slides now fetch their rating only once shown; the top
         list is shared (topOnce). Not measured on the phone; confirm with the next build.
+    19. [done] "Like Dipash, a collapsed thing near Listen that expands to show source results": Journal book page
+        has a folded "Sources · N audio · N ebook" row right under the actions (Book.jsx jr-src, srcHere = the same
+        cases as Classic's Sources); opens SourceResults in place, search starts with the page. SourceResults takes
+        onCounts. Where to get it button and the lower Sources block are hidden in Journal only.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
