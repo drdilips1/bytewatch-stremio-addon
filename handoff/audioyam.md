@@ -875,6 +875,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         to the site's search in the browser. MangaDex goes direct (relay worker inkwell/workers/audiohub.js RELAY_OK
         lacks api.mangadex.org); timeout message now suggests a network block. Asked owner to open
         https://api.mangadex.org/ping in the phone browser to see if the network blocks it.
+    23. [done] Sources fold on the Journal book page: open by default, tap the row to fold.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
