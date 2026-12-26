@@ -827,6 +827,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     2. [done f343174] Sheen, contrast and clarity missing.
     3. [done f343174] Masthead name ("studio name") misaligned on the phone.
     4. [done f343174, my own from their screenshots] Classic cards / pills / tiles / mini player; Resume gradient; strong glow on bright covers (light).
+    5. [done a104c31] Sources section (Audio / Ebook results) too much margin: redesigned as a compact list (format as a
+       brass word, one chip line, flat 38 px buttons, 1px dividers). Checked with a mocked addon in Chromium.
+    6. [done a104c31] "In general margin is too much": --edge 16, --gap 22 everywhere in Journal.
+    7. [done a104c31, on journal only] Addon error showed the name twice ("X X isn't answering"). Also wanted on work.
+    - Not a code issue: "LibGen English EPUB isn't answering" is the user's own addon (AudioYam has no LibGen code).
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
