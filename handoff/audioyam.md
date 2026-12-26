@@ -846,8 +846,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         for you is a 5-slide swipe carousel with dots, auto-advances every 8 s only while on screen and app open,
         stops for good once touched. Rating moved under the picture (was unreadable on bright covers).
     13. [done 6th round] Washed out / faint: no fades or masks over covers, darker secondary text (--ink-muted).
-    14. [done 6th round] Heart / thumbs row disliked: hidden in Journal; Liked it / Not for me added to the ⋯ menu
-        (Journal only); Read later stays as a clear outlined word.
+    14. [superseded by 20] Heart / thumbs row: owner wanted a redesign, not removal.
     15. [done 6th round] "Show N loose matches" counted ebooks under Audio: now per tab. Ebook loose list was the same
         book: otherBook treated "Harry Potter 1 Harry Potter and the…" (series name first) as another book; fixed.
     16. [done 6th round] Hero by Rhonda Byrne hidden in loose matches: the TorBox copy's name "Hero by Rhonda Byrne"
@@ -864,6 +863,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         has a folded "Sources · N audio · N ebook" row right under the actions (Book.jsx jr-src, srcHere = the same
         cases as Classic's Sources); opens SourceResults in place, search starts with the page. SourceResults takes
         onCounts. Where to get it button and the lower Sources block are hidden in Journal only.
+    20. [done] Part between author names and Available "weird, not symmetrical"; heart/thumbs were NOT to be removed
+        (my item 14 misread it): restored and redesigned. Journal book hero is a 3-col grid: Rating | Genre (first
+        genre) | Publisher strip with labels and hairlines; then Save | Liked it | Not for me | Read later as four equal
+        labelled cells (pill-lab / pill-txt spans, hidden in Classic). The ⋯-menu verdict copies were taken out again.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
