@@ -822,6 +822,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     soft cover shadows + accent button top light, light-mode glow about half, Classic BookCard / pills / tiles /
     mini player flattened, masthead short date + dice inside (checked 320–412 px). Not built yet.
   - Next after OK: player, Library, Discover, Podcasts, Settings, Beyond the book.
+  - **Owner's Journal feedback log** (user: "keep noting which I send"; no build until they say). Status in [ ]:
+    1. [done f343174] Too spaced out in places.
+    2. [done f343174] Sheen, contrast and clarity missing.
+    3. [done f343174] Masthead name ("studio name") misaligned on the phone.
+    4. [done f343174, my own from their screenshots] Classic cards / pills / tiles / mini player; Resume gradient; strong glow on bright covers (light).
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
