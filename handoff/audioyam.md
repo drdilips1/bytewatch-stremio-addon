@@ -842,6 +842,17 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         number on the picture (useTileRating), first lines of the description in lists (rowCache keeps description,
         280 chars), "why" line under the feature, big Continue covers, "A world worth exploring" block (1 big + 2
         staggered, from the top list; numbered list continues from the 4th), new Rosé palette (wine on warm grey).
+    12. [done 6th round] Feature same all day + "daily edition" not wanted: masthead is name/date/dice only; Picked
+        for you is a 5-slide swipe carousel with dots, auto-advances every 8 s only while on screen and app open,
+        stops for good once touched. Rating moved under the picture (was unreadable on bright covers).
+    13. [done 6th round] Washed out / faint: no fades or masks over covers, darker secondary text (--ink-muted).
+    14. [done 6th round] Heart / thumbs row disliked: hidden in Journal; Liked it / Not for me added to the ⋯ menu
+        (Journal only); Read later stays as a clear outlined word.
+    15. [done 6th round] "Show N loose matches" counted ebooks under Audio: now per tab. Ebook loose list was the same
+        book: otherBook treated "Harry Potter 1 Harry Potter and the…" (series name first) as another book; fixed.
+    16. [done 6th round] Hero by Rhonda Byrne hidden in loose matches: the TorBox copy's name "Hero by Rhonda Byrne"
+        was taken as the title; splitAuthor now reads "Title by Author" and sameBook drops a trailing "by <author>".
+        Fixes are on journal; also wanted on work.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
