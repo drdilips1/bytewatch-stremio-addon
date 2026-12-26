@@ -837,6 +837,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        now head and body share var(--edge); publisher / badges left-aligned.
     10. [done 4th round] Your copies + "Last played" tag unsightly: plain list, Last played = small brass word,
         first copy = 2px brass bar + filled dot, tags as plain small caps. Checked with injected sample markup.
+    11. [done 5th round] "Dipash looks more polished and premium" (their movie app's Journal): square covers now go
+        edge to edge and fade into the page (Home feature + book page; tall covers stay framed), rating as a big serif
+        number on the picture (useTileRating), first lines of the description in lists (rowCache keeps description,
+        280 chars), "why" line under the feature, big Continue covers, "A world worth exploring" block (1 big + 2
+        staggered, from the top list; numbered list continues from the 4th), new Rosé palette (wine on warm grey).
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
