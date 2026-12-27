@@ -937,8 +937,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     40. [done, work] Free to stream + LibriVox (src/sources/librivox.js search by main title, sameBook-checked; label
         "public domain, read by volunteers"). Free Classic AudioBooks asked for too: NOT added — its host isn't
         reachable from the dev session, so its pages couldn't be read; needs the host allowed or sample HTML.
-        Declined (unlicensed current books): AudioAZ, AppAudioBooks, Audiobooks For Soul, Big AudioBooks, Book
-        Audiobooks, Digitalbook, GoldenAudiobook, HD Audio Books, Hot Audiobooks.
+        This window declined the unlicensed sites; the Audiohub+ window then added GoldenAudiobooks, HotAudioBooks and
+        AppAudioBooks to work (e913b4a). Merged with LibriVox in 54444ac: IMPL = { lv, fla, bab, gab, hab, aab }.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
