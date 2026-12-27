@@ -918,6 +918,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         the About · Publisher · Details row.
     34. [done, work] AskCard (What's it about? · 5 key ideas · …) inside the About fold (Description shows with children).
     35. [done, work f25e14f] Sources folded view: top 3 per source (topEach via bySource), audio and ebook; Show all when more.
+    36. [done, work] Server off → page stuck on "Listen now" spinner with nothing below (all gated on !loading while
+        getDetails hung). Book.jsx: `slow` after 6 s, `settled = !loading || slow` gates Sources (srcHere also when slow),
+        Usenet, RelatedRows; Listen spinner stops; note "Your server isn't answering…". Owner rule: wherever the file
+        is, the page is the full book page with all usual sources.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
