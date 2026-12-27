@@ -668,3 +668,8 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - Recommendations real books only; find books from a link; searches you start go first (lib/foreground.js); Sources buttons a touch smaller; folded Sources show the best three of EACH source.
 - Not taken: manga, web novels, Comic Vine, KOReader, Hardcover sync, other-language store, any-script titles, Journal-trial matching (only its onCounts/Counts piece, needed by the Sources fold), Premiumize/Easynews/Usenet.
 - Checks: eslint 0 errors, vite build, vitest 494/494 (chapterjump.test.js covers the player.js change). Android Java not compiled here (no SDK) — the next APK build is the check.
+
+## 27 Dec — Free to stream: 3 more sites (owner's megathread list)
+- Added GoldenAudiobooks (gab), HotAudioBooks (hab, "Title Audiobook by Author" headings), AppAudioBooks (aab) to wpaudio.js — same ipaudio audio hosts as FLA/BAB. Per-site `item`/`link` selectors for search pages.
+- Tested live: each found the book and returned its MP3 parts (Dune Messiah, Heretics of Dune, Children of Dune, Project Hail Mary, The Martian; FLA and BAB re-checked).
+- Left out: Audiobooks4Soul (pages play the wrong book — three Dune pages all serve God Emperor of Dune), AudioAZ (mostly random archive.org uploads; Internet Archive is already a source), Free Classic AudioBooks / LibriVox / Storynory (public domain or kids' stories; LibriVox already in). Big AudioBooks, Digitalbook, HD Audio Books: addresses not known yet.
