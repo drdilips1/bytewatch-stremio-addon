@@ -996,3 +996,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   - Codemagic free tier: 500 Mac minutes/month shared with Dipash; an Audiohub+ build takes ~6 min.
 - **Who does what:** the Audiohub+ window changes `inkwell/` in bytewatch-stremio-addon; the AudioYam window changes
   drdilips1/Audiohub. A port into Audiohub+ is done by (or handed to) the Audiohub+ window, which builds with its key.
+
+## 27 Dec — pushed to AudioYam `work` by the Audiohub+ window (e913b4a)
+- Free to stream: GoldenAudiobooks (gab), HotAudioBooks (hab) and AppAudioBooks (aab) added to src/sources/wpaudio.js — same ipaudio family as FLA/BAB; tested on live pages. Still empty in the store build (VITE_EDITION=store checked: no site names in the output).
+- Player fix: a book whose parts have no length yet (the free sites' MP3s) started on the LAST or a random part when another copy of the book had a saved place. Now goes by percent, else the beginning (src/lib/player.js; test tests/freestart.test.js).
+- Checks in AudioYam: eslint 0 errors, vite build, vitest 443/443. Not built or released — owner decides.
