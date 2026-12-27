@@ -885,6 +885,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
   (last 939decc). Fixes that aren't design were moved to `work` (commit below): matching (items 15-17), loose matches
   per tab, doubled addon name, Royal Road/MangaDex messages, MangaDex DoH. Not moved: everything Journal-only
   (journal.css, glow, Home/Book/Settings Journal parts, fonts, rowCache description).
+    25. [done, work] Server off on a book page: red "Audiobookshelf server isn't answering…" and a dimmed Listen.
+        Listen is no longer disabled while an abs book loads; a tap (while loading or after the error) goes to
+        player.openAndPlay, which plays a ready TorBox/RD copy after 6 s or any other copy if the server fails. The red
+        line is gone when another copy exists (useWhere); only-on-server shows "Your server isn't available right now." 
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
