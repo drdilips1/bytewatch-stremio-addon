@@ -334,13 +334,22 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
   const ebookFirst = ebookGroups.length > 0 && (!audioGroups.length || book?.kind === 'text');
   const showKind = kind || (ebookFirst ? 'ebook' : 'audio');
 
-  // Nothing from the other sources: MyAnonamouse can still have it.
-  if (!count)
-    return qb.canGrab() && title ? (
+  // Free to stream shows for an audiobook even when the addons found only ebooks or nothing at all
+  // (it sat in the Audio tab, which isn't there then; owner, 28 Dec).
+  const freeHere = !!title && !book?.comic && book?.kind !== 'text';
+  const freeOwn = freeHere && !audioGroups.length;
+  // Nothing from the other sources: MyAnonamouse can still have it, and the free sites.
+  if (!count) {
+    const mam = qb.canGrab() && title;
+    const free = freeOwn && !pending;
+    return mam || free ? (
       <section class="source-results">
-        <MamResults words={trackerWords('', { title, author })} title={title} author={author} ebook={qb.isEbookName(query)} />
+        {onCounts && free && <Counts n="nothing found" on={onCounts} />}
+        {mam && <MamResults words={trackerWords('', { title, author })} title={title} author={author} ebook={qb.isEbookName(query)} />}
+        {free && <FreeStreams title={title} author={author} />}
       </section>
     ) : null;
+  }
 
   return (
     <section class="source-results">
@@ -454,7 +463,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
       )}
       {!pending && !total && entries.length > 0 && <p class="muted pad-s">{looseCount ? 'No results that are clearly this book.' : 'No source results.'}</p>}
       {showKind === 'audio' && section('Audiobooks', audioGroups, moreAudio, setMoreAudio)}
-      {showKind === 'audio' && title && !book?.comic && <FreeStreams title={title} author={author} />}
+      {freeHere && (showKind === 'audio' || freeOwn) && <FreeStreams title={title} author={author} />}
       {showKind === 'ebook' && section('Ebooks', ebookGroups, moreEbooks, setMoreEbooks)}
       {CAN_OCEAN_PDF && (title || query) && !book?.comic && <OceanInSources title={title || query} author={author} />}
       {looseCount > 0 && (

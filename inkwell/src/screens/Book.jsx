@@ -43,6 +43,7 @@ import { STARTERS } from "../lib/askbook.js";
 import { SourceResults } from "../components/source-results.jsx";
 import { unavailableNote } from "../lib/fallback.js";
 import { UsenetResults } from "../components/usenet-results.jsx";
+import { FreeStreams } from "../components/free-streams.jsx";
 import { FixDetails } from "../components/fix-details.jsx";
 import { Available, useWhere, copiesShown } from "../components/available.jsx";
 import { LibbyCard, LibbyLoanActions } from "../components/libby-card.jsx";
@@ -259,7 +260,7 @@ export function Book({ book: initial, surprise: fromDice }) {
   const srcAuthor = ((found?.fixed || !book.author) && found?.author ? found.author : book.author || "").split(",")[0].trim();
 
   return (
-    <div class={"screen book" + (book.cover ? " hero-art" : "")} style={color ? { "--dyn": color } : null}>
+    <div class="screen book" style={color ? { "--dyn": color } : null}>
       <div class="book-hero">
         <div class="book-hero-bg">
           {book.cover && <BgImage url={book.cover} />}
@@ -728,6 +729,12 @@ export function Book({ book: initial, surprise: fromDice }) {
             />
           </section>
         )}
+      {/* Free to stream without any addons installed (with addons it's inside Sources). */}
+      {!srcHere && settled && sourceAddons().length === 0 && !book.comic && book.kind !== "text" && book.source !== "pod" && book.source !== "sum" && srcTitle && (
+        <section class="pad">
+          <FreeStreams title={srcTitle} author={srcAuthor} />
+        </section>
+      )}
       {/* Usenet: Easynews and your indexers (Settings → Usenet). */}
       {(book.kind === "discover" || book.kind === "text" || (book.kind === "audio" && (OTHER_SOURCES.has(book.source) || (error && book.source !== "pod" && book.source !== "sum")))) && settled && (
         <section class="pad">

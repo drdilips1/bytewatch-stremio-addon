@@ -678,3 +678,7 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - Cause: a place saved in ANOTHER copy of the book (TorBox, server…) was carried over in seconds; the free sites' MP3 parts have no lengths yet, so every part "started at 0" and locate() picked the last part.
 - Fix: with unknown lengths, go by how far through you were (other copy's / server's percent → that part), else the beginning; locate() skips parts whose start isn't known; a late server place isn't applied while lengths are unknown.
 - Test: tests/freestart.test.js (fails on the old code: part 10 of 10). Same code path as chapterjump.test.js; full suite passes.
+
+## 27 Dec — book page: AudioYam's final look (285aa1a) + Free to stream everywhere (15f3a44, 1b122c0)
+- Colours as before today (no hero-art wash), top and lower part one surface, "Tap to fold" on the Sources line, no bar under the title, tighter spacing. The styles.css tail now matches AudioYam's exactly.
+- Free to stream also shows when the addons found only ebooks or nothing (kept beside MyAnonamouse in the empty case), and on the book page when no addons are installed.
