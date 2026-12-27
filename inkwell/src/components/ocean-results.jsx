@@ -110,7 +110,8 @@ function SourceLikeRow({ item, format }) {
   return (
     <div class="src-row is-ebook">
       <div class="src-top">
-        {item.cover ? <img class="src-cover" src={item.cover} alt="" loading="lazy" referrerpolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} /> : <span class="src-fmt">{format}</span>}
+        {/* A small EPUB / PDF badge like the other sources' rows (its cover showed full size). */}
+        <span class="src-fmt">{format}</span>
         <div class="src-names">
           <div class="src-title">{item.title}</div>
           {item.author && <div class="src-sub">{item.author}</div>}
@@ -129,7 +130,7 @@ function SourceLikeRow({ item, format }) {
           <Icon name={have ? 'check' : 'download'} size={14} /> {have ? 'Saved' : 'Save'}
         </button>
       </div>
-      {mine ? <OceanCode step={mine} format={format} onPage={() => (cancelOceanBook(), fallback(mine.mode || 'read'))} /> : !have && <p class="muted ocean-note">Asks for a short code from the site — then it opens here.</p>}
+      {mine && <OceanCode step={mine} format={format} onPage={() => (cancelOceanBook(), fallback(mine.mode || 'read'))} />}
     </div>
   );
 }

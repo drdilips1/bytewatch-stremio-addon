@@ -709,3 +709,4 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - The 20 s watchdog never fired in stage `pressed`: OceanBook sends a "still here" step every 5 s. oceanStep now keeps `since` (when the stage began); SourceLikeRow fails `pressed` after 25 s ('no-code') → the existing fallback opens the site's page on screen (visible browser, presses the format; the file comes back via the 'file' listener).
 - "Open page" link next to Cancel while waiting (not while downloading).
 - Not done: looking at the site's current code page from here (Cloudflare check; not bypassed). If the code box changed, CODE_JS in OceanBook.java needs the new layout — owner can send a screenshot of the page.
+- 27 Dec: OceanofPDF rows slimmed (owner screenshot: full-size covers): EPUB/PDF badge instead of the cover (.src-cover had no CSS), the 'Asks for a short code' note removed, slim-row CSS for .src-ocean / .ocean-results (Discover is outside .source-results).

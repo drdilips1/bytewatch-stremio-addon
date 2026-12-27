@@ -14691,3 +14691,14 @@ html[data-motion='off'] *::after {
 :root .screen.book .footer-space { height: 72px !important; }
 :root .screen.book .book-body > :is(.book-actions, .book-tiles, .pad):not(:has(*)) { display: none !important; }
 :root .screen.book .book-hero { padding-bottom: 8px !important; }
+/* OceanofPDF rows the size of the other sources' rows (owner, 27 Dec: "just as other source
+   result, not this much") — also on Discover, outside .source-results. */
+.src-ocean .src-list, .ocean-results .src-list { display: flex; flex-direction: column; gap: 0; border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
+.src-ocean .src-list > .src-row, .ocean-results .src-list > .src-row { margin: 0; border: 0; border-radius: 0; background: none; padding: 11px 12px; box-shadow: none; animation: none; }
+.src-ocean .src-list > * + *, .ocean-results .src-list > * + * { border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent) !important; }
+.src-ocean .src-row .src-top, .ocean-results .src-row .src-top { gap: 10px; align-items: center; }
+.src-ocean .src-row .src-fmt, .ocean-results .src-row .src-fmt { width: 42px; height: 42px; min-width: 42px; border-radius: 12px; font-size: 11.5px; }
+.src-ocean .src-row .src-title, .ocean-results .src-row .src-title { font-size: 14px; }
+.src-ocean .src-row .src-meta, .ocean-results .src-row .src-meta { margin-top: 3px; font-size: 12px; }
+.src-ocean .src-actions.ready, .ocean-results .src-actions.ready { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.src-ocean .src-actions.ready > .btn, .ocean-results .src-actions.ready > .btn { height: 34px; font-size: 13px; padding: 0 12px; border-radius: 999px; flex: 0 1 auto; min-width: 0; }
