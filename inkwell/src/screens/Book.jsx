@@ -10,7 +10,6 @@ import {
   Cover,
   SourceBadge,
   Row,
-  BookCard,
   toast,
 } from "../components/common.jsx";
 import { Icon } from "../components/icons.jsx";
@@ -92,11 +91,26 @@ function AbsSending({ uid }) {
   return <p class={'book-finish' + (u.status === 'error' ? ' bad' : '')}>{text}</p>;
 }
 
-export function Book({ book: initial }) {
+export function Book({ book: initial, surprise: fromDice }) {
+  const [rolling, setRolling] = useState(false);
   const [book, setBook] = useState(initial);
   const [loading, setLoading] = useState(true);
+  // A source that doesn't answer (your server off) mustn't hold the page: after 6 s everything
+  // below shows anyway — sources, related books — while it keeps trying (owner, 28 Dec).
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!loading) return;
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [initial.uid, loading]);
+  const settled = !loading || slow;
   const [error, setError] = useState(null);
-  const [expanded, setExpanded] = useState(false);
+  const [, setExpanded] = useState(false);
+  // About and Book details fold away beside the publisher's name; Sources start open (owner, 28 Dec).
+  const [fold, setFold] = useState("");
+  const [srcOpen, setSrcOpen] = useState(true);
+  const [srcCount, setSrcCount] = useState("");
   // A book from your server / cloud / phone under its catalogue name, for ratings, the
   // description, Ask and source matches — as the same book opened from Discover has them.
   const [meta, setMeta] = useState(() => metaNow(initial));
@@ -200,12 +214,21 @@ export function Book({ book: initial }) {
       }),
     [initial.uid],
   );
+  // Another place this book is (phone, cloud…) besides your server: Listen plays it when the server is off.
+  // Where Sources show at all (the cases that showed them further down before).
+  const srcHere =
+    sourceAddons().length > 0 &&
+    settled &&
+    (book.kind === "discover" || book.kind === "text" || (book.kind === "audio" && (OTHER_SOURCES.has(book.source) || ((error || slow) && book.source !== "pod" && book.source !== "sum"))));
+  const where = useWhere(initial.uid);
+  const otherCopy = where.some((w) => !/server|audiobookshelf/i.test(w));
   const listen = (opts) => {
     if (playingThis && !opts) return player.toggle();
     nav.openOverlay("player");
     // This copy's details didn't load: asked once more, and if it still won't open, the player
     // plays another copy of the book (never a red "Can't play" while other copies are there).
-    if (error) return player.openAndPlay(initial, getDetails, opts);
+    // Your server still being asked (it may be off): the player tries it, and plays another copy if it won't answer.
+    if (error || (loading && !book.tracks && initial.source === "abs")) return player.openAndPlay(initial, getDetails, opts);
     // The copy you chose to play first (Your copies): that one, exactly.
     const pref = preferredFor(book);
     if (pref && pref.uid !== book.uid)
@@ -236,7 +259,7 @@ export function Book({ book: initial }) {
   const srcAuthor = ((found?.fixed || !book.author) && found?.author ? found.author : book.author || "").split(",")[0].trim();
 
   return (
-    <div class="screen book" style={color ? { "--dyn": color } : null}>
+    <div class={"screen book" + (book.cover ? " hero-art" : "")} style={color ? { "--dyn": color } : null}>
       <div class="book-hero">
         <div class="book-hero-bg">
           {book.cover && <BgImage url={book.cover} />}
@@ -251,6 +274,23 @@ export function Book({ book: initial }) {
           </button>
           <span />
           <div class="topbar-right">
+            {/* Opened by the dice: roll again right here. */}
+            {fromDice && (
+              <button
+                class="icon-btn glass dice-again"
+                aria-label="Another pick"
+                title="Another pick"
+                disabled={rolling}
+                onClick={() => {
+                  setRolling(true);
+                  import("../components/discover-tabs.jsx")
+                    .then((m) => m.surprise(true))
+                    .finally(() => setRolling(false));
+                }}
+              >
+                {rolling ? <span class="spinner small" /> : "🎲"}
+              </button>
+            )}
             {book.source !== "pod" && (
               <button
                 class="icon-btn glass"
@@ -264,7 +304,6 @@ export function Book({ book: initial }) {
         </header>
         <div class="book-hero-content">
           <Cover book={book} class="book-cover" eager />
-          {book.source !== "pod" && book.source !== "sum" && <HeroPills book={book} />}
           <h1>{splitTitle(book).main}</h1>
           {splitTitle(book).sub && <p class="book-sub">{splitTitle(book).sub}</p>}
           <HeroFacts book={book} rate={ident} tracks={tracks} />
@@ -303,7 +342,21 @@ export function Book({ book: initial }) {
               )}
             </div>
           )}
-          {book.source !== "pod" && book.source !== "sum" && <Publisher book={book} facts={facts} />}
+          {/* Heart / thumbs / Read later: under the title and names, not above the title (owner, 28 Dec). */}
+          {book.source !== "pod" && book.source !== "sum" && <HeroPills book={book} />}
+          <div class="hero-folds">
+            <button class={"hero-fold" + (fold === "about" ? " on" : "")} aria-expanded={fold === "about"} onClick={() => setFold(fold === "about" ? "" : "about")}>
+              About {fold === "about" ? "▴" : "▾"}
+            </button>
+            {book.source !== "pod" && book.source !== "sum" ? <Publisher book={book} facts={facts} /> : <span />}
+            {book.source !== "pod" && book.source !== "sum" ? (
+              <button class={"hero-fold" + (fold === "details" ? " on" : "")} aria-expanded={fold === "details"} onClick={() => setFold(fold === "details" ? "" : "details")}>
+                Details {fold === "details" ? "▴" : "▾"}
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
           <WhereBadges book={book} />
           {!loading &&
             !book.cover &&
@@ -318,6 +371,21 @@ export function Book({ book: initial }) {
       </div>
 
       <div class="book-body">
+      {/* About / Book details, opened from beside the publisher's name: right at the top. */}
+      {fold === "about" && (
+        <Description text={bestDescription(ownDescription(book, found), gr?.description)} expanded={true} setExpanded={setExpanded} gr={gr}>
+          {/* Its questions (What's it about? · 5 key ideas …) live inside About (owner, 28 Dec). */}
+          {book.source !== "sum" && book.source !== "pod" && (
+            <AskCard
+              book={book}
+              description={bestDescription(ownDescription(book, found), gr?.description)}
+              genres={(gr?.genres || []).map((g) => g.name)}
+              tags={!gr?.genres?.length ? (book.subjects || []).slice(0, 8) : []}
+            />
+          )}
+        </Description>
+      )}
+      {fold === "details" && book.source !== "pod" && book.source !== "sum" && <BookInfo book={book} meta={found} facts={facts} tracks={tracks} />}
       {book.source !== "pod" && book.source !== "sum" && (
         <Available book={book} editions={editions} />
       )}
@@ -326,26 +394,18 @@ export function Book({ book: initial }) {
       {/* The series right under your copies, where it always was (user, 28 Nov). */}
       {book.source !== "pod" && book.source !== "sum" && <SeriesCard book={book} />}
       {(book.libbyLoan || book.libbyHold) && <LibbyLoanActions book={book} />}
+      {/* Server not answering: say so once, and the rest of the page is there anyway. */}
+      {loading && slow && initial.source === "abs" && (
+        <p class="muted pad">{otherCopy ? "Your server isn't answering — Listen plays your other copy." : "Your server isn't answering. Other places to get it are below."}</p>
+      )}
       <div class="book-actions">
-        {book.kind === "discover" && !book.libbyLoan && (
-          <button
-            class="btn primary big"
-            onClick={() =>
-              document
-                .getElementById("where-to-get")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
-          >
-            <Icon name="headphones" size={18} /> Where to get it
-          </button>
-        )}
         {canListen && (
           <button
             class="btn primary big"
-            disabled={loading && !book.tracks}
+            disabled={loading && !book.tracks && initial.source !== "abs"}
             onClick={() => listen()}
           >
-            {loading && !isCurrent ? (
+            {loading && !slow && !isCurrent ? (
               <span class="spinner" />
             ) : (
               <Icon
@@ -437,6 +497,21 @@ export function Book({ book: initial }) {
           </button>
         )}
       </div>
+      {/* Sources where "Where to get it" was: open, tap the row to fold (owner, 28 Dec). */}
+      {srcHere && (
+        <section class={"src-fold" + (srcOpen ? " open" : "")}>
+          <button class="src-fold-head" aria-expanded={srcOpen} onClick={() => setSrcOpen(!srcOpen)}>
+            <span>
+              <b>Sources{srcCount ? ` · ${srcCount}` : ""}</b>
+              <small>{!srcCount ? "Looking in your services and addons…" : srcCount === "nothing found" ? "Nothing found in your services and addons" : srcOpen ? "Tap to fold" : "Tap to see them"}</small>
+            </span>
+            <i aria-hidden="true">{srcOpen ? "▴" : "▾"}</i>
+          </button>
+          <div class="src-fold-body" hidden={!srcOpen}>
+            <SourceResults title={srcTitle} author={srcAuthor} book={book} onCounts={setSrcCount} kindExtra={<StoryShotsChip book={book} />} />
+          </div>
+        </section>
+      )}
       {/* Downloading: how far it is (the square beside Play starts and stops it). */}
       {dl?.status === "downloading" && (
         <div class="book-dl">
@@ -472,28 +547,16 @@ export function Book({ book: initial }) {
 
       {/* This copy can't be reached: a calm note (not a red error) — Listen / Read find another
           copy by themselves, and every source is listed below. */}
-      {error && <p class="muted pad book-unavailable">{unavailableNote(book)}</p>}
-
-      {/* The description and Goodreads in one box: what it's about, then what readers think. */}
-      <Description
-        text={bestDescription(ownDescription(book, found), gr?.description)}
-        expanded={expanded}
-        setExpanded={setExpanded}
-        gr={gr}
-      >
-        {book.source !== "sum" && book.source !== "pod" && (
-          <AskCard
-            book={book}
-            description={bestDescription(ownDescription(book, found), gr?.description)}
-            genres={(gr?.genres || []).map((g) => g.name)}
-            tags={!gr?.genres?.length ? (book.subjects || []).slice(0, 8) : []}
-          />
-        )}
-      </Description>
+      {/* Your server off: nothing to say when another copy plays instead (Listen uses it); only-on-server, one line. */}
+      {error &&
+        (book.source === "abs" ? (
+          !otherCopy && <p class="muted pad book-unavailable">Your server isn't available right now.</p>
+        ) : (
+          <p class="muted pad book-unavailable">{unavailableNote(book)}</p>
+        ))}
 
       {/* The people (round photos) and the book's details, under About. */}
       {/* The round-photo people row repeated the names at the top ("By / Read by"; user, 1 Dec): gone. */}
-      {book.source !== "pod" && book.source !== "sum" && <BookInfo book={book} meta={found} facts={facts} tracks={tracks} />}
 
       {/* Files, home server and the summary side by side in one row of tiles (before: three
           different-looking rows between Resume and your place). */}
@@ -571,7 +634,7 @@ export function Book({ book: initial }) {
                   </span>
                 </button>
         )}
-        <StoryShotsLink book={book} />
+        {!srcHere && <StoryShotsLink book={book} />}
       </div>
       {filesOpen && (
         <>
@@ -625,7 +688,7 @@ export function Book({ book: initial }) {
       )}
         </>
       )}
-      {book.kind === "discover" && !book.libbyLoan && (
+      {book.kind === "discover" && !book.libbyLoan && editions && !srcHere && (
         <section class="pad" id="where-to-get">
           <h3 class="section-label">Where to listen or read</h3>
           {!editions ? (
@@ -653,18 +716,10 @@ export function Book({ book: initial }) {
           ) : null}
         </section>
       )}
-      <YourCopies editions={editions} />
-      {book.kind === "discover" && sourceAddons().length > 0 && !loading && (
-        <SourceResults
-          title={srcTitle}
-          author={srcAuthor}
-          book={book}
-        />
-      )}
       {((book.kind === "audio" && (OTHER_SOURCES.has(book.source) || (error && book.source !== "pod" && book.source !== "sum"))) ||
         book.kind === "text") &&
         sourceAddons().length > 0 &&
-        !loading && (
+        settled && !srcHere && (
           <section class="pad">
             <SourceResults
               title={srcTitle}
@@ -674,7 +729,7 @@ export function Book({ book: initial }) {
           </section>
         )}
       {/* Usenet: Easynews and your indexers (Settings → Usenet). */}
-      {(book.kind === "discover" || book.kind === "text" || (book.kind === "audio" && (OTHER_SOURCES.has(book.source) || (error && book.source !== "pod" && book.source !== "sum")))) && !loading && (
+      {(book.kind === "discover" || book.kind === "text" || (book.kind === "audio" && (OTHER_SOURCES.has(book.source) || (error && book.source !== "pod" && book.source !== "sum")))) && settled && (
         <section class="pad">
           <UsenetResults title={srcTitle} author={srcAuthor} book={book} />
         </section>
@@ -715,7 +770,7 @@ export function Book({ book: initial }) {
           deps={[book.uid, authorKey]}
         />
       )}
-      {!loading && <RelatedRows book={book} />}
+      {settled && <RelatedRows book={book} />}
       <div class="footer-space" />
       </div>
       {menu && (
@@ -739,6 +794,17 @@ export function Book({ book: initial }) {
       {tool === "split" && <SplitSheet book={book} onClose={() => setTool(null)} />}
       {tool === "combine" && <CombineSheet book={book} onClose={() => setTool(null)} />}
     </div>
+  );
+}
+
+/** The same summary as a small chip beside Audio / Ebook in Sources. */
+function StoryShotsChip({ book }) {
+  const ss = useStoryShots(book, { always: true });
+  if (!ss) return null;
+  return (
+    <button class="ss-chip" onClick={() => chooseStoryShots(book, ss)} title="StoryShots summary">
+      <span class="ss-ic">S</span> {ss.ep ? "Summary" : "Text summary"}
+    </button>
   );
 }
 
@@ -860,7 +926,9 @@ function CopiesCheck({ book }) {
   const copies = [book, ...(local.books || []).filter(same), ...(owned?.server || []).filter(same), ...(owned?.cloud || []).filter(same)].filter((c) => c?.uid && !seen.has(c.uid) && seen.add(c.uid));
   const judged = copies.map((c) => ({ c, j: judge(c, full) }));
   const short = judged.some(({ j }) => j.tag === "abridged" || j.tag === "incomplete");
-  const showing = copies.length >= 2 || short;
+  // Your copies now sit in Available with Listen and a ready dot (owner, 28 Dec); this list stays
+  // only to warn about a shortened copy.
+  const showing = short;
   useEffect(() => {
     copiesShown.set(showing ? book.uid : "");
     return () => copiesShown.get() === book.uid && copiesShown.set("");
@@ -1138,7 +1206,7 @@ function Description({ text, expanded, setExpanded, gr = null, children }) {
     const el = ref.current;
     if (el && !expanded) setMore(el.scrollHeight > el.clientHeight + 4);
   }, [text, expanded]);
-  if (!text && !gr) return null;
+  if (!text && !gr && !children) return null;
   return (
     <section class="about-card">
       <h3 class="about-title">About</h3>
@@ -1344,32 +1412,5 @@ function AskCard({ book, description, genres, tags = [] }) {
         <span class="pill small ask-tag">{t}</span>
       ))}
     </div>
-  );
-}
-
-/** Your copies side by side in one row — server, cloud, addons — each labelled where it is. */
-function YourCopies({ editions }) {
-  const items = [
-    ...(editions?.server || []).map((b) => ["server", "Audiobookshelf", b]),
-    ...(editions?.cloud || []).map((b) => ["download", b.source === "rd" ? "Real-Debrid" : "TorBox", b]),
-    ...(editions?.addons || []).map((b) => ["puzzle", b.addonName || "Addon", b]),
-  ];
-  if (!items.length) return null;
-  return (
-    <section class="row your-copies">
-      <header class="row-head">
-        <h3>Your copies</h3>
-      </header>
-      <div class="row-scroll">
-        {items.map(([icon, where, b]) => (
-          <div class="copy-col">
-            <small class="copy-where">
-              <Icon name={icon} size={13} /> {where}
-            </small>
-            <BookCard book={b} />
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }

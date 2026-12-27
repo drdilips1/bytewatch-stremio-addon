@@ -16,6 +16,7 @@ import { translit } from '../lib/translit.js';
 import * as qb from '../sources/qbit.js';
 import { cleanTitle } from '../sources/debrid.js';
 import { mainTitle, searchTitle, surname } from '../lib/match.js';
+import { FreeStreams } from './free-streams.jsx';
 
 // Search words for your tracker: the book's main title and the author's surname (what a
 // tracker's search matches best). Without a book (Discover search), the torrent's own
@@ -61,6 +62,7 @@ async function saveToDownloads(link, name, format) {
 }
 import { shareEbook } from '../lib/kindle.js';
 import { onFreeNote } from '../sources/annas.js';
+import { foreground } from '../lib/foreground.js';
 
 // Anna's Archive free copies take a while: say what's happening.
 onFreeNote((text) => toast(text));
@@ -145,7 +147,7 @@ const isEbookResult = (r) => r.contentType === 'ebook' || sourceLabel(r.addon) =
 const TOP = 3;
 
 /** Results from installed source addons, with Add-to-debrid and Play actions. */
-export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', query: rawQuery = '', book = null, heading = true }) {
+export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', query: rawQuery = '', book = null, heading = true, onCounts, kindExtra = null }) {
   // Source sites list Hindi books in Latin letters.
   const title = translit(rawTitle);
   const author = translit(rawAuthor);
@@ -181,7 +183,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
   const search = (only = null) => {
     setPending(true);
     const q = lastQuery.current;
-    return searchSources(
+    return foreground(searchSources(
       { title, author, query },
       (name, results, error, slow) => {
         if (mounted.current && lastQuery.current === q) setGroups((g) => ({ ...g, [name]: { results, error, slow } }));
@@ -199,7 +201,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
           });
       },
       only
-    ).then(() => mounted.current && lastQuery.current === q && setPending(false));
+    )).then(() => mounted.current && lastQuery.current === q && setPending(false));
   };
   useEffect(() => {
     if (!count || !(title || query)) return;
@@ -259,16 +261,21 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
     ) : (
       <SourceRow key={g.items[0].key} r={withAlso(g)} provider={provider} providers={providers} book={book} inAccount={account.get(g.items[0].hash)} onChanged={refreshAccount} />
     );
-  const section = (name, groups, more, setMore) =>
+  // Folded: the best three from EACH source, so one busy source can't hide another (owner, 28 Dec).
+  const topEach = (groups) => {
+    const keep = new Set(bySource(groups).flatMap(([, gs]) => gs.slice(0, TOP)));
+    return groups.filter((g) => keep.has(g));
+  };
+  const section = (name, groups, more, setMore, top = topEach(groups)) =>
     groups.length > 0 && (
       <div class="src-sec">
         <div class="src-sec-head">
           <span>{name}</span>
           <small>{groups.length}</small>
         </div>
-        {/* Folded: the best three as one list, the first marked Best (the source is named on each
-            row). Open: a heading per source (AudiobookBay, Knaben, Mobilism…), its results under it. */}
-        {!more && <div class="src-list src-best">{groups.slice(0, TOP).map(item)}</div>}
+        {/* Folded: the best three of each source as one list, the first marked Best (the source is
+            named on each row). Open: a heading per source (AudiobookBay, Knaben, Mobilism…), its results under it. */}
+        {!more && <div class="src-list src-best">{top.map(item)}</div>}
         {more && bySource(groups).map(([src, gs]) => (
           <div class="src-group" key={src}>
             <div class="src-group-head">
@@ -278,7 +285,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
             <div class="src-list">{gs.map(item)}</div>
           </div>
         ))}
-        {groups.length > TOP && (
+        {groups.length > top.length && (
           <button class="src-more" onClick={() => setMore(!more)}>
             {more ? (
               'Show fewer'
@@ -287,7 +294,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
                 <b>
                   Show all {groups.length} {name.toLowerCase()}
                 </b>
-                <small>{moreFrom(groups.slice(TOP))}</small>
+                <small>{moreFrom(groups.filter((g) => !top.includes(g)))}</small>
               </span>
             )}
             <Icon name={more ? 'up' : 'down'} size={14} />
@@ -364,14 +371,21 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
           </span>
         </button>
       )}
-      {audioGroups.length > 0 && ebookGroups.length > 0 && (
+      {onCounts && <Counts n={[audioGroups.length && `${audioGroups.length} audio`, ebookGroups.length && `${ebookGroups.length} ebook`].filter(Boolean).join(' · ') || (pending ? '' : 'nothing found')} on={onCounts} />}
+      {((audioGroups.length > 0 && ebookGroups.length > 0) || kindExtra) && (
         <div class="src-kind" role="tablist">
-          <button class={showKind === 'audio' ? 'on' : ''} onClick={() => setKind('audio')}>
-            Audio {audioGroups.length}
-          </button>
-          <button class={showKind === 'ebook' ? 'on' : ''} onClick={() => setKind('ebook')}>
-            Ebook {ebookGroups.length}
-          </button>
+          {audioGroups.length > 0 && ebookGroups.length > 0 && (
+            <>
+              <button class={showKind === 'audio' ? 'on' : ''} onClick={() => setKind('audio')}>
+                Audio {audioGroups.length}
+              </button>
+              <button class={showKind === 'ebook' ? 'on' : ''} onClick={() => setKind('ebook')}>
+                Ebook {ebookGroups.length}
+              </button>
+            </>
+          )}
+          {/* e.g. the book's StoryShots summary, beside the tabs (owner, 28 Dec). */}
+          {kindExtra}
         </div>
       )}
       {(showKind === 'audio' || qb.isEbookName(query)) && qb.canGrab() && title && <MamResults words={trackerWords('', { title, author })} title={title} author={author} ebook={qb.isEbookName(query)} />}
@@ -440,6 +454,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
       )}
       {!pending && !total && entries.length > 0 && <p class="muted pad-s">{looseCount ? 'No results that are clearly this book.' : 'No source results.'}</p>}
       {showKind === 'audio' && section('Audiobooks', audioGroups, moreAudio, setMoreAudio)}
+      {showKind === 'audio' && title && !book?.comic && <FreeStreams title={title} author={author} />}
       {showKind === 'ebook' && section('Ebooks', ebookGroups, moreEbooks, setMoreEbooks)}
       {CAN_OCEAN_PDF && (title || query) && !book?.comic && <OceanInSources title={title || query} author={author} />}
       {looseCount > 0 && (
@@ -1361,6 +1376,12 @@ function moreFrom(groups) {
   const shown = new Set(topOf(groups));
   const names = [...new Set(groups.filter((g) => !shown.has(g)).flatMap((g) => g.items.map((r) => r.addon)))].filter(Boolean);
   return names.length ? `from ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` +${names.length - 3}` : ''}` : '';
+}
+
+/** Tells the page (Book → Sources row) how many were found, as they come in. */
+function Counts({ n, on }) {
+  useEffect(() => on(n), [n]);
+  return null;
 }
 
 function groupResults(list) {

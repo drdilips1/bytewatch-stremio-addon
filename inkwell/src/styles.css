@@ -13043,11 +13043,11 @@ html.ios .book-card:not(.broken) { box-shadow: none; }
    (it wrapped onto its own line when Kindle was there); "Show more" / "loose matches" as wide as
    the source boxes above them. */
 .src-row .src-actions.ready { gap: 6px; }
-.source-results .src-row .src-actions.ready > .btn:first-child { flex: 1 1 92px; min-width: 92px; height: 40px; border-radius: 13px; font-size: 14px; }
+.source-results .src-row .src-actions.ready > .btn:first-child { flex: 1 1 92px; min-width: 92px; height: 36px; border-radius: 13px; font-size: 14px; }
 .source-results .src-row .src-actions.ready > .btn.play-alt { padding: 0 9px; }
-.src-row .src-actions.ready > .btn:not(:first-child) { height: 40px; min-width: 40px; padding: 0 9px; border-radius: 13px; font-size: 12.5px; gap: 4px; }
-.src-row .src-actions.ready > .src-dots { padding: 0; width: 40px; }
-.src-row .svc-chip { padding-top: 5px; padding-bottom: 5px; }
+.src-row .src-actions.ready > .btn:not(:first-child) { height: 36px; min-width: 36px; padding: 0 9px; border-radius: 13px; font-size: 12.5px; gap: 4px; }
+.src-row .src-actions.ready > .src-dots { padding: 0; width: 36px; }
+.src-row .svc-chip { padding-top: 3px; padding-bottom: 3px; font-size: 14px; }
 .source-results .src-more,
 .source-results .src-fold { width: calc(100% + 20px); margin-left: -10px; margin-right: -10px; }
 .wait-item { cursor: pointer; }
@@ -13300,7 +13300,7 @@ html.ios:root[data-polish] .book-card:not(.broken) { box-shadow: none; }
 .book .pad > .source-results, .book .pad .source-results { padding: 0; }
 .book .source-results .src-group { margin-left: 0; margin-right: 0; }
 .book .source-results .src-fold { width: 100%; margin-left: 0; margin-right: 0; }
-.book .source-results .btn.ghost-wide { width: 100%; }
+.book .source-results .btn.ghost-wide { width: 100%; min-height: 42px; font-size: 14px; }
 
 /* Your copies: small tiles, two to a row (one copy per full-width card took a whole screen). */
 .cc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -14504,3 +14504,162 @@ html[data-motion='off'] *::after {
 .ocean-code-warn { margin: 0 0 8px; font-size: 12px; color: #d9822b; }
 .ocean-code-row { display: flex; gap: 8px; align-items: center; }
 .ocean-code-row input { flex: 1; min-width: 0; font-size: 18px; letter-spacing: 3px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(127, 127, 127, 0.35); background: transparent; color: inherit; }
+
+/* Settings → Playback: after the sleep timer, go back (room for "60 min"). */
+.set-row select.sleep-back { flex: 0 0 auto; min-width: 112px; }
+
+/* Sources → Free to stream */
+.free-row { display: flex; align-items: center; gap: 10px; padding: 8px 16px; }
+.free-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: 0; color: inherit; text-align: left; padding: 0; }
+.free-open small { opacity: 0.7; font-size: 12.5px; }
+
+/* Reader → Define: the free dictionary's meanings */
+.sel-answer.dict .dict-part { margin-bottom: 8px; }
+.sel-answer.dict ol { margin: 2px 0 0; padding-left: 20px; }
+.sel-answer.dict li { margin: 2px 0; line-height: 1.45; }
+.dict-ex { display: block; opacity: 0.75; font-size: 0.92em; }
+.dict-ref { display: block; margin-top: 2px; font-size: 0.95em; }
+
+/* Library → Folders */
+.lf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin: 8px 0 14px; }
+.lf-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; border-radius: 16px; border: 1px solid rgba(176, 146, 90, 0.35); background: var(--surface-2, rgba(255, 255, 255, 0.6)); color: inherit; text-align: left; box-shadow: 0 1px 3px rgba(60, 50, 30, 0.08); }
+.lf-covers { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; margin-bottom: 6px; }
+.lf-covers > * { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; overflow: hidden; }
+.lf-covers > i { background: rgba(127, 127, 127, 0.12); }
+.lf-tile b { font-size: 15px; }
+.lf-tile small { font-size: 12.5px; opacity: 0.7; }
+.lf-new { align-items: center; justify-content: center; min-height: 180px; background: transparent; border: 1.5px dashed rgba(127, 127, 127, 0.4); box-shadow: none; color: var(--accent, #5f7a61); }
+.lf-head { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
+.lf-head > div { flex: 1; min-width: 0; }
+.lf-head h3 { margin: 0; font-size: 18px; }
+.lf-head small { opacity: 0.7; }
+
+.icon-btn.dice-again { font-size: 18px; }
+
+/* ======================================================================================
+   Book page, cover across the top (owner, 28 Dec): the cover fills the width and fades into a
+   dark wash of its own colour, which runs down to Available; the text on it is white and clear.
+   ====================================================================================== */
+:root .screen.book.hero-art .book-hero { color: #fff !important; padding-top: calc(var(--safe-top) + 72vw) !important; padding-bottom: 40px !important; }
+:root .screen.book.hero-art .book-hero-bg {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dyn, #333) 55%, #000) 0%, color-mix(in srgb, var(--dyn, #333) 42%, #0b0b0d) 100%) !important;
+}
+:root .screen.book.hero-art .book-hero-bg::after { display: none !important; }
+:root .screen.book.hero-art .book-hero-bg img {
+  position: absolute; top: 0; left: 0; width: 100%; height: auto !important; aspect-ratio: 1 / 1; object-fit: cover;
+  opacity: 1 !important; filter: none !important; transform: none !important; animation: fadeIn 0.4s;
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%); mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+}
+/* The topbar buttons on the picture: a dark glass so they stay visible on any cover. */
+:root .screen.book.hero-art .topbar .icon-btn.glass { background: rgba(0, 0, 0, 0.38) !important; color: #fff !important; border: 0 !important; }
+/* The small cover is the picture now. */
+:root .screen.book.hero-art .book-hero-content > .book-cover { display: none !important; }
+:root .screen.book.hero-art .book-hero-content { text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55); }
+:root .screen.book.hero-art .book-hero :is(h1, .book-sub, .book-facts, .book-genres, .book-people, .book-people *, .book-bigrate, .book-bigrate *, .book-grrate, .label, small) { color: #fff !important; }
+:root .screen.book.hero-art .book-hero :is(.book-facts, .book-genres, .book-grrate, .book-people .label, .book-people small) { color: rgba(255, 255, 255, 0.82) !important; }
+:root .screen.book.hero-art .book-hero a, :root .screen.book.hero-art .book-hero .book-people button { color: #fff !important; text-decoration-color: rgba(255, 255, 255, 0.6) !important; border-color: rgba(255, 255, 255, 0.6) !important; }
+:root .screen.book.hero-art .book-hero .stars { color: #ffc94d !important; text-shadow: none; }
+:root .screen.book.hero-art .book-hero .book-pills .book-pill, :root .screen.book.hero-art .book-hero .book-meta .badge {
+  background: rgba(0, 0, 0, 0.32) !important; color: #fff !important; border-color: rgba(255, 255, 255, 0.28) !important; text-shadow: none;
+}
+:root .screen.book.hero-art .book-hero .book-pill.thumbs button { opacity: 1 !important; filter: none !important; }
+
+/* About ▾ · Publisher › · Details ▾ */
+.hero-folds { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; width: 100%; margin-top: 14px; }
+.hero-folds > .book-publisher { margin: 0 !important; }
+.hero-fold {
+  justify-self: start; padding: 7px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; font: 600 13.5px/18px var(--font); text-shadow: none;
+}
+.hero-folds > .hero-fold:last-child { justify-self: end; }
+.hero-fold.on { background: color-mix(in srgb, currentColor 22%, transparent); }
+:root .screen.book.hero-art .hero-fold { color: #fff; border-color: rgba(255, 255, 255, 0.45); background: rgba(0, 0, 0, 0.3); }
+:root .screen.book.hero-art .hero-folds .book-publisher { color: #fff !important; }
+
+/* Sources, folded or open, where "Where to get it" was. */
+.src-fold { margin: 14px 0 6px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.src-fold-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; padding: 8px var(--pad, 18px); background: none; border: 0; text-align: left; color: var(--text); }
+.src-fold-head b { display: block; font-weight: 700; font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--accent); }
+.src-fold-head small { display: block; margin-top: 3px; font-size: 13.5px; color: var(--muted); }
+.src-fold-head i { font-style: normal; color: var(--accent); }
+.src-fold-body .src-head > h3 { display: none; }
+:root .screen.book.hero-art .book-hero .book-facts { background: none !important; box-shadow: none !important; border: 0 !important; }
+:root .screen.book.hero-art .book-hero .book-facts::before, :root .screen.book.hero-art .book-hero .book-facts::after { display: none !important; }
+
+/* The lower part carries the cover's colour too (owner, 28 Dec — "like Dipash"): a see-through tint
+   where it meets the picture, fading slowly into the page colour; no hard edge, no shadow. */
+:root .screen.book.hero-art .book-hero-bg {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dyn, #333) 55%, #000) 0%, color-mix(in srgb, var(--dyn, #333) 52%, #141416) 100%) !important;
+}
+:root .screen.book.hero-art .book-body {
+  background: linear-gradient(
+      180deg,
+      color-mix(in srgb, color-mix(in srgb, var(--dyn, #888) 46%, var(--bg)) 78%, transparent) 0px,
+      color-mix(in srgb, var(--dyn, #888) 28%, var(--bg)) 240px,
+      color-mix(in srgb, var(--dyn, #888) 14%, var(--bg)) 800px,
+      color-mix(in srgb, var(--dyn, #888) 6%, var(--bg)) 100%
+    ) !important;
+  box-shadow: none !important;
+}
+:root .screen.book.hero-art .book-body::before { background: color-mix(in srgb, var(--text) 30%, transparent) !important; }
+:root .screen.book.hero-art { background: color-mix(in srgb, var(--dyn, #888) 6%, var(--bg)); }
+:root .screen.book.hero-art .book-body :is(.muted, small, .src-meta, .section-label, .src-sec-head) { color: color-mix(in srgb, var(--text) 72%, transparent) !important; }
+
+/* 28 Dec (owner): no split colour behind the first card — the sheet's top is solid, its tint fades lower down. */
+:root .screen.book.hero-art .book-body {
+  background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--dyn, #888) 30%, var(--bg)) 0px,
+      color-mix(in srgb, var(--dyn, #888) 22%, var(--bg)) 320px,
+      color-mix(in srgb, var(--dyn, #888) 10%, var(--bg)) 900px,
+      color-mix(in srgb, var(--dyn, #888) 6%, var(--bg)) 100%
+    ) !important;
+}
+/* Cards on the tint: see-through, so they take its colour instead of a second shade. */
+:root .screen.book.hero-art .book-body :is(.avail-bundle, .available .avail-tile, .available button, .tool, .src-group, .src-row, .free-row, .src-more) {
+  background: color-mix(in srgb, #fff 26%, transparent) !important;
+}
+/* Sources: no empty space between the fold row and the tabs, or before Free to stream. */
+.src-fold-head { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+.src-fold-body .source-results { margin-top: 0 !important; padding-top: 0 !important; }
+.src-fold-body .src-head:empty, .src-fold-body .src-head:has(> h3:only-child) { display: none; }
+.src-fold-body .src-head { margin: 0 0 6px; }
+.src-fold-body .src-kind { margin: 2px 0 10px; flex-wrap: wrap; }
+.src-fold { margin-bottom: 0; }
+.free-streams { margin-top: 12px; }
+.free-streams .section-label { margin: 0 0 8px; }
+/* Free to stream looks like the other results: one rounded card per find. */
+.free-row {
+  margin: 0 0 10px; padding: 14px 14px; border-radius: 18px;
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  box-shadow: 0 6px 18px -14px rgba(60, 40, 15, 0.45);
+}
+.free-row .free-open { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: var(--text); padding: 0; }
+.free-row .free-open b { display: block; font-size: 16px; font-weight: 750; }
+.free-row .free-open small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.free-row .pill { flex: none; height: 40px; padding: 0 18px; border-radius: 12px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+/* StoryShots summary beside Audio / Ebook. */
+.ss-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 5px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); background: none; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; }
+.ss-chip .ss-ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #4f6fe0; color: #fff; font-size: 12px; font-weight: 800; }
+
+/* Available: a green dot on copies that play at once, amber on ones still to fetch (owner, 28 Dec). */
+.avail-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #1f9d57; box-shadow: 0 0 0 2px color-mix(in srgb, #1f9d57 25%, transparent); vertical-align: 1px; }
+.avail-dot.wait { background: #d99a1e; box-shadow: 0 0 0 2px color-mix(in srgb, #d99a1e 25%, transparent); }
+.avail-chip.ready { border-color: color-mix(in srgb, #1f9d57 45%, var(--border)) !important; }
+
+/* Heart / thumbs / Read later on the cover: solid dark glass so they read on any cover (owner, 28 Dec). */
+:root .screen.book.hero-art .book-hero .book-pills > * {
+  background: rgba(12, 12, 16, 0.72) !important; border: 1px solid rgba(255, 255, 255, 0.35) !important; color: #fff !important;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); text-shadow: none;
+}
+:root .screen.book.hero-art .book-hero .book-pills button { color: #fff !important; opacity: 1 !important; }
+:root .screen.book.hero-art .book-hero .book-pills button.on { background: rgba(255, 255, 255, 0.22) !important; }
+:root .screen.book.hero-art .book-hero .book-pills { margin-bottom: 14px; }
+:root .screen.book .book-hero .book-pills { margin: 16px auto 0 !important; justify-content: center; }
+
+/* Cover as before (owner, 28 Dec: the stretched picture didn't work): the normal cover in the middle
+   on the colour wash; the wash, white text, folds and tinted sheet stay. */
+:root .screen.book.hero-art .book-hero { padding-top: calc(var(--safe-top) + 64px) !important; }
+:root .screen.book.hero-art .book-hero-bg img { display: none !important; }
+:root .screen.book.hero-art .book-hero-content > .book-cover { display: block !important; }
+:root .screen.book.hero-art .book-hero .book-cover { text-shadow: none; }

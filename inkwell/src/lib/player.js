@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import * as stats from './stats.js';
 import { catchUpFor } from './resume.js';
 import { pauseBefore } from './speechpause.js';
-import { LOCK_DEFAULT, nextSpeed, speedLabel, nextSleep, sleepLabel, chapterStep, cleanEq, isFlat } from './lockbuttons.js';
+import { LOCK_DEFAULT, nextSpeed, speedLabel, nextSleep, sleepLabel, chapterStep, cleanEq, isFlat, widgetInfo } from './lockbuttons.js';
 import { createEngine } from './engine.js';
 import { adoptPlace } from './nativeplace.js';
 import { explainFormatError, friendlyError } from './formaterror.js';
@@ -428,7 +428,8 @@ const handlers = {
     // Back after a break: a few seconds again, so the sentence you were in isn't lost
     // (5 s after a call or a notification, 30 s after a pause of hours). Not after a jump.
     if (on) catchUp();
-    else if (state.book && !paused) paused = listenBefore({ at: Date.now(), g: globalTime(), call: !!state.interrupted });
+    // The old part stopping while a new one loads (a chapter jump) isn't a pause either (#16).
+    else if (state.book && !paused && !loadingAt) paused = listenBefore({ at: Date.now(), g: globalTime(), call: !!state.interrupted });
     set({ playing: on, ...(on ? { loading: false, error: null, phase: '', interrupted: false } : {}) });
     if (on) clearTimeout(resumeTimer), clearTimeout(stallTimer), (stallTimer = null);
     if (!on) saveProgress(true), stats.tick(false);
@@ -514,6 +515,7 @@ const handlers = {
   },
   remote(action, e = {}) {
     const s = settings.get();
+    if (action === 'toggle') return toggle(); // the home-screen widget's play button
     if (action === 'next') skip(s.skipForward || 30);
     else if (action === 'previous') skip(-(s.skipBack || 15));
     else lockButton(action, e);
@@ -619,6 +621,23 @@ setTimeout(() => {
   setInterval(sendLock, 60e3); // the sleep minutes left
 });
 
+// The home-screen player widget (Android, #20): sent only when what it shows changes (about once a
+// minute while playing); the phone skips the redraw when no widget is on the home screen.
+let widgetSent = '';
+function sendWidget() {
+  if (!engine.setWidget) return;
+  const o = widgetInfo(state, state.book ? chapters() : [], state.book ? globalTime() : 0, state.book ? totalDuration() : 0);
+  if (!o) return;
+  const key = JSON.stringify(o);
+  if (key === widgetSent) return;
+  widgetSent = key;
+  engine.setWidget(o)?.catch?.(() => {});
+}
+setTimeout(() => {
+  subscribe(sendWidget);
+  setInterval(sendWidget, 60e3); // the sleep and chapter minutes left
+});
+
 // Per-show podcast settings: own speed, skip the intro / the outro.
 let showPrefsFor = () => null;
 let showPrefsSave = null;
@@ -686,6 +705,8 @@ async function loadTrack(i, startAt = 0, autoplay = true) {
   const t = state.tracks[i];
   if (!t) return;
   if (state.preparing) stopWaiting();
+  // A jump isn't a break: no "pick up the thread" rewind where it lands (#16).
+  paused = null;
   loadingAt = { index: i, at: startAt };
   outroAt = 0;
   set({ index: i, loading: true, error: null, time: startAt, duration: t.duration || 0, phase: !t.url && t.resolve ? 'Getting the audio link…' : 'Connecting…' });
@@ -1315,16 +1336,19 @@ export function skip(delta) {
   if (d && t > d && state.index < state.tracks.length - 1) return loadTrack(state.index + 1, 0, state.playing);
   seekTo(t);
 }
+// Going to another part: the one playing stops at once, not after the new link is ready (#16).
+const hushForJump = () => state.playing && engine.pause();
 export function next() {
-  if (state.index < state.tracks.length - 1) hist('chapter', globalTime(), trackOffset(state.index + 1)), loadTrack(state.index + 1, 0);
+  if (state.index < state.tracks.length - 1) hist('chapter', globalTime(), trackOffset(state.index + 1)), hushForJump(), loadTrack(state.index + 1, 0);
 }
 export function prev() {
   hist('chapter', globalTime(), state.time > 5 || state.index === 0 ? trackOffset(state.index) : trackOffset(state.index - 1));
   if (state.time > 5 || state.index === 0) seekTo(0);
-  else loadTrack(state.index - 1, 0);
+  else hushForJump(), loadTrack(state.index - 1, 0);
 }
 export function jumpTo(i, t = 0) {
   hist('chapter', globalTime(), trackOffset(i) + t);
+  if (i !== state.index) hushForJump();
   loadTrack(i, t);
 }
 export function setRate(r) {

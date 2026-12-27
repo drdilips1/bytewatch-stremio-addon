@@ -4,7 +4,8 @@ import { useState } from 'preact/hooks';
 import { BookCard, BookCover, Empty } from './common.jsx';
 import { Icon } from './icons.jsx';
 import { nav } from '../lib/nav.js';
-import { useStore, progress } from '../lib/store.js';
+import { useStore, progress, bookTags } from '../lib/store.js';
+import { folderNames, emptyFolders } from './lib-folders.jsx';
 import { aiOff } from '../lib/ai.js';
 import { fmtDuration } from '../lib/format.js';
 import * as player from '../lib/player.js';
@@ -65,6 +66,18 @@ function ContinueCard({ book }) {
   );
 }
 
+/** Each folder as its own row of covers, like the other shelves (empty folders: Library → Folders). */
+function FolderRows({ everything, onOpen }) {
+  const tags = useStore(bookTags);
+  const names = folderNames(tags, useStore(emptyFolders));
+  if (!names.length) return null;
+  const books = everything();
+  return names.map((n) => {
+    const items = books.filter((b) => (tags[b.uid] || []).includes(n));
+    return <Shelf key={n} title={n} count={items.length} items={items} onAll={() => onOpen(n)} />;
+  });
+}
+
 export function LibraryHome({ groups, shelves, stats, libby, openTab, openPhone }) {
   const inProgress = groups.progress.filter((b) => b.source !== 'pod');
   const [top, ...rest] = inProgress;
@@ -91,6 +104,7 @@ export function LibraryHome({ groups, shelves, stats, libby, openTab, openPhone 
       <Shelf title="Found" count={found.length} items={found} onAll={() => openTab('found')} />
       <Shelf title="Audiobooks" count={groups.audio.all.length} items={groups.audio.all} onAll={() => openTab('audio')} />
       <Shelf title="Ebooks" count={groups.text.all.length} items={groups.text.all} onAll={() => openTab('text')} />
+      <FolderRows everything={() => groups.everything} onOpen={(n) => openTab('folders', 'tag:' + n)} />
       <Shelf title="Podcast episodes" count={groups.podcasts.length} items={groups.podcasts} onAll={() => openTab('podcasts')} />
       <Shelf title="Finished" count={groups.finished.length} items={groups.finished} onAll={() => openTab('finished')} />
       {empty && (

@@ -657,3 +657,14 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
   so reading its page (.text()) threw and the worker died. Fixed (winner kept) → libgen.js 10.8.3, plus /download
   errors returned as a readable 502. Same bug fixed in workers/public-addons.js (AudioYam's public LibGen). Both need
   pasting into Cloudflare by the user (libgenbooks.dilip-aiims.workers.dev; sources.booksources.workers.dev).
+
+## 27 Dec — AudioYam features ported (owner picked 1, 6, 9, 10, 11–17, 20–22, 27 of the 13–27 Dec list)
+- Free to stream (FullLengthAudioBooks / BookAudioBooks) under Audio in Sources — free-streams.jsx, sources/wpaudio.js.
+- Free dictionary on Define (Wiktionary) incl. "points at another word" — lib/dictionary.js. Hardcover progress sync was NOT taken (not picked): no hcsync.js, no toggle.
+- Library Folders (tiles, New/Rename/Delete, Add to folder; each folder a cover row on Library Home) — lib-folders.jsx.
+- Book page: colour wash, white text, About/Details folds, Sources fold where "Where to get it" was, see-through cards, ready dots, pills under the names. WITHOUT the stretched cover (AudioYam's 25db12c revert is included: normal cover in the middle).
+- Surprise me 🎲 on the book page; server off: Listen plays another copy, one line only.
+- Home-screen player widget, Android Auto with the app closed, Bluetooth metadata crash fix (artUri → putArt, keeps Audiohub+'s setArtwork for the rest), chapter jump fix, sleep timer "Go back" 5–60 min.
+- Recommendations real books only; find books from a link; searches you start go first (lib/foreground.js); Sources buttons a touch smaller; folded Sources show the best three of EACH source.
+- Not taken: manga, web novels, Comic Vine, KOReader, Hardcover sync, other-language store, any-script titles, Journal-trial matching (only its onCounts/Counts piece, needed by the Sources fold), Premiumize/Easynews/Usenet.
+- Checks: eslint 0 errors, vite build, vitest 494/494 (chapterjump.test.js covers the player.js change). Android Java not compiled here (no SDK) — the next APK build is the check.
