@@ -8,8 +8,12 @@ import * as player from '../lib/player.js';
 import { getDetails } from '../sources/index.js';
 import { SITES, fla, bab, gab, hab, aab, sameBook } from '../sources/wpaudio.js';
 import { mainTitle, surname } from '../lib/match.js';
+import { parable, available as parableHere, NAME as PARABLE } from '../sources/parable.js';
 
-const IMPL = { fla, bab, gab, hab, aab };
+const IMPL = { fla, bab, gab, hab, aab, ...(parableHere() ? { par: parable } : {}) };
+// Parable isn't a WordPress site (not in SITES): its name and what it plays.
+const siteName = (k) => SITES[k]?.name || (k === 'par' ? PARABLE : k);
+const what = (k) => (k === 'par' ? 'one file with chapters, no account' : 'MP3 parts, no account');
 const cache = new Map(); // query -> hits, for this session
 
 export function FreeStreams({ title, author }) {
@@ -24,7 +28,7 @@ export function FreeStreams({ title, author }) {
         impl
           .search(q)
           .catch(() => impl.search(mainTitle(title)))
-          .catch((e) => (failed.push(`${SITES[key].name}: ${e.message || 'no answer'}`), []))
+          .catch((e) => (failed.push(`${siteName(key)}: ${e.message || 'no answer'}`), []))
           .then((list) => list.filter((h) => sameBook(h, title, author)).slice(0, 2)),
       ),
     ).then((lists) => {
@@ -41,7 +45,7 @@ export function FreeStreams({ title, author }) {
     <section class="free-streams">
       <h3 class="section-label pad">Free to stream</h3>
       {!hits && <p class="muted small pad">Looking on the free audiobook sites…</p>}
-      {hits && !hits.length && !hits.failed?.length && <p class="muted small pad">Not on the free sites ({Object.values(SITES).map((x) => x.name).join(', ')}).</p>}
+      {hits && !hits.length && !hits.failed?.length && <p class="muted small pad">Not on the free sites ({Object.keys(IMPL).map(siteName).join(', ')}).</p>}
       {hits?.failed?.map((f) => (
         <p class="muted small pad" key={f}>
           {f}
@@ -52,8 +56,8 @@ export function FreeStreams({ title, author }) {
           <button class="free-open" onClick={() => nav.push('book', { book: h })}>
             <b>{h.title}</b>
             <small>
-              {SITES[h.source].name}
-              {h.author ? ` · ${h.author}` : ''} · MP3 parts, no account
+              {siteName(h.source)}
+              {h.author ? ` · ${h.author}` : ''} · {what(h.source)}
             </small>
           </button>
           <button

@@ -699,3 +699,7 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - New src/sources/rutracker.js: when the RuTracker addon's server fails (Android), sourceaddons.js `rutrackerFromPhone` searches tracker.php?f=1501&nm=… in the hidden browser (InkwellWeb.trackerFetch, in-app browser cookies), opens up to 12 topics (3 at a time) for magnets, and answers in the worker's shape through the addon's mapping.
 - Signed out → final error "Sign in to RuTracker on this phone…"; source-results shows a "Sign in to RuTracker" button (in-app browser login page); coming back re-runs the search.
 - Tested: parsing in Chromium with a sample page; tests/rutrackerphone.test.js. Not yet tested on the real site (needs the phone).
+
+## 27 Dec — Free to stream: Parable added (owner's FMHY list)
+- src/sources/parable.js: Parable's JSON API (/api/search?q=, /api/book/:id with chapters, /api/audio/:id one Ogg file, ranges), 4 mirrors tried in turn; SOURCES.par; free-streams IMPL.par (not on iPhone: Ogg).
+- Checked and left out: NEPU (Cloudflare blocks servers, all 4 addresses), Mapple (scrambled client-side audio, blocks automated browsers), Audiozaic (pages have no audio, SEO text only), Lex / Project Gutenberg (already: gb, gba, LibriVox), r/audiobooksonyoutube (YouTube), VyseTV (an app), Audio AZ (junk, earlier), CozyAudiobooks (owner: skip, NSFW).
