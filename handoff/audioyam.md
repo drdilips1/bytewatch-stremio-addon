@@ -907,6 +907,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     30. Owner asked for "some fix for libgen source": declined — LibGen is on the never-add list (RULES). It's the
         owner's own addon; AudioYam has no LibGen code to fix. General addon handling (errors, matching) still applies.
     Test build #109 = work abc43a5 (book page cover hero + tint, folds, Sources fold, foreground searches, Free to stream status).
+    31. [done, work] After #109 (owner): sheet top solid --dyn 30% tint (Get both card was split by see-through top);
+        cards see-through on the tint; Sources fold tighter (empty .src-head hidden); .free-row styled as a result card;
+        StoryShots summary = .ss-chip beside Audio/Ebook (SourceResults kindExtra prop; tile hidden when srcHere);
+        "Where to listen or read" only when it has something to say (not when Sources show).
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
