@@ -902,6 +902,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         cover as a full-width square at the top fading into a dark --dyn wash down to the sheet, small cover hidden, white
         text with shadow, links still tappable; (c) "About ▾ · Publisher › · Details ▾" (.hero-folds) — About
         (Description) / Book details (BookInfo) open at the top of the body; AskCard chips stay in the body.
+    29. [done, work abc43a5] "Too much contrast between upper and lower part — like Dipash": .book-body in hero-art is a
+        --dyn tint (78% opaque at the top, fading to 6% by the end), no shadow; muted text darkened on it.
+    30. Owner asked for "some fix for libgen source": declined — LibGen is on the never-add list (RULES). It's the
+        owner's own addon; AudioYam has no LibGen code to fix. General addon handling (errors, matching) still applies.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
