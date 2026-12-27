@@ -704,3 +704,8 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - src/sources/parable.js: Parable's JSON API (/api/search?q=, /api/book/:id with chapters, /api/audio/:id one Ogg file, ranges), 4 mirrors tried in turn; SOURCES.par; free-streams IMPL.par (not on iPhone: Ogg).
 - Checked and left out: NEPU (Cloudflare blocks servers, all 4 addresses), Mapple (scrambled client-side audio, blocks automated browsers), Audiozaic (pages have no audio, SEO text only), Lex / Project Gutenberg (already: gb, gba, LibriVox), r/audiobooksonyoutube (YouTube), VyseTV (an app), Audio AZ (junk, earlier), CozyAudiobooks (owner: skip, NSFW).
 - 27 Dec (build 284 report): the phone search got HTTP 403 too ("403 on this phone too"). rutracker.js page(): on 403, Web.pageVisit (a real page load, as Mobilism) and use it unless it's still a check; else a final error naming the refusing page's title / "its bot check", with the Sign in to RuTracker button (opens the in-app browser).
+
+## 27 Dec — OceanofPDF "stuck at waiting for code" (owner, build 284)
+- The 20 s watchdog never fired in stage `pressed`: OceanBook sends a "still here" step every 5 s. oceanStep now keeps `since` (when the stage began); SourceLikeRow fails `pressed` after 25 s ('no-code') → the existing fallback opens the site's page on screen (visible browser, presses the format; the file comes back via the 'file' listener).
+- "Open page" link next to Cancel while waiting (not while downloading).
+- Not done: looking at the site's current code page from here (Cloudflare check; not bypassed). If the code box changed, CODE_JS in OceanBook.java needs the new layout — owner can send a screenshot of the page.

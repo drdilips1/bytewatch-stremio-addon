@@ -178,7 +178,9 @@ export function listenOcean(onImported, onFile) {
     if (e.stage === 'done') return oceanStep.set({ key: '' });
     if (e.stage === 'code-not-sent') return oceanStep.set({ ...cur, note: e.note === 'wait' ? 'wait' : 'none' });
     if (e.stage === 'code') return oceanStep.set({ seen: Date.now(), mode: cur.mode, key: e.key, stage: 'code', text: String(e.text || ''), imgs: Array.isArray(e.imgs) ? e.imgs.slice(0, 3) : [], wrong: !!e.wrong, ready: e.ready !== false });
-    oceanStep.set({ mode: cur.mode, key: e.key, stage: e.stage, why: e.why || '', page: String(e.page || ''), at: String(e.at || ''), seen: Date.now() });
+    // `since`: when this stage began (the "still here" steps every 5 s don't move it).
+    const since = cur.stage === e.stage && cur.since ? cur.since : Date.now();
+    oceanStep.set({ mode: cur.mode, key: e.key, stage: e.stage, why: e.why || '', page: String(e.page || ''), at: String(e.at || ''), seen: Date.now(), since });
   }).catch(() => {});
   // A book file the browser got (you started the download on the site).
   OceanPDF.addListener('file', (e) => onFile?.(e)).catch(() => {});

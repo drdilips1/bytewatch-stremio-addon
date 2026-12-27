@@ -85,6 +85,20 @@ function SourceLikeRow({ item, format }) {
     }, mine.stage === 'getting' ? 240000 : 20000); // the download itself can take a while
     return () => clearTimeout(t);
   }, [mine?.seen, mine?.stage]);
+  // Waiting for the site's code: the hidden page keeps saying it's there, so it was never counted
+  // as stuck (owner: "stuck at waiting for code"). 25 s with no code box: the site's page instead.
+  useEffect(() => {
+    if (mine?.stage !== 'pressed') return;
+    const left = 25000 - (Date.now() - (mine.since || Date.now()));
+    const t = setTimeout(() => {
+      const cur = oceanStep.get();
+      if (cur.key === key && cur.stage === 'pressed') {
+        cancelOceanBook();
+        oceanStep.set({ ...cur, key, stage: 'failed', why: 'no-code' });
+      }
+    }, Math.max(0, left));
+    return () => clearTimeout(t);
+  }, [mine?.stage, mine?.since]);
   useEffect(() => {
     if (mine?.stage === 'failed') {
       logError('OceanofPDF', `${mine.why || 'failed'} — page: ${mine.page || '?'} (${mine.at || '?'})`);
@@ -115,13 +129,13 @@ function SourceLikeRow({ item, format }) {
           <Icon name={have ? 'check' : 'download'} size={14} /> {have ? 'Saved' : 'Save'}
         </button>
       </div>
-      {mine ? <OceanCode step={mine} format={format} /> : !have && <p class="muted ocean-note">Asks for a short code from the site — then it opens here.</p>}
+      {mine ? <OceanCode step={mine} format={format} onPage={() => (cancelOceanBook(), fallback(mine.mode || 'read'))} /> : !have && <p class="muted ocean-note">Asks for a short code from the site — then it opens here.</p>}
     </div>
   );
 }
 
 /** Under a row: the steps, and the site's code box (you type the code; it goes back to the site). */
-function OceanCode({ step, format }) {
+function OceanCode({ step, format, onPage }) {
   const [code, setCode] = useState('');
   const [sending, setSending] = useState(false);
   const box = useRef(null);
@@ -142,6 +156,11 @@ function OceanCode({ step, format }) {
     return (
       <div class="ocean-step">
         <span class="spinner small" /> {step.stage === 'getting' ? 'Getting the book…' : step.stage === 'pressed' ? 'Waiting for the site\u2019s code…' : `Getting the ${format} ready…`}
+        {step.stage !== 'getting' && (
+          <button class="link" onClick={onPage}>
+            Open page
+          </button>
+        )}
         <button class="link" onClick={cancelOceanBook}>Cancel</button>
       </div>
     );
