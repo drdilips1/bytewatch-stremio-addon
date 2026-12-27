@@ -906,6 +906,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         --dyn tint (78% opaque at the top, fading to 6% by the end), no shadow; muted text darkened on it.
     30. Owner asked for "some fix for libgen source": declined — LibGen is on the never-add list (RULES). It's the
         owner's own addon; AudioYam has no LibGen code to fix. General addon handling (errors, matching) still applies.
+    Test build #109 = work abc43a5 (book page cover hero + tint, folds, Sources fold, foreground searches, Free to stream status).
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
