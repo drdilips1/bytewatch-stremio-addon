@@ -876,6 +876,15 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         lacks api.mangadex.org); timeout message now suggests a network block. Asked owner to open
         https://api.mangadex.org/ping in the phone browser to see if the network blocks it.
     23. [done] Sources fold on the Journal book page: open by default, tap the row to fold.
+    24. MangaDex ping hangs on the owner's network (DNS block). Added in-app DNS over HTTPS like Dipash: DohClient.java
+        (OkHttp + okhttp-dnsoverhttps; Google, then Cloudflare, then system) only for *.mangadex.org/.network;
+        InkwellWeb.dohRequest for its JSON (http.js viaDoh), DohWebViewClient (MainActivity) for its images.
+        DohClient compiled here against the OkHttp jars; the rest compiles on the build machine. Not run on a phone yet.
+
+  DECISION (owner, 27 Dec): Journal doesn't suit AudioYam — staying on Classic. The `journal` branch is parked
+  (last 939decc). Fixes that aren't design were moved to `work` (commit below): matching (items 15-17), loose matches
+  per tab, doubled addon name, Royal Road/MangaDex messages, MangaDex DoH. Not moved: everything Journal-only
+  (journal.css, glow, Home/Book/Settings Journal parts, fonts, rowCache description).
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
