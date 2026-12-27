@@ -9,7 +9,7 @@
 // 10.8.0: several LibGen mirrors, tried in turn (one that's down — HTTP 522, a timeout — no
 // longer means no results). The one that answered is tried first next time.
 
-const VERSION = "10.8.2";
+const VERSION = "10.8.3";
 const SOURCE = "LibGen English EPUB";
 // Mirrors of the same LibGen (same database, same pages): the first that answers is used.
 const MIRRORS = [
@@ -67,7 +67,7 @@ async function fetchMirror(path, params, init = {}) {
       .then(response => {
         tried.push({ mirror: base, status: response.status });
         if (response.status >= 500) throw Object.assign(new Error("HTTP " + response.status), { response, base, url: href });
-        return { response, base, url: href };
+        return { response, base, url: href, controller };
       })
       .catch(error => {
         if (!error.response) tried.push({ mirror: base, error: error?.name === "AbortError" ? "timed out" : String(error) });
@@ -88,7 +88,9 @@ async function fetchMirror(path, params, init = {}) {
   const controllers = [];
   try {
     const got = await Promise.any(rest.map(base => attempt(base, RACE_TIMEOUT_MS, controllers)));
-    for (const c of controllers) c.abort();
+    // Stop the slower mirrors, not the winner: its body is still to be read (aborting it made
+    // the caller's .text() throw, and the worker died with Cloudflare's "error code: 1101").
+    for (const c of controllers) if (c !== got.controller) c.abort();
     activeBase = got.base;
     return { ...got, tried };
   } catch (all) {
@@ -1119,7 +1121,11 @@ export default {
       }
 
       const fileId = url.searchParams.get("id") || "";
-      return resolveLibgenDownload(fileId, request);
+      // Anything unexpected comes back as a readable 502, not Cloudflare's bare "error code: 1101".
+      return resolveLibgenDownload(fileId, request).catch(error => new Response("LibGen download failed: " + String(error?.message || error), {
+        status: 502,
+        headers: { "Access-Control-Allow-Origin": "*" },
+      }));
     }
 
     if (request.method !== "GET") {

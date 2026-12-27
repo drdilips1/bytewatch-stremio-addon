@@ -301,7 +301,7 @@ const LibGen = (() => {
         .then(response => {
           tried.push({ mirror: base, status: response.status });
           if (response.status >= 500) throw Object.assign(new Error("HTTP " + response.status), { response, base, url: href });
-          return { response, base, url: href };
+          return { response, base, url: href, controller };
         })
         .catch(error => {
           if (!error.response) tried.push({ mirror: base, error: error?.name === "AbortError" ? "timed out" : String(error) });
@@ -322,7 +322,8 @@ const LibGen = (() => {
     const controllers = [];
     try {
       const got = await Promise.any(rest.map(base => attempt(base, RACE_TIMEOUT_MS, controllers)));
-      for (const c of controllers) c.abort();
+      // Stop the slower mirrors, not the winner (its body is still to be read: aborting it crashed the worker, 1101).
+      for (const c of controllers) if (c !== got.controller) c.abort();
       activeBase = got.base;
       return { ...got, tried };
     } catch (all) {

@@ -652,3 +652,8 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
   downloads full — or not listed yet) and prepareMagnet read it.id. Now: queued → pending error (play when ready),
   else "hasn't listed it yet — try again in a minute". debrid.js only. AudioYam has the same tbEnsure: port it.
   Not built yet.
+- 27 Dec (Codemagic/Dipash window): LibGen downloads failed now and then with Cloudflare "error code: 1101" (searches
+  fine). Cause in workers/libgen.js fetchMirror: after the mirror race it aborted every controller, the winner's too,
+  so reading its page (.text()) threw and the worker died. Fixed (winner kept) → libgen.js 10.8.3, plus /download
+  errors returned as a readable 502. Same bug fixed in workers/public-addons.js (AudioYam's public LibGen). Both need
+  pasting into Cloudflare by the user (libgenbooks.dilip-aiims.workers.dev; sources.booksources.workers.dev).
