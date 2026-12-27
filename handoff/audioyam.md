@@ -924,6 +924,16 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         is, the page is the full book page with all usual sources.
     37. [done, work] Owner: stretched cover "isn't working" → normal .book-cover back, hero bg img hidden; dark --dyn
         wash, white text, folds and tinted sheet kept (item 28b reverted).
+    Test build #110 = work 25db12c (items 31-37).
+    38. [done, work] After #110 (owner): colours as before today (hero-art class no longer set — its wash/tint/white
+        text are dormant CSS); top + lower one surface (.book-body transparent, no radius/shadow/handle, margin 0);
+        "Tap to fold" on the Sources line; facts-line bar removed; tighter book page (empty blocks hidden, row gaps
+        6/14 px, card title no reserved 2nd line on the book page).
+    Test build #111 = work 285aa1a (item 38).
+    39. [done, work 15f3a44] Free to stream missing on The Overstory (owner: works in Audiohub+): it rendered only in the
+        Audio tab, which doesn't exist when addons find only ebooks; and SourceResults returned null with no results.
+        Now freeHere/freeOwn: shown above Ebooks when there are no audio results, and alone when nothing was found.
+        1b122c0: also with no addons installed (Book.jsx renders FreeStreams itself then).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
