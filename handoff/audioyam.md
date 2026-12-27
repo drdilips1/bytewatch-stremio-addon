@@ -933,6 +933,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     39. [done, work 15f3a44] Free to stream missing on The Overstory (owner: works in Audiohub+): it rendered only in the
         Audio tab, which doesn't exist when addons find only ebooks; and SourceResults returned null with no results.
         Now freeHere/freeOwn: shown above Ebooks when there are no audio results, and alone when nothing was found.
+        1b122c0: also with no addons installed (Book.jsx renders FreeStreams itself then).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
