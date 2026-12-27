@@ -924,6 +924,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         is, the page is the full book page with all usual sources.
     37. [done, work] Owner: stretched cover "isn't working" → normal .book-cover back, hero bg img hidden; dark --dyn
         wash, white text, folds and tinted sheet kept (item 28b reverted).
+    Test build #110 = work 25db12c (items 31-37).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
