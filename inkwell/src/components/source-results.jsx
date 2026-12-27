@@ -344,11 +344,14 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
     const free = freeOwn && !pending;
     // The page's Sources line: "nothing found" once every source has answered (it said "Looking…" for ever).
     const said = onCounts && <Counts n={pending ? '' : 'nothing found'} on={onCounts} />;
-    return mam || free ? (
+    // OceanofPDF searches by itself here too (it was left out when the addons found nothing).
+    const ocean = CAN_OCEAN_PDF && !pending && (title || query) && !book?.comic;
+    return mam || free || ocean ? (
       <section class="source-results">
         {said}
         {mam && <MamResults words={trackerWords('', { title, author })} title={title} author={author} ebook={qb.isEbookName(query)} />}
         {free && <FreeStreams title={title} author={author} />}
+        {ocean && <OceanInSources title={title || query} author={author} />}
       </section>
     ) : (
       said || null

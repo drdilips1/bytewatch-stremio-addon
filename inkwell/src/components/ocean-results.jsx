@@ -31,6 +31,10 @@ export function OceanResults({ term }) {
   const busy = !!useStore(oceanBusy).query || !!useStore(oceanQuiet).q;
   const t = String(term || '').trim();
   const start = () => (t.length < 2 ? toast('Enter at least two characters to search OceanofPDF') : quietSearchNow(t));
+  // Searched by itself like the other sources (it needed a tap): the term you stop typing on.
+  useEffect(() => {
+    if (t.length >= 2) quietSearch(t);
+  }, [t.toLowerCase()]);
   // The results shown belong to this search (or, with no search, the last one).
   const shown = !t || query.toLowerCase() === t.toLowerCase() ? items : [];
   return (
@@ -38,7 +42,7 @@ export function OceanResults({ term }) {
       <h3 class="section-label pad">Your OceanofPDF catalogue</h3>
       <div class="pad">
         <button class="pill small" disabled={busy || t.length < 2} onClick={start}>
-          {busy ? <span class="spinner small" /> : shown.length ? 'Search again' : 'Search OceanofPDF'}
+          {busy ? <span class="spinner small" /> : 'Search again'}
         </button>
         <small class="muted"> Private to this phone. Results appear here by themselves.</small>
       </div>

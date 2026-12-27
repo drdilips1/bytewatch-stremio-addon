@@ -686,3 +686,9 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 ## 27 Dec — book page "Looking…" for ever (owner's Dracula screenshot)
 - Sources line: with no addon results, the empty case never reported "nothing found" (onCounts), so it said "Looking in your services and addons…" for ever. Now Counts is mounted in the empty case too.
 - Available "Looking…" / the whole search: a source whose request never settled (in-app-browser ones: Mobilism, Anna's, Bookshare) kept `pending` true. searchSources now gives each source SOURCE_DEADLINE (50 s), then reports "didn't answer in time"; late results still show. Test: tests/sourcedeadline.test.js.
+
+## 27 Dec — OceanofPDF searches by itself (owner: "needs a tap just to show results")
+- Discover (no addons): OceanResults now runs the hidden search on the term you stop typing on (quietSearch, 1.5 s debounce, once a day per term); the button is only "Search again".
+- Book / Discover Sources: OceanInSources is also shown when the addons found nothing (it was only in the results branch).
+- Unchanged on purpose: the download's code page (the site's human check) — the owner types it; the app must not read/type it. The site's Cloudflare check ("wants a quick check — tap") is also left to the owner.
+- Owner asked about OceanofPDF being slow vs other addons; offered: other ebook copies (LibGen/Anna's/Knaben) ranked above OceanofPDF, quicker code box. No answer yet.
