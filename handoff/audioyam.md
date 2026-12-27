@@ -897,6 +897,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         tiles, each with cover/detail (meta.js queue, 3) and rating lookups (ratings.js limited 3 + Goodreads 4).
         New src/lib/foreground.js: Discover searchAll and SourceResults searchSources are wrapped in foreground();
         those queues await backgroundTurn() (until no search runs, 8 s max). Test: tests/foreground.test.js.
+    28. [done, work] Classic book page (owner, 28 Dec): (a) Where to get it → SourceResults in a fold (.src-fold, open
+        by default, counts via onCounts), lower Sources blocks dropped when shown there (srcHere); (b) .screen.book.hero-art:
+        cover as a full-width square at the top fading into a dark --dyn wash down to the sheet, small cover hidden, white
+        text with shadow, links still tappable; (c) "About ▾ · Publisher › · Details ▾" (.hero-folds) — About
+        (Description) / Book details (BookInfo) open at the top of the body; AskCard chips stay in the body.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
