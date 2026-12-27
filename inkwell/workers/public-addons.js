@@ -243,7 +243,7 @@ async function knabenSearch(kind, q) {
 // last one that worked first, then all the others at once — one that's down never means no
 // results. Kept in its own scope so its names don't clash with the rest of this file.
 const LibGen = (() => {
-  const VERSION = "10.8.2";
+  const VERSION = "10.8.3";
   const SOURCE = "LibGen English EPUB";
   // Mirrors of the same LibGen (same database, same pages): the first that answers is used.
   const MIRRORS = [
