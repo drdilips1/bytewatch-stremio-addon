@@ -890,6 +890,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         player.openAndPlay, which plays a ready TorBox/RD copy after 6 s or any other copy if the server fails. The red
         line is gone when another copy exists (useWhere); only-on-server shows "Your server isn't available right now." 
     Test build #108 = work 92fa386 (Classic + all fixes, MangaDex DoH). The Java side compiled there.
+    26. [done, work] "It doesn't have free stream to play?": FreeStreams (Sources → Audio) rendered nothing unless it
+        found the book. Now always shown with status; a site that fails is named and not cached. Still only inside
+        Sources (discover books, ebooks, non-owned copies), not on books you already own.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
