@@ -277,6 +277,9 @@ async function searchOnce(addon, vars, key, { title = '', author = '', query = '
     // or the server down): the phone searches AudiobookBay itself at the site's own address
     // (Android; same as AudioYam), answering in this source's shape.
     data = await abbFromPhone(addon, url, src.response || {}, e, title || query).catch(() => null);
+    // RuTracker refuses the worker's Cloudflare addresses: the phone searches it itself, with your
+    // own RuTracker login in the in-app browser (Android). "Sign in" is said, not swallowed.
+    if (!data) data = await rutrackerFromPhone(addon, url, src.response || {}, e, title || query);
     if (!data) {
       if (/timed out|timeout|took too long/i.test(e?.message || '')) slowSources.set(id, { fails: (slow && Date.now() - slow.at < 30 * 60e3 ? slow.fails : 0) + 1, at: Date.now() });
       if (stalled) throw Object.assign(new Error(`${addon.manifest.name} isn't answering — skipped for now`), { final: true });
@@ -473,6 +476,32 @@ async function markInstant(results) {
  * phone (sources/abbdirect.js), put into the shape this source's manifest reads (its results path
  * and field names). null when it isn't AudiobookBay, not Android, or the phone can't reach it either.
  */
+async function rutrackerFromPhone(addon, url, res, err, wanted = '') {
+  const rt = await import('./rutracker.js');
+  if (!rt.available() || !rt.isRutracker(addon, url)) return null;
+  let q = '';
+  try {
+    q = new URL(url).searchParams.get('q') || '';
+  } catch {}
+  if (!q) q = mainTitle(wanted) || wanted;
+  if (!q) return null;
+  const { results } = await rt.search(q);
+  const { logError } = await import('../lib/report.js');
+  logError(`source ${addon.manifest.name}`, `the worker failed (${String(err?.message || err).slice(0, 80)}); searched from the phone: ${results.length} results`);
+  const map = res.mapping || {};
+  const items = results.map((r) => {
+    if (!Object.keys(map).length) return r;
+    const o = {};
+    for (const [field, key] of Object.entries(map)) if (typeof key === 'string' && r[field] !== undefined) o[key] = r[field];
+    return o;
+  });
+  const path = String(res.resultsPath || '').split('.').filter(Boolean);
+  if (!path.length) return items;
+  const out = {};
+  path.reduce((node, k, i) => (node[k] = i === path.length - 1 ? items : {}), out);
+  return out;
+}
+
 async function abbFromPhone(addon, url, res, err, wanted = '') {
   // Which addons the phone stands in for comes from the config (the store build names no site).
   const { canSearchDirect, abbSearchDirect, helpsAddon } = await import('./abbdirect.js');

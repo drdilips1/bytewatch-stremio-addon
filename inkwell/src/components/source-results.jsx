@@ -445,12 +445,12 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
           {/* A site's bot check (Anna's Archive, Mobilism) that the hidden browser couldn't pass:
               open it once on screen, let it load, come back — the search runs again by itself. */}
           {entries
-            .filter(([, g]) => g.error && /checking the browser/i.test(String(g.error?.message || g.error)))
+            .filter(([, g]) => g.error && /checking the browser|sign in to rutracker/i.test(String(g.error?.message || g.error)))
             .map(([name]) => (
               <button
                 class="link-btn src-retry"
                 onClick={async () => {
-                  const mod = /anna/i.test(name) ? await import('../sources/annas.js') : /mobilism/i.test(name) ? await import('../sources/mobilism.js') : null;
+                  const mod = /anna/i.test(name) ? await import('../sources/annas.js') : /mobilism/i.test(name) ? await import('../sources/mobilism.js') : /rutracker/i.test(name) ? await import('../sources/rutracker.js') : null;
                   if (!mod) return;
                   const again = () => {
                     if (document.visibilityState !== 'visible') return;
@@ -460,10 +460,10 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
                   };
                   document.addEventListener('visibilitychange', again);
                   mod.signIn().catch((e) => toast(e.message));
-                  toast('Let the page load, then come back — the search runs again');
+                  toast(/rutracker/i.test(name) ? 'Log in (tick “Remember me”), then come back — the search runs again' : 'Let the page load, then come back — the search runs again');
                 }}
               >
-                Open {sourceLabel(name)}
+                {/rutracker/i.test(name) ? 'Sign in to RuTracker' : `Open ${sourceLabel(name)}`}
               </button>
             ))}
         </p>

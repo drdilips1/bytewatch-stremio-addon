@@ -693,3 +693,9 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - Book / Discover Sources: OceanInSources is also shown when the addons found nothing (it was only in the results branch).
 - Unchanged on purpose: the download's code page (the site's human check) — the owner types it; the app must not read/type it. The site's Cloudflare check ("wants a quick check — tap") is also left to the owner.
 - Owner asked about OceanofPDF being slow vs other addons; offered: other ebook copies (LibGen/Anna's/Knaben) ranked above OceanofPDF, quicker code box. No answer yet.
+
+## 27 Dec — RuTracker searched from the phone
+- Worker 1.5.0 deployed with RUTRACKER_COOKIE: login fine, but tracker.php answers HTTP 403 to the worker (RuTracker blocks Cloudflare's addresses).
+- New src/sources/rutracker.js: when the RuTracker addon's server fails (Android), sourceaddons.js `rutrackerFromPhone` searches tracker.php?f=1501&nm=… in the hidden browser (InkwellWeb.trackerFetch, in-app browser cookies), opens up to 12 topics (3 at a time) for magnets, and answers in the worker's shape through the addon's mapping.
+- Signed out → final error "Sign in to RuTracker on this phone…"; source-results shows a "Sign in to RuTracker" button (in-app browser login page); coming back re-runs the search.
+- Tested: parsing in Chromium with a sample page; tests/rutrackerphone.test.js. Not yet tested on the real site (needs the phone).
