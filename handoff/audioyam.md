@@ -925,6 +925,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     37. [done, work] Owner: stretched cover "isn't working" → normal .book-cover back, hero bg img hidden; dark --dyn
         wash, white text, folds and tinted sheet kept (item 28b reverted).
     Test build #110 = work 25db12c (items 31-37).
+    38. [done, work] After #110 (owner): colours as before today (hero-art class no longer set — its wash/tint/white
+        text are dormant CSS); top + lower one surface (.book-body transparent, no radius/shadow/handle, margin 0);
+        "Tap to fold" on the Sources line; facts-line bar removed; tighter book page (empty blocks hidden, row gaps
+        6/14 px, card title no reserved 2nd line on the book page).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
