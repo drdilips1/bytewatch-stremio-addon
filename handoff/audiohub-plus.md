@@ -673,3 +673,8 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - Added GoldenAudiobooks (gab), HotAudioBooks (hab, "Title Audiobook by Author" headings), AppAudioBooks (aab) to wpaudio.js — same ipaudio audio hosts as FLA/BAB. Per-site `item`/`link` selectors for search pages.
 - Tested live: each found the book and returned its MP3 parts (Dune Messiah, Heretics of Dune, Children of Dune, Project Hail Mary, The Martian; FLA and BAB re-checked).
 - Left out: Audiobooks4Soul (pages play the wrong book — three Dune pages all serve God Emperor of Dune), AudioAZ (mostly random archive.org uploads; Internet Archive is already a source), Free Classic AudioBooks / LibriVox / Storynory (public domain or kids' stories; LibriVox already in). Big AudioBooks, Digitalbook, HD Audio Books: addresses not known yet.
+
+## 27 Dec — free-site books started on a random / the last part (fixed, player.js)
+- Cause: a place saved in ANOTHER copy of the book (TorBox, server…) was carried over in seconds; the free sites' MP3 parts have no lengths yet, so every part "started at 0" and locate() picked the last part.
+- Fix: with unknown lengths, go by how far through you were (other copy's / server's percent → that part), else the beginning; locate() skips parts whose start isn't known; a late server place isn't applied while lengths are unknown.
+- Test: tests/freestart.test.js (fails on the old code: part 10 of 10). Same code path as chapterjump.test.js; full suite passes.
