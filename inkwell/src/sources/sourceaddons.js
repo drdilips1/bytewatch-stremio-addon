@@ -425,12 +425,27 @@ function sameBook(list, title, author) {
  * Search the installed source addons (all, or just those named in `only`).
  * `onResult(addonName, results, error, slow)` per addon; `slow` means it's still trying.
  */
+// A source that never answers (a request that neither ends nor fails) no longer keeps the search —
+// and the book page's "Looking…" — going for ever: after this it counts as not answering, and its
+// results still show if they come later.
+export const SOURCE_DEADLINE = 50e3;
 export function searchSources(params, onResult, only = null) {
   return Promise.all(
     sourceAddons()
       .filter((a) => !only || only.includes(a.manifest.name))
-      .map((a) =>
-        run(a, params, () => onResult(a.manifest.name, [], null, true))
+      .map((a) => {
+        let done = false;
+        const work = searchOne(a, params, onResult).finally(() => (done = true));
+        const late = new Promise((r) => setTimeout(r, SOURCE_DEADLINE)).then(() => {
+          if (!done) onResult(a.manifest.name, [], Object.assign(new Error("didn't answer in time"), { slow: true }));
+        });
+        return Promise.race([work, late]);
+      })
+  );
+}
+
+function searchOne(a, params, onResult) {
+  return run(a, params, () => onResult(a.manifest.name, [], null, true))
           .then((r) => {
             // Show results straight away; which ones TorBox can stream instantly is filled in after.
             // Didn't answer, but found this book before: show that, and say so.
@@ -442,9 +457,7 @@ export function searchSources(params, onResult, only = null) {
           .catch((e) => {
             logError(`source ${a.manifest.name}`, `${e.status ? `HTTP ${e.status} ` : ''}${e.message}`);
             onResult(a.manifest.name, [], e);
-          })
-      )
-  );
+          });
 }
 
 /** The results again with TorBox's instant (cached) ones marked and moved up, or null if none. */

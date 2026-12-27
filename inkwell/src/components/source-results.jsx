@@ -342,13 +342,17 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
   if (!count) {
     const mam = qb.canGrab() && title;
     const free = freeOwn && !pending;
+    // The page's Sources line: "nothing found" once every source has answered (it said "Looking…" for ever).
+    const said = onCounts && <Counts n={pending ? '' : 'nothing found'} on={onCounts} />;
     return mam || free ? (
       <section class="source-results">
-        {onCounts && free && <Counts n="nothing found" on={onCounts} />}
+        {said}
         {mam && <MamResults words={trackerWords('', { title, author })} title={title} author={author} ebook={qb.isEbookName(query)} />}
         {free && <FreeStreams title={title} author={author} />}
       </section>
-    ) : null;
+    ) : (
+      said || null
+    );
   }
 
   return (

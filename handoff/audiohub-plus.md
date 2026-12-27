@@ -682,3 +682,7 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 ## 27 Dec — book page: AudioYam's final look (285aa1a) + Free to stream everywhere (15f3a44, 1b122c0)
 - Colours as before today (no hero-art wash), top and lower part one surface, "Tap to fold" on the Sources line, no bar under the title, tighter spacing. The styles.css tail now matches AudioYam's exactly.
 - Free to stream also shows when the addons found only ebooks or nothing (kept beside MyAnonamouse in the empty case), and on the book page when no addons are installed.
+
+## 27 Dec — book page "Looking…" for ever (owner's Dracula screenshot)
+- Sources line: with no addon results, the empty case never reported "nothing found" (onCounts), so it said "Looking in your services and addons…" for ever. Now Counts is mounted in the empty case too.
+- Available "Looking…" / the whole search: a source whose request never settled (in-app-browser ones: Mobilism, Anna's, Bookshare) kept `pending` true. searchSources now gives each source SOURCE_DEADLINE (50 s), then reports "didn't answer in time"; late results still show. Test: tests/sourcedeadline.test.js.
