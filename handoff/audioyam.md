@@ -889,6 +889,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         Listen is no longer disabled while an abs book loads; a tap (while loading or after the error) goes to
         player.openAndPlay, which plays a ready TorBox/RD copy after 6 s or any other copy if the server fails. The red
         line is gone when another copy exists (useWhere); only-on-server shows "Your server isn't available right now." 
+    Test build #108 = work 92fa386 (Classic + all fixes, MangaDex DoH). The Java side compiled there.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
