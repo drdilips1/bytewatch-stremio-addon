@@ -914,6 +914,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     32. [done, work] "Your copies in Available with listen + ready sign": YourCopies row removed; copies-check list only
         when a copy looks shortened; Available adds addon copies; .avail-dot green on listen/quick chips (ready),
         amber on fetch; chip border green when ready.
+    33. [done, work] Hero pills (heart/thumbs/Read later) on dark glass; moved from above the title to just above
+        the About · Publisher · Details row.
+    34. [done, work] AskCard (What's it about? · 5 key ideas · …) inside the About fold (Description shows with children).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
