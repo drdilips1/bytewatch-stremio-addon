@@ -893,6 +893,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     26. [done, work] "It doesn't have free stream to play?": FreeStreams (Sources → Audio) rendered nothing unless it
         found the book. Now always shown with status; a site that fails is named and not cached. Still only inside
         Sources (discover books, ebooks, non-owned copies), not on books you already own.
+    27. [done, work] "Search very slow, better in Journal": Journal Home ran few rows; Classic Home/Discover run many
+        tiles, each with cover/detail (meta.js queue, 3) and rating lookups (ratings.js limited 3 + Goodreads 4).
+        New src/lib/foreground.js: Discover searchAll and SourceResults searchSources are wrapped in foreground();
+        those queues await backgroundTurn() (until no search runs, 8 s max). Test: tests/foreground.test.js.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
 - **Released** (user said "Release"): Android **v1.0.97** + web app from `main` = `work` **5971d04**. What's new
