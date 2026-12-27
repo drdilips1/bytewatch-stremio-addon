@@ -710,3 +710,4 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - "Open page" link next to Cancel while waiting (not while downloading).
 - Not done: looking at the site's current code page from here (Cloudflare check; not bypassed). If the code box changed, CODE_JS in OceanBook.java needs the new layout — owner can send a screenshot of the page.
 - 27 Dec: OceanofPDF rows slimmed (owner screenshot: full-size covers): EPUB/PDF badge instead of the cover (.src-cover had no CSS), the 'Asks for a short code' note removed, slim-row CSS for .src-ocean / .ocean-results (Discover is outside .source-results).
+- 27 Dec: Free to stream shown only when it found the book (owner screenshot): no 'Looking on the free sites', 'Not on the free sites (…)' or per-site error lines.
