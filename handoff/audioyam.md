@@ -942,6 +942,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         Owner: leave all six as they are.
     41. [done, work ccd9688] Manga (MangaDex) and web novels (Royal Road) off for now — Discover.jsx OFF_FOR_NOW = true
         (code kept; mangadex.js still lazy-loaded by comicjson.js for MangaDex links, now unreachable).
+    42. [done, work] Owner: DNS "throughout the app" as a Settings option, not a fallback. Settings → Finding books →
+        Network → "Secure DNS" (Android only; settings.secureDns, off by default). On: http.js send() routes every
+        http(s) request with a text/no body through InkwellWeb.dohRequest (any method now; returns status/type/text),
+        DohClient.all = true (dohAll) so DohWebViewClient serves every non-localhost http(s) GET without a Range header
+        through OkHttp+DoH (Google → Cloudflare → system). Binary downloads (getBytes) and audio streams stay normal.
+        Java compiled here against OkHttp 4.12 jars; untested on a phone.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
