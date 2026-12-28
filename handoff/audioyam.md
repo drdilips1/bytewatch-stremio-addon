@@ -1101,6 +1101,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     82. [done, work 5568851] GitHub #23 (new podcast episode starts mid-way): works.js sameWork cut titles at ':' so
        every "MURDERED: …" episode of one show was one book and took the last one's place. Episodes (source 'pod')
        never count as copies now; test in tests/works.test.js. Not built. Open issues checked 28 Dec: only #23 new.
+        Replied #23; closed #16/#19/#20/#21 (fixed in v1.0.97) on the owner's OK.
+    83. [done, work dde50d4] Ready card simple (owner OK'd sample mock/simple.html): two buttons only — Listen (dark;
+        "Continue listening · Xh left" / "Ready in a few min · <service>" / "Plays now · length", still does Get both)
+        and Read (format / "From where you are"; ring + % + "Opens when ready" while downloading). Place switch,
+        "+N more ready" and pills removed: other copies are in All copies. Built in test #137 with 65a4b82, 7290822,
+        445852b, 5568851.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
