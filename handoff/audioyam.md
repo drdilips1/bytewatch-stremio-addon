@@ -1026,7 +1026,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         components/journal-gallery.jsx replaces Grid in Moods/Genres/Free: 1 wide (16:9) + 2 + 3 tall (2:3), covers
         whole; past their edges mirrored blurred copies (.jg-ext) + 9% mask so the join can't be seen. Not built.
         Not yet made: book page "Ready for you" card with subtle gold-glint Play + last-played rule (owner OK'd sample).
-    62. [done, work] Discover: masthead removed (owner); tabs + every chip row collapsed into one row of native-select
+    62. [done, work 3a6bc48, build #133] Discover: masthead removed (owner); tabs + every chip row collapsed into one row of native-select
         pills (.jd-pills: Show ▾ · per tab Mood/Length/Kind, Genre/Order, Language/Genre/Order · Books in ▾ · dice);
         JdHead serif title + note + See all → over each tab's gallery. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
