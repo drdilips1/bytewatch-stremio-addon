@@ -1056,29 +1056,29 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     69. [done, work 4e7acb0] Discover/Podcasts search box margin-top 6px (.screen already pads safe-top + 8; the
         extra safe-top made a big gap on phones). Not built.
     70. [done, work] Book page: Available's "Looking…" chip removed (nothing shown until a copy is found); All copies
-        sub-line blank while looking. Not built.
+        sub-line blank while looking. Built #135.
     71. [done, work] Ready for you plays free copies: free-streams.jsx exports useFreeHits(title, author) + freeSite(h)
         (FreeStreams publishes what it found; no second search); Available adds up to 2 "Play free · <site>" chips
         (kind 'free', rank 3.5: after instant service, before fetch) → player.openAndPlay. A book with only a free copy +
-        ebooks now gets the card. Copies list .cp-st: "+" (.cp-plus) where a tap adds to TorBox/RD/Home. Not built.
+        ebooks now gets the card. Copies list .cp-st: "+" (.cp-plus) where a tap adds to TorBox/RD/Home. Built #135.
     72. [done, work] Hero line clickable (owner): bk-people "By"/"Read by" → Icon user / mic (.bk-who). HeroFacts facts
         via heroLink(): duration → Discover Moods with hours bucket (0-5 / 5-12 / 12-; openSearch("") clears search;
         moodPick now exported); "in TorBox"/"in Real-Debrid" → shelf (torboxLibrary / realdebridLibrary; Shelf gained
         `kind` + Both/Audiobooks/Ebooks switch when mixed); "On this phone" → Library audio/text where=phone. Genre tags
-        → openGenre(): GENRES match or ad-hoc {name, au, match} → browse. .bk-link dotted underline. Not built.
+        → openGenre(): GENRES match or ad-hoc {name, au, match} → browse. .bk-link dotted underline. Built #135.
     73. [done, work] Library journal look (owner): home has no title — .lib-top-search (always there, drives libQ; the
         🔍 toggle only inside a shelf); lh-stats as gold caps line; ContinueCard = .jl-cont wide Frame 16:9 + round ▶ +
         caps/serif title/author + gold bar; shelf headings serif, "See all →"; shelf book-cards borderless; lib-tabs as
-        pills. Not built.
+        pills. Built #135.
     74. [done, work] Book page footer-space (was fixed 72px): tabbar + safe + 24, and + --mini-h with .has-player, so
         nothing hides behind the player strip. .rfy-play and its ::after painted opaque (surface over bg) — in dark mode the
-        conic glint showed through as a wedge. Not built.
+        conic glint showed through as a wedge. Built #135.
     75. [done, work] All thumbnails journal (owner): global :root .book-card / .show-card — padding/border/background/
-        shadow off (dark glow too), cover radius 12, title 600 14.5, author 12.5 muted. Affects every Row/Grid/Shelf. Not built.
+        shadow off (dark glow too), cover radius 12, title 600 14.5, author 12.5 muted. Affects every Row/Grid/Shelf. Built #135.
     76. [done, work] BookCard = Discover tall tile (.jcard): Frame 2:3 (Cover only when no cover), rank/copies/fetch badges
         and rec ✕ on the cover, progress line only when started, jg-name + jg-sub (author · year · ★). Dropped from cards:
         match %, StoryShots S, CardFacts (StoryShots lookup per card gone too). Frame bug fixed: useEffect reset wiped the
-        measured ratio of cached covers → filled and cropped; now state keyed by src. jg-name wraps to 2 lines. Not built.
+        measured ratio of cached covers → filled and cropped; now state keyed by src. jg-name wraps to 2 lines. Built #135.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
