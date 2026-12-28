@@ -1073,6 +1073,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     74. [done, work] Book page footer-space (was fixed 72px): tabbar + safe + 24, and + --mini-h with .has-player, so
         nothing hides behind the player strip. .rfy-play and its ::after painted opaque (surface over bg) — in dark mode the
         conic glint showed through as a wedge. Not built.
+    75. [done, work] All thumbnails journal (owner): global :root .book-card / .show-card — padding/border/background/
+        shadow off (dark glow too), cover radius 12, title 600 14.5, author 12.5 muted. Affects every Row/Grid/Shelf. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
