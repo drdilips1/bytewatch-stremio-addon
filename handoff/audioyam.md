@@ -1057,6 +1057,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         extra safe-top made a big gap on phones). Not built.
     70. [done, work] Book page: Available's "Looking…" chip removed (nothing shown until a copy is found); All copies
         sub-line blank while looking. Not built.
+    71. [done, work] Ready for you plays free copies: free-streams.jsx exports useFreeHits(title, author) + freeSite(h)
+        (FreeStreams publishes what it found; no second search); Available adds up to 2 "Play free · <site>" chips
+        (kind 'free', rank 3.5: after instant service, before fetch) → player.openAndPlay. A book with only a free copy +
+        ebooks now gets the card. Copies list .cp-st: "+" (.cp-plus) where a tap adds to TorBox/RD/Home. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
