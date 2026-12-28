@@ -53,6 +53,7 @@ import { parseQuoteLink, openSharedQuote, shareQuote } from './lib/quoteshare.js
 import { swipeTab, keepsSwipe } from './lib/swipetabs.js';
 import { refreshFeedsNext } from './sources/podcasts.js';
 import { quoteTarget } from './lib/quotewidget.js';
+import { shelfTarget } from './lib/shelfwidget.js'; // the library widget (Android)
 import './lib/hcsync.js'; // your place in a book goes to Hardcover (from AudioYam, 28 Dec)
 
 const TABS = [
@@ -82,6 +83,11 @@ function openShortcut(url) {
     const q = quoteTarget(url);
     if (q?.share) return setTimeout(() => shareQuote(q.share), 300);
     return setTimeout(() => (q ? nav.push('reader', { book: q.book, at: q.at }) : nav.push('notes')), 300);
+  }
+  // The library widget: the book you tapped (or the Library, from its heading).
+  if (/^app\.inkwell\.books:\/\/shelf/.test(url || '')) {
+    const b = shelfTarget(url);
+    return setTimeout(() => (b ? nav.push('book', { book: b }) : nav.tab('library')), 300);
   }
   // The player widget with the app closed: ://player opens the player, ://resume plays the last book.
   const w = /^app\.inkwell\.books:\/\/(player|resume)/.exec(url || '');

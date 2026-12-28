@@ -34,6 +34,7 @@ import { ACCENTS, PALETTES, activePalette, isInk } from '../lib/theme.js';
 import { WALLPAPERS, wallpaperUrl, saveCustom, useCustomWallpaper } from '../lib/wallpaper.js';
 import { APP_VERSION } from '../components/update.jsx';
 import { ReportCard, SupportLinks } from '../components/report.jsx';
+import { AppIconPicker, canPickIcon } from '../components/app-icon.jsx';
 import { kosync, koSignIn, koSignOut, DEFAULT_SERVER } from '../lib/kosync.js';
 import { PROVIDERS, clearMetaCache, COVER_SOURCES, restyleCovers, undoRestyle, lastRestyle } from '../lib/meta.js';
 import { AccountCard, NameRow, VoicesCard, DownloadsCard, FindOrderCard, BackupRow } from './settings-extra.jsx';
@@ -2414,7 +2415,8 @@ export function Settings() {
       </Section>
 
       <p class="set-group">App</p>
-      <Section icon="palette" title="Appearance" keys="covers theme colours dark light motion finish premium plain widget quote lighter lite slow lag smooth battery blur shadow animation effects">
+      <Section icon="palette" title="Appearance" keys="covers theme colours dark light motion finish premium plain widget quote lighter lite slow lag smooth battery blur shadow animation effects app icon launcher">
+        {canPickIcon() && <AppIconPicker />}
         <div class="set-row column">
           <div>
             <b>Mode</b>
