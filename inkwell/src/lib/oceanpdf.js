@@ -6,7 +6,9 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { persisted } from './store.js';
 
 const OceanPDF = registerPlugin('OceanPDF');
-export const CAN_OCEAN_PDF = import.meta.env.VITE_OCEANPDF_PRIVATE === 'true' && Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('OceanPDF');
+// Off for now (owner, 28 Dec): its hidden searches slowed the book page. Set OCEAN_ON to true to bring it back.
+const OCEAN_ON = false;
+export const CAN_OCEAN_PDF = OCEAN_ON && import.meta.env.VITE_OCEANPDF_PRIVATE === 'true' && Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('OceanPDF');
 
 /** { query, items: [{ id, title, url, cover, author, formats }], at } — the last import. */
 export const oceanHits = persisted('oceanHits', { query: '', items: [], at: 0 });
