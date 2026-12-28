@@ -962,7 +962,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     44. [done, work] #124 report: no [Freeze], Secure DNS off. Owner turned glass blur off → page responsive and Sources
         fast (the "freeze" was drawing, not code — blur over a long page). "Looking…" still stuck: findEditions /
         findOwned waited on Promise.all with no per-service limit (ABS at a Tailscale address that doesn't answer).
-        safe() now races each service against 25 s → []. Offered: lighter blur / none on the book page. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+        safe() now races each service against 25 s → [].
+    45. [done, work] Lighter glass (owner): with data-fx-blur, no backdrop-filter inside .screen (badges, pills,
+        cards); only .tabbar, .mini-player, .sheet, .topbar .icon-btn.glass at blur(8px).
+    Test build #125 = work f25fdea (1.0.125): items 44-45. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
