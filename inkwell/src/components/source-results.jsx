@@ -63,6 +63,7 @@ async function saveToDownloads(link, name, format) {
 import { shareEbook } from '../lib/kindle.js';
 import { onFreeNote } from '../sources/annas.js';
 import { foreground } from '../lib/foreground.js';
+import { FREE_READS } from '../sources/freereads.js';
 
 // Anna's Archive free copies take a while: say what's happening.
 onFreeNote((text) => toast(text));
@@ -336,6 +337,8 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
 
   // Free to stream shows for an audiobook even when the addons found only ebooks or nothing at all
   // (it sat in the Audio tab, which isn't there then; owner, 28 Dec).
+  // Free to read: a book (title known), not a comic.
+  const readsHere = !!title && !book?.comic;
   const freeHere = !!title && !book?.comic && book?.kind !== 'text';
   const freeOwn = freeHere && !audioGroups.length;
   // Nothing from the other sources: MyAnonamouse can still have it, and the free sites.
@@ -346,12 +349,14 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
     const said = onCounts && <Counts n={pending ? '' : 'nothing found'} on={onCounts} />;
     // OceanofPDF searches by itself here too (it was left out when the addons found nothing).
     const ocean = CAN_OCEAN_PDF && !pending && (title || query) && !book?.comic;
-    return mam || free || ocean ? (
+    const reads = readsHere && !pending;
+    return mam || free || ocean || reads ? (
       <section class="source-results">
         {said}
         {mam && <MamResults words={trackerWords('', { title, author })} title={title} author={author} ebook={qb.isEbookName(query)} />}
         {free && <FreeStreams title={title} author={author} />}
         {ocean && <OceanInSources title={title || query} author={author} />}
+        {reads && <FreeReads title={title} author={author} provider={provider} providers={providers} book={book} />}
       </section>
     ) : (
       said || null
@@ -473,6 +478,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
       {freeHere && (showKind === 'audio' || freeOwn) && <FreeStreams title={title} author={author} />}
       {showKind === 'ebook' && section('Ebooks', ebookGroups, moreEbooks, setMoreEbooks)}
       {CAN_OCEAN_PDF && (title || query) && !book?.comic && <OceanInSources title={title || query} author={author} />}
+      {readsHere && (showKind === 'ebook' || !audioGroups.length) && <FreeReads title={title} author={author} provider={provider} providers={providers} book={book} />}
       {looseCount > 0 && (
         <button class="btn ghost-wide src-fold" onClick={() => setShowLoose(!showLoose)}>
           <b>
@@ -1618,6 +1624,42 @@ function BookshareMini({ title, author }) {
       <button class={'tracker-dot bs-dot' + (busy ? ' busy' : '')} disabled={busy} onClick={get} onContextMenu={hold} aria-label="Get it from Bookshare">
         {busy ? <span class="spinner small" /> : 'BS'}
       </button>
+    </div>
+  );
+}
+
+/**
+ * A book's Sources → "Free to read": the same book as a free EPUB / PDF (Internet Archive's public
+ * books, BookSee), as ordinary source rows (Read / Save). Shown only when it found the book.
+ */
+const freeReadCache = new Map(); // title|author -> rows, for this session
+function FreeReads({ title, author, provider, providers, book }) {
+  const k = `${title}|${author || ''}`;
+  const [rows, setRows] = useState(() => freeReadCache.get(k) || null);
+  useEffect(() => {
+    if (freeReadCache.has(k)) return setRows(freeReadCache.get(k));
+    let alive = true;
+    let failed = false;
+    Promise.all(Object.values(FREE_READS).map((fn) => fn(title, author).catch(() => ((failed = true), []))))
+      .then((lists) => {
+        const all = lists.flat();
+        if (!failed) freeReadCache.set(k, all); // a site that didn't answer is asked again next time
+        if (alive) setRows(all);
+      });
+    return () => (alive = false);
+  }, [k]);
+  if (!rows?.length) return null;
+  return (
+    <div class="src-sec src-free-read">
+      <div class="src-sec-head">
+        <span>Free to read</span>
+        <small>{rows.length}</small>
+      </div>
+      <div class="src-list">
+        {rows.map((r) => (
+          <SourceRow key={r.key} r={r} provider={provider} providers={providers} book={book} />
+        ))}
+      </div>
     </div>
   );
 }

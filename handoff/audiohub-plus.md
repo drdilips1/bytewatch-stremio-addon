@@ -711,3 +711,9 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - Not done: looking at the site's current code page from here (Cloudflare check; not bypassed). If the code box changed, CODE_JS in OceanBook.java needs the new layout — owner can send a screenshot of the page.
 - 27 Dec: OceanofPDF rows slimmed (owner screenshot: full-size covers): EPUB/PDF badge instead of the cover (.src-cover had no CSS), the 'Asks for a short code' note removed, slim-row CSS for .src-ocean / .ocean-results (Discover is outside .source-results).
 - 27 Dec: Free to stream shown only when it found the book (owner screenshot): no 'Looking on the free sites', 'Not on the free sites (…)' or per-site error lines.
+
+## 28 Dec — Free to read (owner's FMHY "worth adding" 7)
+- src/sources/freereads.js + FreeReads in source-results.jsx (ordinary SourceRows → Read / Save): shown only when found; in the Ebook tab, or when there are no audio results, and in the no-results branch.
+  - ia: Open Library search.json (title + author surname) → ebook_access 'public' → archive.org/metadata/<ia id> → open EPUB / PDF (no _lcp, not access-restricted; scan PDFs > 100 MB dropped when there's an EPUB). Internet Archive + Open Library = one source. Tested live: Dracula, Pride and Prejudice found; Project Hail Mary none.
+  - bsee: BookSee en.booksee.org/s/?q= → .resItemBox → /book/<id> → "Download (fmt, size)" //booksee.org/dl/<id>/<hash>; EPUB / PDF only. booksee.org (the file host) could not be allowed in this environment (refused by the server), so the download itself is untested.
+- Not added: Manybooks, BDeBooks (Cloudflare, not bypassed from here), eBookoz (phpBB forum, needs an account), BAEN (free downloads need a BAEN login), FreeBannedBooks (links to Anna's Archive — already searched), Unglue.it (its OPDS search ignores the words; mostly academic).
