@@ -1043,6 +1043,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         {strict}) + aiVoice(b). Strict (4.2★+, 30+ ratings, no Virtual Voice): Home Top this month, Recommended fill-up.
         Gentle (no Virtual Voice; drop 10+ ratings under 4★): New releases, Discover moodShelf (Moods/Genres, cached
         lists too). Banner "Top rated now" unchanged (4.5★/200+). tests/worthy.test.js. Not built.
+    66. [done, work] Owner: top = top-ranked non-fiction, no taste. Home.jsx topNonFiction(): audible.genre() of all 13
+        GENRES.au merged, realBook + !isFiction + worthy(strict), deduped by title, score = bayes(4.2, m=300) ×
+        log10(ratings+10); once a session. "Top titles" row (cacheKey homeTopNF, subtitle "The best-rated non-fiction
+        right now") = its top 20 not owned; banner Top rated now = its 4.5★/200+. isFiction ignores "Nonfiction". Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
