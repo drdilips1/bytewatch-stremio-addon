@@ -1034,25 +1034,27 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         Motion off / reduced motion); "+N more ready · Choose ▾" opens the old chips. Hero: blurred cover glow
         (.book-hero-bg img visible, mask on the container) — cover fades 62%→100% into it, no hard line. Cover 100vw +
         .screen.book overflow-x clip (owner reported the page not scrolling on phone; not reproduced in emulation).
-        Discover sides 16px. Not built.
+        Discover sides 16px. Built #134.
     64. [done, work, build #134] Ready for you rebuilt to match sample 1: white .rfy card · eyebrow + place switch (.rfy-seg, ready
         places) · Play now (.rfy-play, ::before conic glint rotating 4 laps) + Read tile · "+N more ready · Choose ▾" ·
         Get both row inside (standalone .avail-bundle only without a card) · pills for the rest. WhereBadges' place
-        chips moved to the facts line ("· in TorBox"). Not built.
+        chips moved to the facts line ("· in TorBox"). Built #134.
     65. [done, work, build #134] Quality floor (owner: a 2.8★/6-ratings Virtual Voice book in top titles): catalogs.js worthy(b,
         {strict}) + aiVoice(b). Strict (4.2★+, 30+ ratings, no Virtual Voice): Home Top this month, Recommended fill-up.
         Gentle (no Virtual Voice; drop 10+ ratings under 4★): New releases, Discover moodShelf (Moods/Genres, cached
-        lists too). Banner "Top rated now" unchanged (4.5★/200+). tests/worthy.test.js. Not built.
+        lists too). Banner "Top rated now" unchanged (4.5★/200+). tests/worthy.test.js. Built #134.
     66. [done, work, build #134] Owner: top = top-ranked non-fiction, no taste. Home.jsx topNonFiction(): audible.genre() of all 13
         GENRES.au merged, realBook + !isFiction + worthy(strict), deduped by title, score = bayes(4.2, m=300) ×
         log10(ratings+10); once a session. "Top titles" row (cacheKey homeTopNF, subtitle "The best-rated non-fiction
-        right now") = its top 20 not owned; banner Top rated now = its 4.5★/200+. isFiction ignores "Nonfiction". Not built.
+        right now") = its top 20 not owned; banner Top rated now = its 4.5★/200+. isFiction ignores "Nonfiction". Built #134.
     67. [done, work, build #134] Podcasts journal look (owner): "Podcasts" title gone, search at top; Listen/Shows/Discover as .jd-tab
         pills (+ episode-length pill on Discover, replacing the d-eq buttons); Head = serif .jd-sec.pod-jh; Top podcasts
         (ShowGallery) and Recommended episodes as JGallery (new generic export in journal-gallery.jsx, Frame exported;
-        square small tiles .jg-tall.sq, 16:9 wide with mirror blend). Your shows grid / Up next / New episodes unchanged. Not built.
+        square small tiles .jg-tall.sq, 16:9 wide with mirror blend). Your shows grid / Up next / New episodes unchanged. Built #134.
     68. [done, work, build #134] Copies list: free-stream rows get an empty .cp-more slot so ▶ lines up with service rows; play
-        icon in .cp-go gets class tri (translateX 1.5px, optical centre). Not built.
+        icon in .cp-go gets class tri (translateX 1.5px, optical centre). Built #134.
+    69. [done, work 4e7acb0] Discover/Podcasts search box margin-top 6px (.screen already pads safe-top + 8; the
+        extra safe-top made a big gap on phones). Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
