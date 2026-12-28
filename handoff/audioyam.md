@@ -1070,6 +1070,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         🔍 toggle only inside a shelf); lh-stats as gold caps line; ContinueCard = .jl-cont wide Frame 16:9 + round ▶ +
         caps/serif title/author + gold bar; shelf headings serif, "See all →"; shelf book-cards borderless; lib-tabs as
         pills. Not built.
+    74. [done, work] Book page footer-space (was fixed 72px): tabbar + safe + 24, and + --mini-h with .has-player, so
+        nothing hides behind the player strip. .rfy-play and its ::after painted opaque (surface over bg) — in dark mode the
+        conic glint showed through as a wedge. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
