@@ -1083,9 +1083,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         22px edge, kicker 11 gold caps, serif 24. Every .row-scroll of .jcard: 3 across ((min(100vw,640)-72)/3), gap 14,
         radius 6. Row look="shelf" → CuratorShelf (journal-gallery.jsx; Dipash JHShelf: big 1.35 + two right, 2nd stepped
         18px, blurb 6 lines, then 04–06 numbered serif lines) for Recommended. look="list" (New this season) = Dipash JHFresh:
-        72px 2:3 Frame, serif 20, caps author·year·length, 3-line story. Not built.
+        72px 2:3 Frame, serif 20, caps author·year·length, 3-line story. Built #136.
     78. [done, work] Copies list: cp-go shows ▶ (not ⬇) on uncached audio copies too — same action (fetch to service,
-        play when ready); gold ring (.on) still only when ready. Not built.
+        play when ready); gold ring (.on) still only when ready. Built #136.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
