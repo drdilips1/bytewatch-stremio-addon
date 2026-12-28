@@ -1117,6 +1117,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         pulling shows the refresh circle, then stuck. Not reproduced in the harness (same layout scrolls, PTR clears).
         4828945: PullToRefresh calls onRefresh inside .then so a sync throw can't leave busy on. Asked owner for a
         problem report right after it happens + glass blur on/off.
+        Report (1.0.137, blur off, still stuck): [Freeze] 8.9 s + 4.7 s "layout / drawing" on home; 223 m.media-amazon
+        requests in 5 min screen-off. Cause found: since ec03697 every BookCard uses Frame, and each non-2:3 cover
+        (most audiobooks are square) drew .jg-ext = 5 layers under filter: blur(12px) — 113 frames on a book page.
+        Fix: Frame with shape <= 1 → .jg-frame.lite (contain on the tint, no layers, no mask); wide 16:9 keeps
+        the blend. Screen-off Amazon requests not explained yet (may be resource entries from re-mounted imgs).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
