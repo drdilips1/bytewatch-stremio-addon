@@ -1113,6 +1113,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     85. [done, work] Settings crash "reading 'name'" (owner, #137): DEFAULT_ORDER in src/sources/index.js still had 'my'
         (My debrid, removed in the trim) and sourceOrder() let unknown keys through. Removed + guarded; test
         tests/sourceorder.test.js. Not built.
+    86. [open] Owner (#137, Blood Sweat and Tears, 1 uncached TorBox copy): book page won't scroll past All copies;
+        pulling shows the refresh circle, then stuck. Not reproduced in the harness (same layout scrolls, PTR clears).
+        4828945: PullToRefresh calls onRefresh inside .then so a sync throw can't leave busy on. Asked owner for a
+        problem report right after it happens + glass blur on/off.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
