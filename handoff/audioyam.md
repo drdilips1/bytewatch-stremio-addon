@@ -958,7 +958,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         conclusive — netlog counts all resource entries, a book was playing). 6d51350: src/lib/freezelog.js — a
         long-animation-frame ≥ 1 s logs [Freeze] with the running script/function (tested in Chromium with a 1.5 s
         busy loop); report adds "Secure DNS: on/off". Next: owner builds, reproduces, sends a report.
-    Test build #124 = work 46869ba (1.0.124): freeze recorder + other window's 22b5efc. (#122/#123 cancelled.) Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+    Test build #124 = work 46869ba (1.0.124): freeze recorder + other window's 22b5efc. (#122/#123 cancelled.)
+    44. [done, work] #124 report: no [Freeze], Secure DNS off. Owner turned glass blur off → page responsive and Sources
+        fast (the "freeze" was drawing, not code — blur over a long page). "Looking…" still stuck: findEditions /
+        findOwned waited on Promise.all with no per-service limit (ABS at a Tailscale address that doesn't answer).
+        safe() now races each service against 25 s → []. Offered: lighter blur / none on the book page. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
