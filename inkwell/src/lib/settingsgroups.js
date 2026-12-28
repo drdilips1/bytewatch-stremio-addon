@@ -12,7 +12,7 @@ export const GROUPS = [
   { id: 'voices', hue: '#06b6d4', icon: 'mic', title: 'Voices & Text', band: 'The app', sections: ['Voices'] },
   { id: 'reading', hue: '#6366f1', icon: 'book', title: 'Reading & Kindle', band: 'The app', sections: ['Send to Kindle'] },
   { id: 'appearance', hue: '#d946ef', icon: 'palette', title: 'Appearance', band: 'The app', sections: ['Appearance'] },
-  { id: 'taste', hue: '#a855f7', icon: 'ai', title: 'AI & your taste', band: 'The app', sections: ['AI (bookseller & story helper)', 'Your taste', "Books you've read", 'Hardcover', 'Goodreads'] },
+  { id: 'taste', hue: '#a855f7', icon: 'ai', title: 'AI & your taste', band: 'The app', sections: ['AI (bookseller & story helper)', 'Your taste', "Books you've read", 'Hardcover', 'KOReader Sync', 'Goodreads'] },
   { id: 'storage', hue: '#64748b', icon: 'database', title: 'Storage & backup', band: 'The app', sections: ['Downloads', 'Storage', 'Data'] },
   { id: 'help', hue: '#0ea5e9', icon: 'info', title: 'Help & about', sections: ['Issues & support'] },
 ];

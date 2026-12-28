@@ -53,6 +53,7 @@ import { parseQuoteLink, openSharedQuote, shareQuote } from './lib/quoteshare.js
 import { swipeTab, keepsSwipe } from './lib/swipetabs.js';
 import { refreshFeedsNext } from './sources/podcasts.js';
 import { quoteTarget } from './lib/quotewidget.js';
+import './lib/hcsync.js'; // your place in a book goes to Hardcover (from AudioYam, 28 Dec)
 
 const TABS = [
   ['home', 'Home', 'home'],

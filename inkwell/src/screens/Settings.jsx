@@ -34,7 +34,8 @@ import { ACCENTS, PALETTES, activePalette, isInk } from '../lib/theme.js';
 import { WALLPAPERS, wallpaperUrl, saveCustom, useCustomWallpaper } from '../lib/wallpaper.js';
 import { APP_VERSION } from '../components/update.jsx';
 import { ReportCard, SupportLinks } from '../components/report.jsx';
-import { PROVIDERS, clearMetaCache } from '../lib/meta.js';
+import { kosync, koSignIn, koSignOut, DEFAULT_SERVER } from '../lib/kosync.js';
+import { PROVIDERS, clearMetaCache, COVER_SOURCES, restyleCovers, undoRestyle, lastRestyle } from '../lib/meta.js';
 import { AccountCard, NameRow, VoicesCard, DownloadsCard, FindOrderCard, BackupRow } from './settings-extra.jsx';
 import { storageReport } from '../lib/storage-trim.js';
 import { StorageCard } from '../components/storage-card.jsx';
@@ -1595,6 +1596,18 @@ export function DebridCard({ provider, label, keyHint, keyUrl }) {
   );
 }
 
+function HcSyncToggle() {
+  const s = useStore(settings);
+  return (
+    <Toggle
+      label="Sync my progress"
+      hint="As you read or listen, the book moves to Reading (Read when you finish) with your page or time, a minute after you stop"
+      on={s.hcSync !== false}
+      onChange={(v) => settings.patch({ hcSync: v })}
+    />
+  );
+}
+
 function HardcoverCard() {
   const cfg = useStore(hardcover);
   const [tok, setTok] = useState('');
@@ -1612,6 +1625,7 @@ function HardcoverCard() {
             Sign out
           </button>
         </div>
+        <HcSyncToggle />
         <div class="set-row">
           <div>
             <b>Shelves</b>
@@ -2050,6 +2064,109 @@ function AddonsCard() {
   );
 }
 
+function KoSyncCard() {
+  const cfg = useStore(kosync);
+  const [f, setF] = useState({ server: cfg.server || DEFAULT_SERVER, user: '', password: '' });
+  const [busy, setBusy] = useState('');
+  if (cfg.user && cfg.key) {
+    return (
+      <div class="set-row">
+        <div>
+          <b>Signed in as {cfg.user}</b>
+          <small>Your place in EPUBs goes to KOReader; opening a book shows where KOReader is · {cfg.server.replace(/^https?:\/\//, '')}</small>
+        </div>
+        <button class="pill danger small" onClick={koSignOut}>
+          Sign out
+        </button>
+      </div>
+    );
+  }
+  const go = async (create) => {
+    setBusy(create ? 'create' : 'in');
+    try {
+      await koSignIn({ ...f, user: f.user.trim(), create });
+      toast(create ? 'Account made and signed in' : 'Signed in to KOReader Sync');
+    } catch (err) {
+      toast(/401|unauthor/i.test(err.message) ? 'Wrong user name or password' : /402/.test(err.message) ? 'That user name is taken' : err.message);
+    } finally {
+      setBusy('');
+    }
+  };
+  const set = (k) => (e) => setF({ ...f, [k]: e.currentTarget.value });
+  return (
+    <form class="set-form" onSubmit={(e) => (e.preventDefault(), go(false))}>
+      <p class="muted">
+        Keep your place in a book the same here and in KOReader on your e-reader (KOReader → Tools → Progress sync, same account). Grimmory, BookOrbit and Booklore have their own KOReader sync: put that server's KOReader sync address, user name and password here, and your place goes to your own library (and on to Seekquel, if you linked it there). Works for EPUBs saved on this phone that are the
+        same file as on the e-reader.
+      </p>
+      <input placeholder="Server" value={f.server} onInput={set('server')} autocapitalize="off" autocorrect="off" spellcheck={false} />
+      <input placeholder="User name" value={f.user} onInput={set('user')} autocapitalize="off" autocorrect="off" spellcheck={false} />
+      <input placeholder="Password" type="password" value={f.password} onInput={set('password')} />
+      <div class="btn-row">
+        <button class="btn primary" disabled={!!busy || !f.user.trim() || !f.password}>
+          {busy === 'in' ? <span class="spinner" /> : <Icon name="link" size={16} />} Sign in
+        </button>
+        <button type="button" class="btn secondary" disabled={!!busy || !f.user.trim() || !f.password} onClick={() => go(true)}>
+          {busy === 'create' ? <span class="spinner" /> : null} Create account
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Cover sources (Ink & Echo): every book in your library gets its cover from one place; Undo puts them back. */
+function CoverSourcesCard() {
+  const [src, setSrc] = useState('apple');
+  const [run, setRun] = useState(null); // { done, total, found }
+  const [undo, setUndo] = useState(() => lastRestyle());
+  const books = () => {
+    const seen = new Set();
+    const all = [...Object.values(library.get() || {}), ...Object.values(progress.get() || {}).map((p) => p?.book)];
+    return all.filter((b) => b?.uid && !seen.has(b.uid) && seen.add(b.uid));
+  };
+  const go = async () => {
+    const list = books();
+    if (!list.length) return toast('No books in your library yet');
+    if (!confirm(`Replace the covers of ${list.length} books with ${COVER_SOURCES[src].name} covers? Books it has no match for keep theirs, and you can undo it.`)) return;
+    setRun({ done: 0, total: list.length, found: 0 });
+    const r = await restyleCovers(list, src, (done, total, found) => setRun({ done, total, found })).catch(() => ({ found: 0, total: list.length }));
+    setRun(null);
+    setUndo(lastRestyle());
+    toast(r.found ? `${r.found} new cover${r.found === 1 ? '' : 's'}${r.total > r.found ? ` · ${r.total - r.found} kept as they were` : ''}` : 'No matching covers found there');
+  };
+  return (
+    <div class="set-card cover-sources">
+      <b>Covers for your whole library</b>
+      <small class="muted">Pick where covers come from and change every book at once. For one book: its ⋯ menu → Find cover & details.</small>
+      <div class="chips">
+        {Object.entries(COVER_SOURCES).map(([k, s]) => (
+          <button class={'pill small' + (src === k ? ' active' : '')} onClick={() => setSrc(k)} title={s.note}>
+            {s.name}
+          </button>
+        ))}
+      </div>
+      <small class="muted">{COVER_SOURCES[src].note}</small>
+      <div class="cover-sources-actions">
+        <button class="btn primary" disabled={!!run} onClick={go}>
+          {run ? `Covers ${run.done}/${run.total} · ${run.found} new` : 'Replace all covers'}
+        </button>
+        {undo && !run && (
+          <button
+            class="pill small"
+            onClick={() => {
+              const n = undoRestyle();
+              setUndo(null);
+              toast(`Put back ${n} cover${n === 1 ? '' : 's'}`);
+            }}
+          >
+            Undo last change
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function MetadataCard() {
   const st = useStore(settings);
   const order = (st.metaOrder || Object.keys(PROVIDERS)).filter((k) => PROVIDERS[k]);
@@ -2282,8 +2399,12 @@ export function Settings() {
       <Section icon="headphones" title="Voices">
         <VoicesCard />
       </Section>
-      <Section icon="info" title="Metadata providers">
+      <Section icon="info" title="Metadata providers" keys="covers cover source apple audible google whole library replace">
         <MetadataCard />
+        <CoverSourcesCard />
+      </Section>
+      <Section icon="replay" title="KOReader Sync" keys="koreader kosync e-reader kobo grimmory bookorbit booklore seekquel progress sync">
+        <KoSyncCard />
       </Section>
       <Section icon="book" title="Hardcover">
         <HardcoverCard />
