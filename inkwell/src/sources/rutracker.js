@@ -20,8 +20,16 @@ export const isRutracker = (addon, url = '') => /rutracker/i.test(`${url} ${addo
 const fail = (message, extra = {}) => Object.assign(new Error(message), { final: true, ...extra });
 export const SIGN_IN = 'Sign in to RuTracker on this phone (tap Sign in to RuTracker), then search again';
 
+// Refused on this phone too: remembered for 6 hours, so later searches skip the phone at once instead
+// of loading RuTracker in the hidden browser and waiting out its check every time — that froze the
+// screen and held every book's Sources for ~50 s (28 Dec). Signing in again clears it.
+const REFUSED_KEY = 'inkwell:rutrackerRefusedAt';
+const REFUSED_FOR = 6 * 3600e3;
+const refusedRecently = () => Date.now() - (Number(localStorage.getItem(REFUSED_KEY)) || 0) < REFUSED_FOR;
+const markRefused = () => localStorage.setItem(REFUSED_KEY, String(Date.now()));
+
 /** RuTracker's log-in page in the in-app browser (its cookie is kept by the app). */
-export const signIn = () => Web.open({ url: `${BASE}/login.php`, title: 'RuTracker — sign in' });
+export const signIn = () => (localStorage.removeItem(REFUSED_KEY), Web.open({ url: `${BASE}/login.php`, title: 'RuTracker — sign in' }));
 
 const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
 async function page(path, { visit = true } = {}) {
@@ -100,9 +108,11 @@ async function topic(row) {
 export async function search(query) {
   const q = clean(query);
   if (!available() || q.length < 2) return { results: [] };
+  if (refusedRecently()) throw fail('RuTracker refused this phone earlier — tap Sign in to RuTracker to try again', { signin: true });
   const { status, html, doc, said, check } = await page(`tracker.php?f=${FORUM}&nm=${encodeURIComponent(q)}`);
   if (status === 302 || signedOut(doc, html)) throw fail(SIGN_IN, { signin: true });
   // Still refused: open RuTracker once on screen (its check, and your sign-in), then search again.
+  if (status === 403) markRefused();
   if (status === 403) throw fail(`RuTracker refused this phone (${check ? 'its bot check' : said ? `“${said}”` : 'HTTP 403'}) — tap Sign in to RuTracker, let it load / log in, then come back`, { signin: true });
   if (status >= 400) throw fail(`RuTracker answered HTTP ${status} on this phone too`);
   const rows = rowsOn(doc).slice(0, MAX_TOPICS);
