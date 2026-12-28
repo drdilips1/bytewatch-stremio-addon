@@ -20,6 +20,6 @@ describe('Free to read', () => {
   it('finds the public copy as an EPUB row (the 216 MB scan PDF left out)', async () => {
     const r = await iaSearch('Dracula', 'Bram Stoker');
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ addon: 'Internet Archive', format: 'EPUB', link: 'https://archive.org/download/dracula00stok_8/dracula00stok_8.epub', contentType: 'ebook' });
+    expect(r[0]).toMatchObject({ addon: 'Internet Archive', format: 'EPUB', link: 'https://archive.org/download/dracula00stok_8/dracula00stok_8.epub', contentType: 'ebook', cache: { any: false } });
   });
 });

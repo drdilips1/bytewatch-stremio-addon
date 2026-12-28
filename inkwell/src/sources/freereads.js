@@ -35,6 +35,8 @@ const row = (src, { title, author, link, format, size, id }) => ({
   format,
   language: '',
   date: '',
+  cache: { any: false }, // not a torrent: nothing in TorBox / Real-Debrid
+  score: 1,
   link,
   name: fileName(title, format),
   free: true,
