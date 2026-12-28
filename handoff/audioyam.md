@@ -1086,6 +1086,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         72px 2:3 Frame, serif 20, caps author·year·length, 3-line story. Built #136.
     78. [done, work] Copies list: cp-go shows ▶ (not ⬇) on uncached audio copies too — same action (fetch to service,
         play when ready); gold ring (.on) still only when ready. Built #136.
+    79. [done, work] Ready card: "Resume ebook" / "Resume audiobook". rfy-both row removed — Play becomes "Get both & play"
+        / "Resume · read along" (getBoth, using the card's best copy) once the pair check passes (that check already
+        downloads the EPUB; epub.js docs map keeps it → Read opens at once); "ebook getting ready…" while checking.
+        Read tile opens the checked ebook; otherwise downloads in place (lib/reader-preload.js preload + onDownloadProgress
+        → Ring %), then nav to reader, which takes it via takePreloaded(uid). Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
