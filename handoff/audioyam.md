@@ -1017,6 +1017,15 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         blur), Source line gone (rating says "on Audible/…"), By · Read by · Publisher one line (.bk-people), one
         row of round buttons .bk-acts (Love, Like, Not for me, Read later, About, Details) replaces pills + folds;
         Get both box lighter. Nothing else on the book page changed (owner).
+    59. [done, work f8eb945] Home: Continue your story closer under the banner (dots pb 6, jr-sec pt 14 !important).
+    60. [done, work c309e06] Book page copies list (owner picked sample 1): SourceResults/SourceRow/FreeStreams take
+        `compact` (Book.jsx only; Discover/Browse unchanged): .cp-row = fmt · size·language (+Best) · site·seeds·title ·
+        service dots (tap = add) · one round ▶/⤓ (.cp-go) · ⋮ opens the old secondary buttons. Groups "Through your
+        services" / "Free to stream · no account"; no-seeders etc. as text links; heading "All copies".
+    61. [done, work 12426e9] Discover journal look (owner; Dipash pattern): .jd-head masthead, pill tabs, new
+        components/journal-gallery.jsx replaces Grid in Moods/Genres/Free: 1 wide (16:9) + 2 + 3 tall (2:3), covers
+        whole; past their edges mirrored blurred copies (.jg-ext) + 9% mask so the join can't be seen. Not built.
+        Not yet made: book page "Ready for you" card with subtle gold-glint Play + last-played rule (owner OK'd sample).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
