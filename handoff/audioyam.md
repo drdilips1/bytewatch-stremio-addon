@@ -971,7 +971,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     47. [done, work 8874940] findEditions(book, onPartial): each service that answers with hits calls onPartial
         ({…, pending:true}); Book.jsx passes setEditions; Available keeps Looking… while editions.pending;
         "Where to listen or read" waits for !pending.
-    Test build #130 = work 8874940 (1.0.130): items 46-47. (#129 a8a6e02, other window, cancelled.) Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+    Test build #130 = work 8874940 (1.0.130): items 46-47. (#129 a8a6e02, other window, cancelled.)
+    48. [done, work 6d35535] Trim (owner: "trim and declutter once every few weeks; keep the code clean"):
+        14 exports referenced nowhere removed (knip + grep: PeopleRow, guessCovers, GenreChips, sendToRd, taste
+        VERDICTS/REASONS/clearRating, …) and 413 CSS rules whose selectors use only classes absent from all JS/JSX/
+        index.html (postcss; :is()/:not() lists ignored; dynamic prefixes like font-/t-/theme- kept). Verified with a
+        Playwright tour (home, tabs, search, book) — identical pixels. styles.css 14.7k → 12.9k lines. Repeat this
+        every few weeks. Visible declutter: list put to owner. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
