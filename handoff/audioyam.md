@@ -1051,6 +1051,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         pills (+ episode-length pill on Discover, replacing the d-eq buttons); Head = serif .jd-sec.pod-jh; Top podcasts
         (ShowGallery) and Recommended episodes as JGallery (new generic export in journal-gallery.jsx, Frame exported;
         square small tiles .jg-tall.sq, 16:9 wide with mirror blend). Your shows grid / Up next / New episodes unchanged. Not built.
+    68. [done, work] Copies list: free-stream rows get an empty .cp-more slot so ▶ lines up with service rows; play
+        icon in .cp-go gets class tri (translateX 1.5px, optical centre). Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
