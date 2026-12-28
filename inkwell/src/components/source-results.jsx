@@ -412,7 +412,15 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
       )}
       {pending && !total && !looseCount && (
         <p class="muted pad-s">
-          <span class="spinner small" /> Searching {sourceAddons().map((a) => a.manifest.name).join(', ') || 'your addons'}…
+          <span class="spinner small" />{' '}
+          {(() => {
+            // Only the sources still searching, shrinking as each answers (the full list stayed up the whole time).
+            const all = sourceAddons().map((a) => a.manifest.name);
+            const left = all.filter((n) => !groups[n] || (groups[n].slow && !groups[n].results?.length && !groups[n].error));
+            const answered = all.length - left.length;
+            if (!all.length) return 'Searching your addons…';
+            return `${answered ? 'Still searching' : 'Searching'} ${left.join(', ')}…${answered ? ` · ${answered} of ${all.length} answered` : ''}`;
+          })()}
         </p>
       )}
       {entries.some(([, g]) => g.slow) && (
@@ -472,7 +480,7 @@ export function SourceResults({ title: rawTitle = '', author: rawAuthor = '', qu
       {showKind === 'audio' && section('Audiobooks', audioGroups, moreAudio, setMoreAudio)}
       {freeHere && (showKind === 'audio' || freeOwn) && <FreeStreams title={title} author={author} />}
       {showKind === 'ebook' && section('Ebooks', ebookGroups, moreEbooks, setMoreEbooks)}
-      {CAN_OCEAN_PDF && (title || query) && !book?.comic && <OceanInSources title={title || query} author={author} />}
+      {CAN_OCEAN_PDF && (title || query) && !book?.comic && !pending && <OceanInSources title={title || query} author={author} />}
       {looseCount > 0 && (
         <button class="btn ghost-wide src-fold" onClick={() => setShowLoose(!showLoose)}>
           <b>

@@ -24,11 +24,14 @@ export const SIGN_IN = 'Sign in to RuTracker on this phone (tap Sign in to RuTra
 export const signIn = () => Web.open({ url: `${BASE}/login.php`, title: 'RuTracker — sign in' });
 
 const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
-async function page(path) {
+async function page(path, { visit = true } = {}) {
   const r = await Promise.race([Web.trackerFetch({ base: 'https://rutracker.org', path: '/forum/' + path }), new Promise((_, no) => setTimeout(() => no(fail('RuTracker didn’t answer in time')), PAGE_TIMEOUT))]);
   const html = String(r?.text || '');
   // Refused in the background (a bot check — DDoS-Guard / Cloudflare — stops scripted requests):
   // the page opened the way a person would, as Mobilism does; the check clears itself there.
+  // Topic pages (visit: false) never do this: up to 12 full pages loading in the hidden browser
+  // froze the app's own screen (28 Dec); a refused topic is skipped instead.
+  if ((r?.status || 0) === 403 && !visit) return { status: 403, html, doc: parse(html) };
   if ((r?.status || 0) === 403) {
     const v = await Web.pageVisit({ url: `${BASE}/${path}`, timeout: PAGE_TIMEOUT }).catch(() => null);
     if (v?.html && !v.check && v.status !== 403) return { status: 200, html: v.html, doc: parse(v.html) };
@@ -73,7 +76,7 @@ const formatOf = (title) => /\b(MP3|FLAC|M4B|M4A|AAC|OGG|OPUS)\b/i.exec(title)?.
 
 async function topic(row) {
   try {
-    const { html } = await page(`viewtopic.php?t=${row.id}`);
+    const { html } = await page(`viewtopic.php?t=${row.id}`, { visit: false });
     const magnet = /href=["'](magnet:[^"']+)["']/i.exec(html)?.[1]?.replace(/&amp;/g, '&') || '';
     if (!magnet) return null;
     return {

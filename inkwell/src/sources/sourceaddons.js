@@ -431,7 +431,7 @@ function sameBook(list, title, author) {
 // A source that never answers (a request that neither ends nor fails) no longer keeps the search —
 // and the book page's "Looking…" — going for ever: after this it counts as not answering, and its
 // results still show if they come later.
-export const SOURCE_DEADLINE = 50e3;
+export const SOURCE_DEADLINE = 35e3; // was 50 s: one slow source kept the whole list waiting (28 Dec)
 export function searchSources(params, onResult, only = null) {
   return Promise.all(
     sourceAddons()
