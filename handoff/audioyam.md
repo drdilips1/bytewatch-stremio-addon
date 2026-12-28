@@ -1001,7 +1001,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         CSS block "Home in the Journal look" at the end of styles.css (uses theme vars; --jr-serif Fraunces).
     Test build #131 = work 0542bb1 (1.0.131).
     53. [done, work] Banner auto-turn (7 s interval) removed for battery (owner); swipe/dots only, swiping past the
-        last advances heroWindow turn. 30-min new round kept. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+        last advances heroWindow turn. 30-min new round kept.
+    54. [done, work] Banner round 2 (owner #131 screenshot): masthead band above the cover (hero padding-top), wash
+        solid to the dots then a 44px fade, cover height min(100vw, 34vh) object-position 35%, blurb 2 lines,
+        dice icon-btn on rgba(0,0,0,.28) (was white on white). Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
