@@ -1123,6 +1123,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         Fix: Frame with shape <= 1 → .jg-frame.lite (contain on the tint, no layers, no mask); wide 16:9 keeps
         the blend. Screen-off Amazon requests not explained yet (may be resource entries from re-mounted imgs).
     Test build #138 = work ae0b8b0: items 84-86 (Discover For you/Lists, Settings crash, PTR guard, lite frames).
+    87. #138 (owner): still can't scroll to the end (last row cut by the tab bar on Home, book page…) and the lite
+        covers left an empty band above square covers. Lite frames reverted (ba2b5cc) — the old version drew one blur
+        per card too, so it wasn't the cause. Harness: no cut-off (the end grows once when the next row loads, a
+        second swipe reaches it); no inner scroller, no 100vh trap found. ea66aff: src/lib/scrollprobe.js — report
+        lists, for the last 4 screens, scrollY + innerHeight (visual) of scrollHeight, footer-space, tab bar top–bottom,
+        env / injected bottom inset, and any inner box the finger scrolled. Next: owner builds, reproduces, reports.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
