@@ -983,7 +983,14 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         host kept), and My debrid (mydebrid/ folder, MORE.mydebrid, myStatus, SOURCES.my, tests). 441 tests.
         Settings top level already grouped (11 groups) — no fold needed. Fresh Home = 4 rows + Customise.
         Asked owner: drop the Settings "Tracker" section (private tracker → qBittorrent; on the never-add list)
-        and which book-page rows to drop. Owner: keep Tracker; book-page rows question skipped (nothing removed). Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+        and which book-page rows to drop. Owner: keep Tracker; book-page rows question skipped (nothing removed).
+    50. [done, work baa63b4] Recommended for you "never changes": src/lib/recseen.js (persisted recSeen: title →
+        first shown). recommendedForYou always mixes AI picks + topicPool, books first shown before today go to the
+        back, first 10 noted. picksForYou asks the AI for 12 and names up to 40 earlier-day titles to avoid (stable
+        within a day, so the 24 h cache still hits). Test: tests/recrotate.test.js.
+    51. [sample sent, waiting] Journal-style Home hero (owner screenshot of a film app): full-width cover fading into
+        its colour, eyebrow, big serif title, caps meta, blurb, LISTEN / + READ LATER, "About this book →", dots.
+        Sample: scratchpad mock/hero-sample.html. Parked journal branch 939decc has JrFeature to borrow from. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
