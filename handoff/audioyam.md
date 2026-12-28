@@ -1094,6 +1094,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     80. [done, work] Library groups.progress = oneEach(...) (one card per book, "N copies"). BookCard + gallery Tile: tap
         always → book page (ebooks no longer jump to the reader). Pending owner: simpler Ready card sample (Listen / Read
         only, mock/simple.html). Not built.
+    81. [done, work] Library tap = openDirect(book) (common.jsx): ebook/comic → reader, else player.openAndPlay; catalogue
+        entries (kind discover, au/gr/hc/ol/ab/sp) → book page. BookCard/SafeCard/Grid take `direct`; used by Library
+        Books grid, cover grid, list rows, shelf groups, LibraryHome shelves. Elsewhere a cover opens its page. Long-press
+        menu → Details. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
