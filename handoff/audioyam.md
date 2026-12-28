@@ -1004,7 +1004,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         last advances heroWindow turn. 30-min new round kept.
     54. [done, work] Banner round 2 (owner #131 screenshot): masthead band above the cover (hero padding-top), wash
         solid to the dots then a 44px fade, cover height min(100vw, 34vh) object-position 35%, blurb 2 lines,
-        dice icon-btn on rgba(0,0,0,.28) (was white on white). Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+        dice icon-btn on rgba(0,0,0,.28) (was white on white).
+    55. [done, work] Top band see-through (owner): cover runs up behind the masthead under a 72→58% tint of --w;
+        banner title clamped to 2 lines. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
