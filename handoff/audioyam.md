@@ -1107,6 +1107,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         and Read (format / "From where you are"; ring + % + "Opens when ready" while downloading). Place switch,
         "+N more ready" and pills removed: other copies are in All copies. Built in test #137 with 65a4b82, 7290822,
         445852b, 5568851.
+    84. [done, work] Discover For you + Lists were still plain rows (other tabs use the gallery): now Home's journal
+        measures via :is(.screen.home, .d-rows) in styles.css; eyebrows; Picked for you + Trending look="shelf",
+        Top audiobooks "numbered", New audiobooks "list"; Short listens head serif + hairline. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
