@@ -1075,6 +1075,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         conic glint showed through as a wedge. Not built.
     75. [done, work] All thumbnails journal (owner): global :root .book-card / .show-card — padding/border/background/
         shadow off (dark glow too), cover radius 12, title 600 14.5, author 12.5 muted. Affects every Row/Grid/Shelf. Not built.
+    76. [done, work] BookCard = Discover tall tile (.jcard): Frame 2:3 (Cover only when no cover), rank/copies/fetch badges
+        and rec ✕ on the cover, progress line only when started, jg-name + jg-sub (author · year · ★). Dropped from cards:
+        match %, StoryShots S, CardFacts (StoryShots lookup per card gone too). Frame bug fixed: useEffect reset wiped the
+        measured ratio of cached covers → filled and cropped; now state keyed by src. jg-name wraps to 2 lines. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
