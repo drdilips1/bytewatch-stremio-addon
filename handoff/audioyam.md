@@ -1012,6 +1012,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     57. [done, work] No app name/date over the banner (owner): .home-logo/.jr-date hidden when hero-first; dice
         34px, rgba(0,0,0,.18), opacity .8; top tint only for the status bar. Cover 32vh + band: only Continue cards must fit (owner). Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
+    58. [done, work c2533ff, build #132] Whole cover edge to edge (owner): Home .jr-art square 100vw, img contain
+        (tall cover whole on --w), fade last 14%. Book page: .book-cover full width square at top (tall = whole on
+        blur), Source line gone (rating says "on Audible/…"), By · Read by · Publisher one line (.bk-people), one
+        row of round buttons .bk-acts (Love, Like, Not for me, Read later, About, Details) replaces pills + folds;
+        Get both box lighter. Nothing else on the book page changed (owner).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
