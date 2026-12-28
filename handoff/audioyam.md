@@ -990,7 +990,16 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         within a day, so the 24 h cache still hits). Test: tests/recrotate.test.js.
     51. [sample sent, waiting] Journal-style Home hero (owner screenshot of a film app): full-width cover fading into
         its colour, eyebrow, big serif title, caps meta, blurb, LISTEN / + READ LATER, "About this book →", dots.
-        Sample: scratchpad mock/hero-sample.html. Parked journal branch 939decc has JrFeature to borrow from. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+        Sample: scratchpad mock/hero-sample.html. Parked journal branch 939decc has JrFeature to borrow from.
+    52. [done, work 0542bb1] Whole Home in the Journal look (owner approved sample home-journal.png):
+        src/components/journal-home.jsx (JrSlide banner: square cover full width fading into coverColor darkened
+        (--wash), eyebrow, Fraunces title, caps By/Read by + facts, blurb, LISTEN/READ (opens player or book) and
+        Read later (readlists.toggleReadLater); JrContinue cards with progress line). Home.jsx: root .jr-home
+        (+ .hero-first → masthead over the cover, date, greeting hidden); old FeatureSlide/ContinueRow/NowPick
+        removed. Row (common.jsx): eyebrow + look ('list' | 'numbered' show 5 + Show all; 'tall' 2:3 covers).
+        New Home section 'ebooks' (Gutenberg popular). Tab bar app-wide: icons hidden, small caps, accent line.
+        CSS block "Home in the Journal look" at the end of styles.css (uses theme vars; --jr-serif Fraunces).
+    Test build #131 = work 0542bb1 (1.0.131). Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
