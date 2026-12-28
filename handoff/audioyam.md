@@ -965,7 +965,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         safe() now races each service against 25 s → [].
     45. [done, work] Lighter glass (owner): with data-fx-blur, no backdrop-filter inside .screen (badges, pills,
         cards); only .tabbar, .mini-player, .sheet, .topbar .icon-btn.glass at blur(8px).
-    Test build #125 = work f25fdea (1.0.125): items 44-45. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+    Test build #125 = work f25fdea (1.0.125): items 44-45.
+    46. [done, work] The real "frozen circle": Motion is off by default, and html[data-motion='off'] * sets
+        animation-iteration-count: 1 — so .spinner turned once (0.7 s) and stopped. Spinners now stay infinite. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
