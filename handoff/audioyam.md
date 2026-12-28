@@ -953,7 +953,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     43. [done, work 9553b27] #116 report: book page stuck on Available "Looking…" and the screen froze (no scrolling).
         Not reproduced in the harness (requests fail fast here; page stayed responsive). Fix so far: available.jsx
         gaveUp after 20 s — then reverted (owner: "if it is looking let it circle"; the spinner stopping means the
-        app froze). Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+        app froze).
+        Report from 1.0.119 (built by the other window): no freeze clue; "screen-off: localhost 145 requests/min" (not
+        conclusive — netlog counts all resource entries, a book was playing). 6d51350: src/lib/freezelog.js — a
+        long-animation-frame ≥ 1 s logs [Freeze] with the running script/function (tested in Chromium with a 1.5 s
+        busy loop); report adds "Secure DNS: on/off". Next: owner builds, reproduces, sends a report. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
