@@ -1028,7 +1028,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         Not yet made: book page "Ready for you" card with subtle gold-glint Play + last-played rule (owner OK'd sample).
     62. [done, work 3a6bc48, build #133] Discover: masthead removed (owner); tabs + every chip row collapsed into one row of native-select
         pills (.jd-pills: Show ▾ · per tab Mood/Length/Kind, Genre/Order, Language/Genre/Order · Books in ▾ · dice);
-        JdHead serif title + note + See all → over each tab's gallery. Not built.
+        JdHead serif title + note + See all → over each tab's gallery. Built #133.
     63. [done, work, build #134] Book page: "Ready for you" card in Available (rank: last played → phone → server/cloud/addon →
         instant service → fetch; Resume when started) with a hairline conic border + soft-gold glint (4 laps, off with
         Motion off / reduced motion); "+N more ready · Choose ▾" opens the old chips. Hero: blurred cover glow
@@ -1054,7 +1054,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     68. [done, work, build #134] Copies list: free-stream rows get an empty .cp-more slot so ▶ lines up with service rows; play
         icon in .cp-go gets class tri (translateX 1.5px, optical centre). Built #134.
     69. [done, work 4e7acb0] Discover/Podcasts search box margin-top 6px (.screen already pads safe-top + 8; the
-        extra safe-top made a big gap on phones). Not built.
+        extra safe-top made a big gap on phones). Built #135.
     70. [done, work] Book page: Available's "Looking…" chip removed (nothing shown until a copy is found); All copies
         sub-line blank while looking. Built #135.
     71. [done, work] Ready for you plays free copies: free-streams.jsx exports useFreeHits(title, author) + freeSite(h)
