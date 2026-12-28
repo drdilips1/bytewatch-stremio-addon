@@ -977,7 +977,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         VERDICTS/REASONS/clearRating, …) and 413 CSS rules whose selectors use only classes absent from all JS/JSX/
         index.html (postcss; :is()/:not() lists ignored; dynamic prefixes like font-/t-/theme- kept). Verified with a
         Playwright tour (home, tabs, search, book) — identical pixels. styles.css 14.7k → 12.9k lines. Repeat this
-        every few weeks. Visible declutter: list put to owner. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+        every few weeks. Visible declutter: list put to owner.
+    49. [done, work 4ff4b12] Removed for good (owner): Web novels (web-novels.jsx, royalroad.js), MangaDex search
+        (manga-results.jsx, mdSearch/readSearch; comicJson/readFeed/readPages kept so saved series still open; DoH
+        host kept), and My debrid (mydebrid/ folder, MORE.mydebrid, myStatus, SOURCES.my, tests). 441 tests.
+        Settings top level already grouped (11 groups) — no fold needed. Fresh Home = 4 rows + Customise.
+        Asked owner: drop the Settings "Tracker" section (private tracker → qBittorrent; on the never-add list)
+        and which book-page rows to drop. Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
