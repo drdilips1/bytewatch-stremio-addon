@@ -1029,6 +1029,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     62. [done, work 3a6bc48, build #133] Discover: masthead removed (owner); tabs + every chip row collapsed into one row of native-select
         pills (.jd-pills: Show ▾ · per tab Mood/Length/Kind, Genre/Order, Language/Genre/Order · Books in ▾ · dice);
         JdHead serif title + note + See all → over each tab's gallery. Not built.
+    63. [done, work] Book page: "Ready for you" card in Available (rank: last played → phone → server/cloud/addon →
+        instant service → fetch; Resume when started) with a hairline conic border + soft-gold glint (4 laps, off with
+        Motion off / reduced motion); "+N more ready · Choose ▾" opens the old chips. Hero: blurred cover glow
+        (.book-hero-bg img visible, mask on the container) — cover fades 62%→100% into it, no hard line. Cover 100vw +
+        .screen.book overflow-x clip (owner reported the page not scrolling on phone; not reproduced in emulation).
+        Discover sides 16px. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
