@@ -1039,6 +1039,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         places) · Play now (.rfy-play, ::before conic glint rotating 4 laps) + Read tile · "+N more ready · Choose ▾" ·
         Get both row inside (standalone .avail-bundle only without a card) · pills for the rest. WhereBadges' place
         chips moved to the facts line ("· in TorBox"). Not built.
+    65. [done, work] Quality floor (owner: a 2.8★/6-ratings Virtual Voice book in top titles): catalogs.js worthy(b,
+        {strict}) + aiVoice(b). Strict (4.2★+, 30+ ratings, no Virtual Voice): Home Top this month, Recommended fill-up.
+        Gentle (no Virtual Voice; drop 10+ ratings under 4★): New releases, Discover moodShelf (Moods/Genres, cached
+        lists too). Banner "Top rated now" unchanged (4.5★/200+). tests/worthy.test.js. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
