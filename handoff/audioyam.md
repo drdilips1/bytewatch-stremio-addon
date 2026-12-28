@@ -1098,6 +1098,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         entries (kind discover, au/gr/hc/ol/ab/sp) → book page. BookCard/SafeCard/Grid take `direct`; used by Library
         Books grid, cover grid, list rows, shelf groups, LibraryHome shelves. Elsewhere a cover opens its page. Long-press
         menu → Details. Not built.
+    82. [done, work 5568851] GitHub #23 (new podcast episode starts mid-way): works.js sameWork cut titles at ':' so
+       every "MURDERED: …" episode of one show was one book and took the last one's place. Episodes (source 'pod')
+       never count as copies now; test in tests/works.test.js. Not built. Open issues checked 28 Dec: only #23 new.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
