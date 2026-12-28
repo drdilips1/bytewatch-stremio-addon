@@ -1035,6 +1035,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         (.book-hero-bg img visible, mask on the container) — cover fades 62%→100% into it, no hard line. Cover 100vw +
         .screen.book overflow-x clip (owner reported the page not scrolling on phone; not reproduced in emulation).
         Discover sides 16px. Not built.
+    64. [done, work] Ready for you rebuilt to match sample 1: white .rfy card · eyebrow + place switch (.rfy-seg, ready
+        places) · Play now (.rfy-play, ::before conic glint rotating 4 laps) + Read tile · "+N more ready · Choose ▾" ·
+        Get both row inside (standalone .avail-bundle only without a card) · pills for the rest. WhereBadges' place
+        chips moved to the facts line ("· in TorBox"). Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
