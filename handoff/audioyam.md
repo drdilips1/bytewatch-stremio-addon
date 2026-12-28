@@ -948,6 +948,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         DohClient.all = true (dohAll) so DohWebViewClient serves every non-localhost http(s) GET without a Range header
         through OkHttp+DoH (Google → Cloudflare → system). Binary downloads (getBytes) and audio streams stay normal.
         Java compiled here against OkHttp 4.12 jars; untested on a phone.
+    Builds #112/#115/#116 were run by the Audiohub+ window. #116 = work f4c12a4 (1.0.116) has items 39-42 + its own
+    f4c12a4: Free to stream shows only when it finds the book (looking / not-found / error lines removed again).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
