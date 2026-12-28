@@ -1055,6 +1055,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         icon in .cp-go gets class tri (translateX 1.5px, optical centre). Built #134.
     69. [done, work 4e7acb0] Discover/Podcasts search box margin-top 6px (.screen already pads safe-top + 8; the
         extra safe-top made a big gap on phones). Not built.
+    70. [done, work] Book page: Available's "Looking…" chip removed (nothing shown until a copy is found); All copies
+        sub-line blank while looking. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
