@@ -1122,6 +1122,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         (most audiobooks are square) drew .jg-ext = 5 layers under filter: blur(12px) — 113 frames on a book page.
         Fix: Frame with shape <= 1 → .jg-frame.lite (contain on the tint, no layers, no mask); wide 16:9 keeps
         the blend. Screen-off Amazon requests not explained yet (may be resource entries from re-mounted imgs).
+    Test build #138 = work ae0b8b0: items 84-86 (Discover For you/Lists, Settings crash, PTR guard, lite frames).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
