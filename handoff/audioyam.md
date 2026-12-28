@@ -1066,6 +1066,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         moodPick now exported); "in TorBox"/"in Real-Debrid" → shelf (torboxLibrary / realdebridLibrary; Shelf gained
         `kind` + Both/Audiobooks/Ebooks switch when mixed); "On this phone" → Library audio/text where=phone. Genre tags
         → openGenre(): GENRES match or ad-hoc {name, au, match} → browse. .bk-link dotted underline. Not built.
+    73. [done, work] Library journal look (owner): home has no title — .lib-top-search (always there, drives libQ; the
+        🔍 toggle only inside a shelf); lh-stats as gold caps line; ContinueCard = .jl-cont wide Frame 16:9 + round ▶ +
+        caps/serif title/author + gold bar; shelf headings serif, "See all →"; shelf book-cards borderless; lib-tabs as
+        pills. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
