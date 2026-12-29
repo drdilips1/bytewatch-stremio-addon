@@ -1134,7 +1134,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         page had no room under the tab bar. 510e2c9: `:empty:not(.footer-space)`. Built #140; owner: scrolls to the end now.
     88. [done, work] Owner (#140): switching apps and back shows a blank grey page until tapped. MainActivity.onResume:
         webView.postInvalidate() now + 250 ms; motion.js on visible: html opacity 0.999 for one frame (not transform:
-        that moves fixed bars). Java not compiled here. Not built.
+        that moves fixed bars). Java not compiled here. Built in #141.
+    89. [done, work e460039] Top strip (owner picked sample B, thin, blended): body::before fixed z 9 (below topbar
+        z 10 and overlays), safe-top + 56px, 82%→0 bg gradient + blur(10px) masked to fade. Home hero-first: home-logo /
+        AudioYam (serif 20) left, jr-date (10px gold caps) right, theme dice small after it. Built in test #141.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
