@@ -1189,6 +1189,17 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     98. [done, work + lists branch] TIME YA complete, 100 (2021 list): after Legend, 51 books 2012–2021 from Goodreads
         list 166045 (owner's link). pima.bibliocommons.com list (owner's link) answers 403 to us. Still missing: 2nd
         halves of the 2025 and 2026 must-read lists.
+    99. [done, build #145 = 4e367e7] (fantasy/YA complete, children's, must-reads, New books section, chips.)
+   100. [done, work + lists branch, not built] Goodreads: Choice Awards winners 2011–2025 in 12 category lists
+        (gr-fiction … gr-history, kind prize, from 'Goodreads Choice'; authors via popular pages / Open Library, ~35 fixed
+        by hand); gr-popular (top 15 published each year 2010–2026, kind prize); 8 reader-voted lists (gr-best-ever,
+        gr-21st, gr-20th, gr-everyone, gr-sff, gr-ya-best, gr-crime, gr-memoirs; kind 'reader', <1000-ratings entries
+        dropped, years from OL main edition). New section "Readers' favourites · Voted by millions"; prize row sorts
+        juried prizes before Goodreads. Data chunk ~112 KB (lazy). Banned check: "Ocean" titles and author Libby Page
+        are false hits. Goodreads 2009/2010 award pages 404.
+   101. [done, work, not built] Home rows 'awards' (Award winners: last 2 years of every prize list) and 'thisyear'
+        (New this year: gr-popular + TIME must-reads, this year first) via toplists.homePicks; on by default, in
+        Customise Home; canonForYou now skips kind 'year', Goodreads Choice and gr-popular.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
