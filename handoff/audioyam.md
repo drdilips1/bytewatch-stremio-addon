@@ -1207,6 +1207,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         (looked-up stars, else listing's own ≤5; unrated pass). Row prop minStars filters known-low items; BookCard and
         JrLine return null once their rating arrives low. Set on 16 Home rows: every rec row plus Gutenberg, Open
         Library trending, addon rows, LibriVox, old-time radio, Ebooks, Top titles. Own libraries/shelves untouched.
+   104. [done, work faf892d, build #146] Design picks from samples (owner, 29 Dec: 1a, 1b-B, ribbon A, transition).
+        - List cards: first 3 real covers fanned (toplists-ui FanCover; looks up a cover when the list has none).
+        - Clothbound fallback cover in common.jsx Cover (.cover-orn ornament; CSS at end of styles.css).
+        - Laurel tags: toplists.js honoursOf/honourTag/readyHonours (title + author last name). components/honours.jsx
+          LaurelTag on BookCard, gallery jg-tall and jsh-poster (Frame takes children); HonourChips under Book hero facts.
+        - Transition: lib/fly.js (View Transitions, name bk-cover; skipped with reduced motion). Tiles flyOpen;
+          nav.js setPopHook(flyBack) from app.jsx; animated Back restores scroll after render (setTimeout 0).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
