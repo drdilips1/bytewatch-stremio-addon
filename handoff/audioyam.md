@@ -1152,6 +1152,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         toast source + count, tap again in 4 s → reviews page), Stars, useFormats, Marks; added to JrLine, curator
         Poster/NumLine, tiles. Fix: Audible stars never matched — response_groups lacked product_desc (no title);
         added, cache key au7 → au8, result also carries min (length). Tests tests/toplists.test.js. Test build #143 (#142 stuck in GitHub’s queue, never started).
+    91. [done, work, not built] NYT Best Sellers live + lists that update themselves. relay/index.ts v10: ?nyt=lists/…json
+        adds secret NYT_KEY (Cloudflare Worker secret / Supabase secret), kept 6 h; 501 if no key. lib/nyt.js:
+        nytLists (overview, top 5 each) / nytList (15), via relayUrl() then api.audiohubapp.com/relay, kept 12 h on
+        the phone (stale shown offline). Discover → Lists "NYT Best Sellers" cards (hidden until the relay answers).
+        lib/toplists.js loadLists merges raw.githubusercontent.com/drdilips1/Audiohub/lists/toplists.json (branch
+        `lists`, orphan, data only; checked weekly; same id replaces). Owner must: get NYT key (developer.nytimes.com,
+        Books API), add NYT_KEY secret to the relay worker, deploy the new relay/index.ts.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
