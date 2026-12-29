@@ -1218,7 +1218,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         used by quickPlay / Ready card / copies) awaited meta lookup(), queued in meta.js schedule (3 at a time, FIFO)
         behind every tile/list-card cover lookup. Now lookup(book, {urgent}) skips the queue; getDetails races it
         with 2.5 s (then metaNow); player findArt uses urgent too.
-   106. [done, branch release-next 3747fca, not built] Owner: next public release WITHOUT the journal look / appearance.
+   106. [done, branch release-next 3747fca, build #149] Owner: next public release WITHOUT the journal look / appearance.
         release-next = main 5971d04 + easy + medium features cherry-picked from work, fitted to 1.0.97's screens:
         dictionary, Hardcover + KOReader sync, Folders (+ smart folders, folder rows), Comic Vine, Free to stream
         (FLA/BAB/gab/hab/aab, LibriVox, Parable; free-streams.jsx at f4c12a4 state), server-off Listen, 6 s page fix
