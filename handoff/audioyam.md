@@ -1203,6 +1203,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
    102. [done, work b238c07, not built] Tile stars were hidden: .jg-sub was one nowrap line "author · year · ★" cut
         with an ellipsis, so on narrow tiles the stars fell off the end. Now .jg-sub-t (author · year) truncates and
         .stars-tap is flex:none (BookCard in common.jsx and Tile in journal-gallery.jsx).
+   103. [done, work, not built] Home suggestions ≥ ★3.5 (owner). ratings.js HOME_MIN_STARS + lowRated(book, min, rt)
+        (looked-up stars, else listing's own ≤5; unrated pass). Row prop minStars filters known-low items; BookCard and
+        JrLine return null once their rating arrives low. Set on 16 Home rows: every rec row plus Gutenberg, Open
+        Library trending, addon rows, LibriVox, old-time radio, Ebooks, Top titles. Own libraries/shelves untouched.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
