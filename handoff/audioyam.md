@@ -1159,6 +1159,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         lib/toplists.js loadLists merges raw.githubusercontent.com/drdilips1/Audiohub/lists/toplists.json (branch
         `lists`, orphan, data only; checked weekly; same id replaces). Owner must: get NYT key (developer.nytimes.com,
         Books API), add NYT_KEY secret to the relay worker, deploy the new relay/index.ts.
+    92. [done, work, not built] Share a book (owner: "no option to share"). lib/sharebook.js shareText/shareBook
+        (InkwellWeb.shareText native, navigator.share, else clipboard): 📚 title by author · Audiobook/Ebook · read
+        by · length · year · ★ rating from source (count) · 280-char about (markdown stripped) · public link only
+        (Goodreads/Audible/Open Library/… else a Goodreads search) · "— shared from AudioYam". Fills narrator from
+        the page (Audible facts), length from meta or topFormats. Book page action row "⤴ Share" (7th button) and
+        press-and-hold menu "Share" (new icon 'share'). sources/toplist.js drops OL subjects with ':' / '='.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
