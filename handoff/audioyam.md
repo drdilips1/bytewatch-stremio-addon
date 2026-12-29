@@ -1138,6 +1138,20 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     89. [done, work e460039] Top strip (owner picked sample B, thin, blended): body::before fixed z 9 (below topbar
         z 10 and overlays), safe-top + 56px, 82%→0 bg gradient + blur(10px) masked to fade. Home hero-first: home-logo /
         AudioYam (serif 20) left, jr-date (10px gold caps) right, theme dice small after it. Built in test #141.
+    90. [done, work 84890a0] Top lists (owner, 29 Dec). src/lib/toplists-data.js (lazy chunk, 13 KB gz): TIME 100,
+        Modern Library 100 novels + 100 nonfiction, BBC Big Read, Booker, Pulitzer fiction + general nonfiction, Hugo,
+        Nebula (to 2025 winners). Written from memory, every title/author checked to exist on Open Library (646, all
+        real); list membership not checked against originals (Wikipedia/Wayback not reachable here). NYT 21st-century
+        100 left out (unsure of its order). lib/toplists.js: bookOf (uid top:…, hidden source 'top' →
+        sources/toplist.js details = Open Library), statusMap (read/started/yours), formatsOf (🎧 = Audible match,
+        📖 = Open Library ebook_access public, same title+author; cached 30 d in topFormats), checkAll (3 at a time),
+        builderQuery/bestRated (OL subject + first_publish_year, sort=rating, ≥20 ratings), canonForYou (weekly).
+        UI: components/toplists-ui.jsx (Discover → Lists top: tag chips, list cards, prize cards, genre/years/stars
+        builder), screens/TopList.jsx (route 'toplist': sort list/rated/short, filters 🎧/📖/not read, 20 lines at a
+        time), Home section 'canon' ("From the canon", also in STORE_HOME). components/stars.jsx: StarsTap (tap →
+        toast source + count, tap again in 4 s → reviews page), Stars, useFormats, Marks; added to JrLine, curator
+        Poster/NumLine, tiles. Fix: Audible stars never matched — response_groups lacked product_desc (no title);
+        added, cache key au7 → au8, result also carries min (length). Tests tests/toplists.test.js. Test build #142.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
