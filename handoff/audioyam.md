@@ -1165,6 +1165,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         (Goodreads/Audible/Open Library/… else a Goodreads search) · "— shared from AudioYam". Fills narrator from
         the page (Audible facts), length from meta or topFormats. Book page action row "⤴ Share" (7th button) and
         press-and-hold menu "Share" (new icon 'share'). sources/toplist.js drops OL subjects with ':' / '='.
+    93. [done, work c55d562 + lists branch] TIME 100 Best Mysteries & Thrillers (2023): 92 of 100, from Open Library
+        reader list OL235275L (davidscotson; page 1 HTML + export JSON + key search), duplicates/foreign titles cleaned,
+        years corrected, oldest first. kind 'genre' genre 'mystery' (+ fiction tag), chip "Mystery & thriller". Also in
+        lists/toplists.json (phones get it weekly). time.com answers 406 to this server; Wayback still unreachable here.
+        Other TIME lists (nonfiction, fantasy, YA, children's, must-reads) and NYT 21st c. 100 still need a source.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
