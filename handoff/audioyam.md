@@ -1186,6 +1186,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         153914 (owner's link, user-made, 114 entries) — dropped pre-2000 books not in TIME's verified first 49, obvious
         self-published adds, and Song of Blood & Stone (doubtful; 102 → 101). Test allows ≤101. Still missing: 2nd
         halves of YA and both must-read lists.
+    98. [done, work + lists branch] TIME YA complete, 100 (2021 list): after Legend, 51 books 2012–2021 from Goodreads
+        list 166045 (owner's link). pima.bibliocommons.com list (owner's link) answers 403 to us. Still missing: 2nd
+        halves of the 2025 and 2026 must-read lists.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
