@@ -1170,6 +1170,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         years corrected, oldest first. kind 'genre' genre 'mystery' (+ fiction tag), chip "Mystery & thriller". Also in
         lists/toplists.json (phones get it weekly). time.com answers 406 to this server; Wayback still unreachable here.
         Other TIME lists (nonfiction, fantasy, YA, children's, must-reads) and NYT 21st c. 100 still need a source.
+    94. [done, work + lists branch, not built] TIME 100 Best Fantasy (2020) and 100 Best YA (2015): first 49 of each
+        (fetch tool got only the first 49 from time.com; ?page= ignored, JSON-LD has no items). Years from OL, reprint
+        years corrected by hand. ids time-fantasy (genre scifi), time-ya (genre ya, new chip "Young adult"). Phones
+        get them weekly via lists/toplists.json. Still missing: the other ~52 of each, children's, must-reads, nonfiction.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
