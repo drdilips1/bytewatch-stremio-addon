@@ -719,3 +719,7 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 - Not added: Manybooks, BDeBooks (Cloudflare, not bypassed from here), eBookoz (phpBB forum, needs an account), BAEN (free downloads need a BAEN login), FreeBannedBooks (links to Anna's Archive — already searched), Unglue.it (its OPDS search ignores the words; mostly academic).
 - 28 Dec: build 286 crash on Free to read rows ("reading 'torbox'"): rows lacked `cache` (SourceRow's cachedOn read r.cache[p]). Rows now carry cache {any:false}, score 1; cachedOn uses r.cache?.
 - 28 Dec: owner: leave Free to read out — removed (freereads.js, FreeReads, its test). Kept: SourceRow cachedOn uses r.cache?. (no crash on a result without cache).
+
+## 29 Dec — slow Play fix in shared inkwell/src (from the AudioYam window, owner's go-ahead)
+- Cause: getDetails (non-fast: Ready card, copies, quick play) awaited the meta lookup(), queued in meta.js schedule (3 at a time) behind every tile cover lookup. Now lookup(book, {urgent}) skips the queue and getDetails waits 2.5 s at most (then metaNow). Also reaches Hearth / Duet / Audibrisk on their next builds.
+- Built: Android 1.0.294 (OK). iPhone run 163: SideStore .ipa OK; TestFlight step failed as in 160–162 ("No Account for Team", no provisioning profiles for app.inkwell.books) — Apple signing secrets/team need fixing, not code.

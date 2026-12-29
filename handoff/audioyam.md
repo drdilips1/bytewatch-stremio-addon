@@ -1214,7 +1214,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
           LaurelTag on BookCard, gallery jg-tall and jsh-poster (Frame takes children); HonourChips under Book hero facts.
         - Transition: lib/fly.js (View Transitions, name bk-cover; skipped with reduced motion). Tiles flyOpen;
           nav.js setPopHook(flyBack) from app.jsx; animated Back restores scroll after render (setTimeout 0).
-   105. [done, work 1ab3220, not built] Slow play fix (owner: instant copies took 2 min). Cause: getDetails (non-fast,
+   105. [done, work 1ab3220, build #148] Slow play fix (owner: instant copies took 2 min). Cause: getDetails (non-fast,
         used by quickPlay / Ready card / copies) awaited meta lookup(), queued in meta.js schedule (3 at a time, FIFO)
         behind every tile/list-card cover lookup. Now lookup(book, {urgent}) skips the queue; getDetails races it
         with 2.5 s (then metaNow); player findArt uses urgent too.
