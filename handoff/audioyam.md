@@ -1131,7 +1131,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         env / injected bottom inset, and any inner box the finger scrolled. Next: owner builds, reproduces, reports.
         #139 report: book "footer none" (Discover footer 146, tab bar 794–891, inset 48). Cause: styles.css
         `.screen.book .book-body > :empty { display:none }` (285aa1a) also hid the empty .footer-space, so the book
-        page had no room under the tab bar. 510e2c9: `:empty:not(.footer-space)`. Not built.
+        page had no room under the tab bar. 510e2c9: `:empty:not(.footer-space)`. Built #140; owner: scrolls to the end now.
+    88. [done, work] Owner (#140): switching apps and back shows a blank grey page until tapped. MainActivity.onResume:
+        webView.postInvalidate() now + 250 ms; motion.js on visible: html opacity 0.999 for one frame (not transform:
+        that moves fixed bars). Java not compiled here. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
