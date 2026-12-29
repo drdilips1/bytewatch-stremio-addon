@@ -1151,7 +1151,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         time), Home section 'canon' ("From the canon", also in STORE_HOME). components/stars.jsx: StarsTap (tap →
         toast source + count, tap again in 4 s → reviews page), Stars, useFormats, Marks; added to JrLine, curator
         Poster/NumLine, tiles. Fix: Audible stars never matched — response_groups lacked product_desc (no title);
-        added, cache key au7 → au8, result also carries min (length). Tests tests/toplists.test.js. Test build #142.
+        added, cache key au7 → au8, result also carries min (length). Tests tests/toplists.test.js. Test build #143 (#142 stuck in GitHub’s queue, never started).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
