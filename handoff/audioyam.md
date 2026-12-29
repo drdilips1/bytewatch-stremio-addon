@@ -1177,6 +1177,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     95. [done, work + lists branch] All-TIME 100 Nonfiction (2011), all 100: titles from time.com/archive/7125933/ (owner's
         link; time.com/archive/ pages load for the fetch tool), full authors/original years filled in, A–Z, id
         time-nonfiction. Try time.com/archive/ for the other TIME lists too.
+    96. [done, work + lists branch, not built] TIME 100 Best Children's Books (2015, all 100, time.com/3393405/, original
+        years by hand, genre 'kids'), 100 Must-Read Books of 2025 and 2026 (first 50 each, kind 'year', A–Z). New
+        "New books · Must-reads of the year" section above the canon; chips Children and New books (NYT shows under New
+        books). #144 shows the new lists from the lists file, but in the canon section and without the new chips until
+        the next build. Still missing: 2nd halves of fantasy, YA and both must-read lists (pages load only 49/50).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
