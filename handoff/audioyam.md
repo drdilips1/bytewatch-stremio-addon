@@ -1159,13 +1159,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         lib/toplists.js loadLists merges raw.githubusercontent.com/drdilips1/Audiohub/lists/toplists.json (branch
         `lists`, orphan, data only; checked weekly; same id replaces). Owner must: get NYT key (developer.nytimes.com,
         Books API), add NYT_KEY secret to the relay worker, deploy the new relay/index.ts.
-    92. [done, work, not built] Share a book (owner: "no option to share"). lib/sharebook.js shareText/shareBook
+    92. [done, build #144] Share a book (owner: "no option to share"). lib/sharebook.js shareText/shareBook
         (InkwellWeb.shareText native, navigator.share, else clipboard): 📚 title by author · Audiobook/Ebook · read
         by · length · year · ★ rating from source (count) · 280-char about (markdown stripped) · public link only
         (Goodreads/Audible/Open Library/… else a Goodreads search) · "— shared from AudioYam". Fills narrator from
         the page (Audible facts), length from meta or topFormats. Book page action row "⤴ Share" (7th button) and
         press-and-hold menu "Share" (new icon 'share'). sources/toplist.js drops OL subjects with ':' / '='.
-    93. [done, work c55d562 + lists branch] TIME 100 Best Mysteries & Thrillers (2023): 92 of 100, from Open Library
+    93. [done, build #144 c55d562 + lists branch] TIME 100 Best Mysteries & Thrillers (2023): 92 of 100, from Open Library
         reader list OL235275L (davidscotson; page 1 HTML + export JSON + key search), duplicates/foreign titles cleaned,
         years corrected, oldest first. kind 'genre' genre 'mystery' (+ fiction tag), chip "Mystery & thriller". Also in
         lists/toplists.json (phones get it weekly). time.com answers 406 to this server; Wayback still unreachable here.
