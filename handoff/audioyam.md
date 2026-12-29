@@ -1218,6 +1218,17 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         used by quickPlay / Ready card / copies) awaited meta lookup(), queued in meta.js schedule (3 at a time, FIFO)
         behind every tile/list-card cover lookup. Now lookup(book, {urgent}) skips the queue; getDetails races it
         with 2.5 s (then metaNow); player findArt uses urgent too.
+   106. [done, branch release-next 3747fca, not built] Owner: next public release WITHOUT the journal look / appearance.
+        release-next = main 5971d04 + easy + medium features cherry-picked from work, fitted to 1.0.97's screens:
+        dictionary, Hardcover + KOReader sync, Folders (+ smart folders, folder rows), Comic Vine, Free to stream
+        (FLA/BAB/gab/hab/aab, LibriVox, Parable; free-streams.jsx at f4c12a4 state), server-off Listen, 6 s page fix
+        (hand-applied), searches first, Sources/Available 25 s limits, freeze report, Recommended daily + quality floor,
+        Top titles non-fiction (old row look), #23, Sources crash, pull-to-refresh, blank screen fix, source matching
+        (029f154 without manga/web novels), Secure DNS, footnotes / hands-free / finish line / activity, whole-library
+        covers + Grimmory/BookOrbit, Surprise me dice, Motion-off circles, shelf widget + app icons, Share (header
+        button), ★3.5 Home floor (12 suggestion rows), fast-play fix. Left out: 8874940 (copies as each answers).
+        Checks: lint 0, 454 tests, 3 builds, store build has no free sites, banned scan clean, browser click-through OK.
+        Release = merge release-next into main (on "Release" only). work keeps the journal look for later.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
