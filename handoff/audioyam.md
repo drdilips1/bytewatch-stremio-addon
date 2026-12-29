@@ -1174,6 +1174,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         (fetch tool got only the first 49 from time.com; ?page= ignored, JSON-LD has no items). Years from OL, reprint
         years corrected by hand. ids time-fantasy (genre scifi), time-ya (genre ya, new chip "Young adult"). Phones
         get them weekly via lists/toplists.json. Still missing: the other ~52 of each, children's, must-reads, nonfiction.
+    95. [done, work + lists branch] All-TIME 100 Nonfiction (2011), all 100: titles from time.com/archive/7125933/ (owner's
+        link; time.com/archive/ pages load for the fetch tool), full authors/original years filled in, A–Z, id
+        time-nonfiction. Try time.com/archive/ for the other TIME lists too.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
