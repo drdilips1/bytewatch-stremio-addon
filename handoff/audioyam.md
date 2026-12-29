@@ -1200,6 +1200,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
    101. [done, work, not built] Home rows 'awards' (Award winners: last 2 years of every prize list) and 'thisyear'
         (New this year: gr-popular + TIME must-reads, this year first) via toplists.homePicks; on by default, in
         Customise Home; canonForYou now skips kind 'year', Goodreads Choice and gr-popular.
+   102. [done, work b238c07, not built] Tile stars were hidden: .jg-sub was one nowrap line "author · year · ★" cut
+        with an ellipsis, so on narrow tiles the stars fell off the end. Now .jg-sub-t (author · year) truncates and
+        .stars-tap is flex:none (BookCard in common.jsx and Tile in journal-gallery.jsx).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
