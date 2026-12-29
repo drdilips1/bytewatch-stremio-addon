@@ -1182,6 +1182,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         "New books · Must-reads of the year" section above the canon; chips Children and New books (NYT shows under New
         books). #144 shows the new lists from the lists file, but in the canon section and without the new chips until
         the next build. Still missing: 2nd halves of fantasy, YA and both must-read lists (pages load only 49/50).
+    97. [done, work + lists branch] TIME fantasy complete, 101 (TIME's own count): post-2000 books from Goodreads list
+        153914 (owner's link, user-made, 114 entries) — dropped pre-2000 books not in TIME's verified first 49, obvious
+        self-published adds, and Song of Blood & Stone (doubtful; 102 → 101). Test allows ≤101. Still missing: 2nd
+        halves of YA and both must-read lists.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
