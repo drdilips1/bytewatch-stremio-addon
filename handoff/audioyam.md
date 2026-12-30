@@ -1240,6 +1240,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         Ready card / copies slim rows / tile stars (looks). Checks: lint 0, 468 tests, 3 builds, browser OK.
         Built preview #152 (7f9c9ef). Owner: list card covers mostly blocks → 5520029 FanCover (useMeta lookup) on
         the old small fan; browser: 37/37 cards with covers.
+107. 30 Dec — release-next: Look switch (Settings → Appearance → Look: Classic default / Journal beta). src/boot.js
+     (index.html entry) loads ./main.jsx or ./journal/main.jsx by localStorage inkwell:look (lib/look.js; reload on
+     change; Journal load error → Classic). src/journal = work's 42 differing files + everything importing them
+     (151 files), made by scripts/gen-journal.py origin/work (re-run after rm -rf src/journal to refresh; it adds the
+     Look row to the journal Settings). Also f25e14f (best three per source) and f25fdea (lighter glass). 5d71b04,
+     preview build #153 (#154 push run cancelled itself). Browser: switch both ways, no errors.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
