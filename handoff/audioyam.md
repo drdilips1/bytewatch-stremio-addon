@@ -1229,6 +1229,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         button), ★3.5 Home floor (12 suggestion rows), fast-play fix. Left out: 8874940 (copies as each answers).
         Checks: lint 0, 454 tests, 3 builds, store build has no free sites, banned scan clean, browser click-through OK.
         Release = merge release-next into main (on "Release" only). work keeps the journal look for later.
+        30 Dec: owner won't install over the app → android.yml input `alongside` (boolean): app id suffix .preview,
+        name "AudioYam Preview", own release tag preview-build (AudioYam-preview.apk); test-build step skipped.
+        Built #150 from release-next c15de78. Dispatch: -f 'inputs[edition]=full' -F 'inputs[alongside]=true'.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
