@@ -971,8 +971,292 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
     47. [done, work 8874940] findEditions(book, onPartial): each service that answers with hits calls onPartial
         ({…, pending:true}); Book.jsx passes setEditions; Available keeps Looking… while editions.pending;
         "Where to listen or read" waits for !pending.
-    Test build #130 = work 8874940 (1.0.130): items 46-47. (#129 a8a6e02, other window, cancelled.) Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
+    Test build #130 = work 8874940 (1.0.130): items 46-47. (#129 a8a6e02, other window, cancelled.)
+    48. [done, work 6d35535] Trim (owner: "trim and declutter once every few weeks; keep the code clean"):
+        14 exports referenced nowhere removed (knip + grep: PeopleRow, guessCovers, GenreChips, sendToRd, taste
+        VERDICTS/REASONS/clearRating, …) and 413 CSS rules whose selectors use only classes absent from all JS/JSX/
+        index.html (postcss; :is()/:not() lists ignored; dynamic prefixes like font-/t-/theme- kept). Verified with a
+        Playwright tour (home, tabs, search, book) — identical pixels. styles.css 14.7k → 12.9k lines. Repeat this
+        every few weeks. Visible declutter: list put to owner.
+    49. [done, work 4ff4b12] Removed for good (owner): Web novels (web-novels.jsx, royalroad.js), MangaDex search
+        (manga-results.jsx, mdSearch/readSearch; comicJson/readFeed/readPages kept so saved series still open; DoH
+        host kept), and My debrid (mydebrid/ folder, MORE.mydebrid, myStatus, SOURCES.my, tests). 441 tests.
+        Settings top level already grouped (11 groups) — no fold needed. Fresh Home = 4 rows + Customise.
+        Asked owner: drop the Settings "Tracker" section (private tracker → qBittorrent; on the never-add list)
+        and which book-page rows to drop. Owner: keep Tracker; book-page rows question skipped (nothing removed).
+    50. [done, work baa63b4] Recommended for you "never changes": src/lib/recseen.js (persisted recSeen: title →
+        first shown). recommendedForYou always mixes AI picks + topicPool, books first shown before today go to the
+        back, first 10 noted. picksForYou asks the AI for 12 and names up to 40 earlier-day titles to avoid (stable
+        within a day, so the 24 h cache still hits). Test: tests/recrotate.test.js.
+    51. [sample sent, waiting] Journal-style Home hero (owner screenshot of a film app): full-width cover fading into
+        its colour, eyebrow, big serif title, caps meta, blurb, LISTEN / + READ LATER, "About this book →", dots.
+        Sample: scratchpad mock/hero-sample.html. Parked journal branch 939decc has JrFeature to borrow from.
+    52. [done, work 0542bb1] Whole Home in the Journal look (owner approved sample home-journal.png):
+        src/components/journal-home.jsx (JrSlide banner: square cover full width fading into coverColor darkened
+        (--wash), eyebrow, Fraunces title, caps By/Read by + facts, blurb, LISTEN/READ (opens player or book) and
+        Read later (readlists.toggleReadLater); JrContinue cards with progress line). Home.jsx: root .jr-home
+        (+ .hero-first → masthead over the cover, date, greeting hidden); old FeatureSlide/ContinueRow/NowPick
+        removed. Row (common.jsx): eyebrow + look ('list' | 'numbered' show 5 + Show all; 'tall' 2:3 covers).
+        New Home section 'ebooks' (Gutenberg popular). Tab bar app-wide: icons hidden, small caps, accent line.
+        CSS block "Home in the Journal look" at the end of styles.css (uses theme vars; --jr-serif Fraunces).
+    Test build #131 = work 0542bb1 (1.0.131).
+    53. [done, work] Banner auto-turn (7 s interval) removed for battery (owner); swipe/dots only, swiping past the
+        last advances heroWindow turn. 30-min new round kept.
+    54. [done, work] Banner round 2 (owner #131 screenshot): masthead band above the cover (hero padding-top), wash
+        solid to the dots then a 44px fade, cover height min(100vw, 34vh) object-position 35%, blurb 2 lines,
+        dice icon-btn on rgba(0,0,0,.28) (was white on white).
+    55. [done, work] Top band see-through (owner): cover runs up behind the masthead under a 72→58% tint of --w;
+        banner title clamped to 2 lines.
+    56. [done, work] Long soft fade back (w 0–62% → bg); compact banner (art 27vh + band, tighter gaps, "About this
+        book" line removed — tapping the banner opens it) so Where you left off + cards fit on screen 412x892.
+    57. [done, work] No app name/date over the banner (owner): .home-logo/.jr-date hidden when hero-first; dice
+        34px, rgba(0,0,0,.18), opacity .8; top tint only for the status bar. Cover 32vh + band: only Continue cards must fit (owner). Freeze cause unknown — asked owner whether Secure DNS was on and whether the mini player
         still responded. Merged other window's library/reader commits (3ec4871..26d2a2b).
+    58. [done, work c2533ff, build #132] Whole cover edge to edge (owner): Home .jr-art square 100vw, img contain
+        (tall cover whole on --w), fade last 14%. Book page: .book-cover full width square at top (tall = whole on
+        blur), Source line gone (rating says "on Audible/…"), By · Read by · Publisher one line (.bk-people), one
+        row of round buttons .bk-acts (Love, Like, Not for me, Read later, About, Details) replaces pills + folds;
+        Get both box lighter. Nothing else on the book page changed (owner).
+    59. [done, work f8eb945] Home: Continue your story closer under the banner (dots pb 6, jr-sec pt 14 !important).
+    60. [done, work c309e06] Book page copies list (owner picked sample 1): SourceResults/SourceRow/FreeStreams take
+        `compact` (Book.jsx only; Discover/Browse unchanged): .cp-row = fmt · size·language (+Best) · site·seeds·title ·
+        service dots (tap = add) · one round ▶/⤓ (.cp-go) · ⋮ opens the old secondary buttons. Groups "Through your
+        services" / "Free to stream · no account"; no-seeders etc. as text links; heading "All copies".
+    61. [done, work 12426e9] Discover journal look (owner; Dipash pattern): .jd-head masthead, pill tabs, new
+        components/journal-gallery.jsx replaces Grid in Moods/Genres/Free: 1 wide (16:9) + 2 + 3 tall (2:3), covers
+        whole; past their edges mirrored blurred copies (.jg-ext) + 9% mask so the join can't be seen. Not built.
+        Not yet made: book page "Ready for you" card with subtle gold-glint Play + last-played rule (owner OK'd sample).
+    62. [done, work 3a6bc48, build #133] Discover: masthead removed (owner); tabs + every chip row collapsed into one row of native-select
+        pills (.jd-pills: Show ▾ · per tab Mood/Length/Kind, Genre/Order, Language/Genre/Order · Books in ▾ · dice);
+        JdHead serif title + note + See all → over each tab's gallery. Built #133.
+    63. [done, work, build #134] Book page: "Ready for you" card in Available (rank: last played → phone → server/cloud/addon →
+        instant service → fetch; Resume when started) with a hairline conic border + soft-gold glint (4 laps, off with
+        Motion off / reduced motion); "+N more ready · Choose ▾" opens the old chips. Hero: blurred cover glow
+        (.book-hero-bg img visible, mask on the container) — cover fades 62%→100% into it, no hard line. Cover 100vw +
+        .screen.book overflow-x clip (owner reported the page not scrolling on phone; not reproduced in emulation).
+        Discover sides 16px. Built #134.
+    64. [done, work, build #134] Ready for you rebuilt to match sample 1: white .rfy card · eyebrow + place switch (.rfy-seg, ready
+        places) · Play now (.rfy-play, ::before conic glint rotating 4 laps) + Read tile · "+N more ready · Choose ▾" ·
+        Get both row inside (standalone .avail-bundle only without a card) · pills for the rest. WhereBadges' place
+        chips moved to the facts line ("· in TorBox"). Built #134.
+    65. [done, work, build #134] Quality floor (owner: a 2.8★/6-ratings Virtual Voice book in top titles): catalogs.js worthy(b,
+        {strict}) + aiVoice(b). Strict (4.2★+, 30+ ratings, no Virtual Voice): Home Top this month, Recommended fill-up.
+        Gentle (no Virtual Voice; drop 10+ ratings under 4★): New releases, Discover moodShelf (Moods/Genres, cached
+        lists too). Banner "Top rated now" unchanged (4.5★/200+). tests/worthy.test.js. Built #134.
+    66. [done, work, build #134] Owner: top = top-ranked non-fiction, no taste. Home.jsx topNonFiction(): audible.genre() of all 13
+        GENRES.au merged, realBook + !isFiction + worthy(strict), deduped by title, score = bayes(4.2, m=300) ×
+        log10(ratings+10); once a session. "Top titles" row (cacheKey homeTopNF, subtitle "The best-rated non-fiction
+        right now") = its top 20 not owned; banner Top rated now = its 4.5★/200+. isFiction ignores "Nonfiction". Built #134.
+    67. [done, work, build #134] Podcasts journal look (owner): "Podcasts" title gone, search at top; Listen/Shows/Discover as .jd-tab
+        pills (+ episode-length pill on Discover, replacing the d-eq buttons); Head = serif .jd-sec.pod-jh; Top podcasts
+        (ShowGallery) and Recommended episodes as JGallery (new generic export in journal-gallery.jsx, Frame exported;
+        square small tiles .jg-tall.sq, 16:9 wide with mirror blend). Your shows grid / Up next / New episodes unchanged. Built #134.
+    68. [done, work, build #134] Copies list: free-stream rows get an empty .cp-more slot so ▶ lines up with service rows; play
+        icon in .cp-go gets class tri (translateX 1.5px, optical centre). Built #134.
+    69. [done, work 4e7acb0] Discover/Podcasts search box margin-top 6px (.screen already pads safe-top + 8; the
+        extra safe-top made a big gap on phones). Built #135.
+    70. [done, work] Book page: Available's "Looking…" chip removed (nothing shown until a copy is found); All copies
+        sub-line blank while looking. Built #135.
+    71. [done, work] Ready for you plays free copies: free-streams.jsx exports useFreeHits(title, author) + freeSite(h)
+        (FreeStreams publishes what it found; no second search); Available adds up to 2 "Play free · <site>" chips
+        (kind 'free', rank 3.5: after instant service, before fetch) → player.openAndPlay. A book with only a free copy +
+        ebooks now gets the card. Copies list .cp-st: "+" (.cp-plus) where a tap adds to TorBox/RD/Home. Built #135.
+    72. [done, work] Hero line clickable (owner): bk-people "By"/"Read by" → Icon user / mic (.bk-who). HeroFacts facts
+        via heroLink(): duration → Discover Moods with hours bucket (0-5 / 5-12 / 12-; openSearch("") clears search;
+        moodPick now exported); "in TorBox"/"in Real-Debrid" → shelf (torboxLibrary / realdebridLibrary; Shelf gained
+        `kind` + Both/Audiobooks/Ebooks switch when mixed); "On this phone" → Library audio/text where=phone. Genre tags
+        → openGenre(): GENRES match or ad-hoc {name, au, match} → browse. .bk-link dotted underline. Built #135.
+    73. [done, work] Library journal look (owner): home has no title — .lib-top-search (always there, drives libQ; the
+        🔍 toggle only inside a shelf); lh-stats as gold caps line; ContinueCard = .jl-cont wide Frame 16:9 + round ▶ +
+        caps/serif title/author + gold bar; shelf headings serif, "See all →"; shelf book-cards borderless; lib-tabs as
+        pills. Built #135.
+    74. [done, work] Book page footer-space (was fixed 72px): tabbar + safe + 24, and + --mini-h with .has-player, so
+        nothing hides behind the player strip. .rfy-play and its ::after painted opaque (surface over bg) — in dark mode the
+        conic glint showed through as a wedge. Built #135.
+    75. [done, work] All thumbnails journal (owner): global :root .book-card / .show-card — padding/border/background/
+        shadow off (dark glow too), cover radius 12, title 600 14.5, author 12.5 muted. Affects every Row/Grid/Shelf. Built #135.
+    76. [done, work] BookCard = Discover tall tile (.jcard): Frame 2:3 (Cover only when no cover), rank/copies/fetch badges
+        and rec ✕ on the cover, progress line only when started, jg-name + jg-sub (author · year · ★). Dropped from cards:
+        match %, StoryShots S, CardFacts (StoryShots lookup per card gone too). Frame bug fixed: useEffect reset wiped the
+        measured ratio of cached covers → filled and cropped; now state keyed by src. jg-name wraps to 2 lines. Built #135.
+    77. [done, work] Home in Dipash's JournalHomeView measures (owner): .screen.home .row → 44px gap, hairline, row-head
+        22px edge, kicker 11 gold caps, serif 24. Every .row-scroll of .jcard: 3 across ((min(100vw,640)-72)/3), gap 14,
+        radius 6. Row look="shelf" → CuratorShelf (journal-gallery.jsx; Dipash JHShelf: big 1.35 + two right, 2nd stepped
+        18px, blurb 6 lines, then 04–06 numbered serif lines) for Recommended. look="list" (New this season) = Dipash JHFresh:
+        72px 2:3 Frame, serif 20, caps author·year·length, 3-line story. Built #136.
+    78. [done, work] Copies list: cp-go shows ▶ (not ⬇) on uncached audio copies too — same action (fetch to service,
+        play when ready); gold ring (.on) still only when ready. Built #136.
+    79. [done, work] Ready card: "Resume ebook" / "Resume audiobook". rfy-both row removed — Play becomes "Get both & play"
+        / "Resume · read along" (getBoth, using the card's best copy) once the pair check passes (that check already
+        downloads the EPUB; epub.js docs map keeps it → Read opens at once); "ebook getting ready…" while checking.
+        Read tile opens the checked ebook; otherwise downloads in place (lib/reader-preload.js preload + onDownloadProgress
+        → Ring %), then nav to reader, which takes it via takePreloaded(uid). Not built.
+    80. [done, work] Library groups.progress = oneEach(...) (one card per book, "N copies"). BookCard + gallery Tile: tap
+        always → book page (ebooks no longer jump to the reader). Pending owner: simpler Ready card sample (Listen / Read
+        only, mock/simple.html). Not built.
+    81. [done, work] Library tap = openDirect(book) (common.jsx): ebook/comic → reader, else player.openAndPlay; catalogue
+        entries (kind discover, au/gr/hc/ol/ab/sp) → book page. BookCard/SafeCard/Grid take `direct`; used by Library
+        Books grid, cover grid, list rows, shelf groups, LibraryHome shelves. Elsewhere a cover opens its page. Long-press
+        menu → Details. Not built.
+    82. [done, work 5568851] GitHub #23 (new podcast episode starts mid-way): works.js sameWork cut titles at ':' so
+       every "MURDERED: …" episode of one show was one book and took the last one's place. Episodes (source 'pod')
+       never count as copies now; test in tests/works.test.js. Not built. Open issues checked 28 Dec: only #23 new.
+        Replied #23; closed #16/#19/#20/#21 (fixed in v1.0.97) on the owner's OK.
+    83. [done, work dde50d4] Ready card simple (owner OK'd sample mock/simple.html): two buttons only — Listen (dark;
+        "Continue listening · Xh left" / "Ready in a few min · <service>" / "Plays now · length", still does Get both)
+        and Read (format / "From where you are"; ring + % + "Opens when ready" while downloading). Place switch,
+        "+N more ready" and pills removed: other copies are in All copies. Built in test #137 with 65a4b82, 7290822,
+        445852b, 5568851.
+    84. [done, work] Discover For you + Lists were still plain rows (other tabs use the gallery): now Home's journal
+        measures via :is(.screen.home, .d-rows) in styles.css; eyebrows; Picked for you + Trending look="shelf",
+        Top audiobooks "numbered", New audiobooks "list"; Short listens head serif + hairline. Not built.
+    85. [done, work] Settings crash "reading 'name'" (owner, #137): DEFAULT_ORDER in src/sources/index.js still had 'my'
+        (My debrid, removed in the trim) and sourceOrder() let unknown keys through. Removed + guarded; test
+        tests/sourceorder.test.js. Not built.
+    86. [open] Owner (#137, Blood Sweat and Tears, 1 uncached TorBox copy): book page won't scroll past All copies;
+        pulling shows the refresh circle, then stuck. Not reproduced in the harness (same layout scrolls, PTR clears).
+        4828945: PullToRefresh calls onRefresh inside .then so a sync throw can't leave busy on. Asked owner for a
+        problem report right after it happens + glass blur on/off.
+        Report (1.0.137, blur off, still stuck): [Freeze] 8.9 s + 4.7 s "layout / drawing" on home; 223 m.media-amazon
+        requests in 5 min screen-off. Cause found: since ec03697 every BookCard uses Frame, and each non-2:3 cover
+        (most audiobooks are square) drew .jg-ext = 5 layers under filter: blur(12px) — 113 frames on a book page.
+        Fix: Frame with shape <= 1 → .jg-frame.lite (contain on the tint, no layers, no mask); wide 16:9 keeps
+        the blend. Screen-off Amazon requests not explained yet (may be resource entries from re-mounted imgs).
+    Test build #138 = work ae0b8b0: items 84-86 (Discover For you/Lists, Settings crash, PTR guard, lite frames).
+    87. #138 (owner): still can't scroll to the end (last row cut by the tab bar on Home, book page…) and the lite
+        covers left an empty band above square covers. Lite frames reverted (ba2b5cc) — the old version drew one blur
+        per card too, so it wasn't the cause. Harness: no cut-off (the end grows once when the next row loads, a
+        second swipe reaches it); no inner scroller, no 100vh trap found. ea66aff: src/lib/scrollprobe.js — report
+        lists, for the last 4 screens, scrollY + innerHeight (visual) of scrollHeight, footer-space, tab bar top–bottom,
+        env / injected bottom inset, and any inner box the finger scrolled. Next: owner builds, reproduces, reports.
+        #139 report: book "footer none" (Discover footer 146, tab bar 794–891, inset 48). Cause: styles.css
+        `.screen.book .book-body > :empty { display:none }` (285aa1a) also hid the empty .footer-space, so the book
+        page had no room under the tab bar. 510e2c9: `:empty:not(.footer-space)`. Built #140; owner: scrolls to the end now.
+    88. [done, work] Owner (#140): switching apps and back shows a blank grey page until tapped. MainActivity.onResume:
+        webView.postInvalidate() now + 250 ms; motion.js on visible: html opacity 0.999 for one frame (not transform:
+        that moves fixed bars). Java not compiled here. Built in #141.
+    89. [done, work e460039] Top strip (owner picked sample B, thin, blended): body::before fixed z 9 (below topbar
+        z 10 and overlays), safe-top + 56px, 82%→0 bg gradient + blur(10px) masked to fade. Home hero-first: home-logo /
+        AudioYam (serif 20) left, jr-date (10px gold caps) right, theme dice small after it. Built in test #141.
+    90. [done, work 84890a0] Top lists (owner, 29 Dec). src/lib/toplists-data.js (lazy chunk, 13 KB gz): TIME 100,
+        Modern Library 100 novels + 100 nonfiction, BBC Big Read, Booker, Pulitzer fiction + general nonfiction, Hugo,
+        Nebula (to 2025 winners). Written from memory, every title/author checked to exist on Open Library (646, all
+        real); list membership not checked against originals (Wikipedia/Wayback not reachable here). NYT 21st-century
+        100 left out (unsure of its order). lib/toplists.js: bookOf (uid top:…, hidden source 'top' →
+        sources/toplist.js details = Open Library), statusMap (read/started/yours), formatsOf (🎧 = Audible match,
+        📖 = Open Library ebook_access public, same title+author; cached 30 d in topFormats), checkAll (3 at a time),
+        builderQuery/bestRated (OL subject + first_publish_year, sort=rating, ≥20 ratings), canonForYou (weekly).
+        UI: components/toplists-ui.jsx (Discover → Lists top: tag chips, list cards, prize cards, genre/years/stars
+        builder), screens/TopList.jsx (route 'toplist': sort list/rated/short, filters 🎧/📖/not read, 20 lines at a
+        time), Home section 'canon' ("From the canon", also in STORE_HOME). components/stars.jsx: StarsTap (tap →
+        toast source + count, tap again in 4 s → reviews page), Stars, useFormats, Marks; added to JrLine, curator
+        Poster/NumLine, tiles. Fix: Audible stars never matched — response_groups lacked product_desc (no title);
+        added, cache key au7 → au8, result also carries min (length). Tests tests/toplists.test.js. Test build #143 (#142 stuck in GitHub’s queue, never started).
+    91. [done, work, not built] NYT Best Sellers live + lists that update themselves. relay/index.ts v10: ?nyt=lists/…json
+        adds secret NYT_KEY (Cloudflare Worker secret / Supabase secret), kept 6 h; 501 if no key. lib/nyt.js:
+        nytLists (overview, top 5 each) / nytList (15), via relayUrl() then api.audiohubapp.com/relay, kept 12 h on
+        the phone (stale shown offline). Discover → Lists "NYT Best Sellers" cards (hidden until the relay answers).
+        lib/toplists.js loadLists merges raw.githubusercontent.com/drdilips1/Audiohub/lists/toplists.json (branch
+        `lists`, orphan, data only; checked weekly; same id replaces). Owner must: get NYT key (developer.nytimes.com,
+        Books API), add NYT_KEY secret to the relay worker, deploy the new relay/index.ts.
+    92. [done, build #144] Share a book (owner: "no option to share"). lib/sharebook.js shareText/shareBook
+        (InkwellWeb.shareText native, navigator.share, else clipboard): 📚 title by author · Audiobook/Ebook · read
+        by · length · year · ★ rating from source (count) · 280-char about (markdown stripped) · public link only
+        (Goodreads/Audible/Open Library/… else a Goodreads search) · "— shared from AudioYam". Fills narrator from
+        the page (Audible facts), length from meta or topFormats. Book page action row "⤴ Share" (7th button) and
+        press-and-hold menu "Share" (new icon 'share'). sources/toplist.js drops OL subjects with ':' / '='.
+    93. [done, build #144 c55d562 + lists branch] TIME 100 Best Mysteries & Thrillers (2023): 92 of 100, from Open Library
+        reader list OL235275L (davidscotson; page 1 HTML + export JSON + key search), duplicates/foreign titles cleaned,
+        years corrected, oldest first. kind 'genre' genre 'mystery' (+ fiction tag), chip "Mystery & thriller". Also in
+        lists/toplists.json (phones get it weekly). time.com answers 406 to this server; Wayback still unreachable here.
+        Other TIME lists (nonfiction, fantasy, YA, children's, must-reads) and NYT 21st c. 100 still need a source.
+    94. [done, work + lists branch, not built] TIME 100 Best Fantasy (2020) and 100 Best YA (2015): first 49 of each
+        (fetch tool got only the first 49 from time.com; ?page= ignored, JSON-LD has no items). Years from OL, reprint
+        years corrected by hand. ids time-fantasy (genre scifi), time-ya (genre ya, new chip "Young adult"). Phones
+        get them weekly via lists/toplists.json. Still missing: the other ~52 of each, children's, must-reads, nonfiction.
+    95. [done, work + lists branch] All-TIME 100 Nonfiction (2011), all 100: titles from time.com/archive/7125933/ (owner's
+        link; time.com/archive/ pages load for the fetch tool), full authors/original years filled in, A–Z, id
+        time-nonfiction. Try time.com/archive/ for the other TIME lists too.
+    96. [done, work + lists branch, not built] TIME 100 Best Children's Books (2015, all 100, time.com/3393405/, original
+        years by hand, genre 'kids'), 100 Must-Read Books of 2025 and 2026 (first 50 each, kind 'year', A–Z). New
+        "New books · Must-reads of the year" section above the canon; chips Children and New books (NYT shows under New
+        books). #144 shows the new lists from the lists file, but in the canon section and without the new chips until
+        the next build. Still missing: 2nd halves of fantasy, YA and both must-read lists (pages load only 49/50).
+    97. [done, work + lists branch] TIME fantasy complete, 101 (TIME's own count): post-2000 books from Goodreads list
+        153914 (owner's link, user-made, 114 entries) — dropped pre-2000 books not in TIME's verified first 49, obvious
+        self-published adds, and Song of Blood & Stone (doubtful; 102 → 101). Test allows ≤101. Still missing: 2nd
+        halves of YA and both must-read lists.
+    98. [done, work + lists branch] TIME YA complete, 100 (2021 list): after Legend, 51 books 2012–2021 from Goodreads
+        list 166045 (owner's link). pima.bibliocommons.com list (owner's link) answers 403 to us. Still missing: 2nd
+        halves of the 2025 and 2026 must-read lists.
+    99. [done, build #145 = 4e367e7] (fantasy/YA complete, children's, must-reads, New books section, chips.)
+   100. [done, work + lists branch, not built] Goodreads: Choice Awards winners 2011–2025 in 12 category lists
+        (gr-fiction … gr-history, kind prize, from 'Goodreads Choice'; authors via popular pages / Open Library, ~35 fixed
+        by hand); gr-popular (top 15 published each year 2010–2026, kind prize); 8 reader-voted lists (gr-best-ever,
+        gr-21st, gr-20th, gr-everyone, gr-sff, gr-ya-best, gr-crime, gr-memoirs; kind 'reader', <1000-ratings entries
+        dropped, years from OL main edition). New section "Readers' favourites · Voted by millions"; prize row sorts
+        juried prizes before Goodreads. Data chunk ~112 KB (lazy). Banned check: "Ocean" titles and author Libby Page
+        are false hits. Goodreads 2009/2010 award pages 404.
+   101. [done, work, not built] Home rows 'awards' (Award winners: last 2 years of every prize list) and 'thisyear'
+        (New this year: gr-popular + TIME must-reads, this year first) via toplists.homePicks; on by default, in
+        Customise Home; canonForYou now skips kind 'year', Goodreads Choice and gr-popular.
+   102. [done, work b238c07, not built] Tile stars were hidden: .jg-sub was one nowrap line "author · year · ★" cut
+        with an ellipsis, so on narrow tiles the stars fell off the end. Now .jg-sub-t (author · year) truncates and
+        .stars-tap is flex:none (BookCard in common.jsx and Tile in journal-gallery.jsx).
+   103. [done, work, not built] Home suggestions ≥ ★3.5 (owner). ratings.js HOME_MIN_STARS + lowRated(book, min, rt)
+        (looked-up stars, else listing's own ≤5; unrated pass). Row prop minStars filters known-low items; BookCard and
+        JrLine return null once their rating arrives low. Set on 16 Home rows: every rec row plus Gutenberg, Open
+        Library trending, addon rows, LibriVox, old-time radio, Ebooks, Top titles. Own libraries/shelves untouched.
+   104. [done, work faf892d, build #146] Design picks from samples (owner, 29 Dec: 1a, 1b-B, ribbon A, transition).
+        - List cards: first 3 real covers fanned (toplists-ui FanCover; looks up a cover when the list has none).
+        - Clothbound fallback cover in common.jsx Cover (.cover-orn ornament; CSS at end of styles.css).
+        - Laurel tags: toplists.js honoursOf/honourTag/readyHonours (title + author last name). components/honours.jsx
+          LaurelTag on BookCard, gallery jg-tall and jsh-poster (Frame takes children); HonourChips under Book hero facts.
+        - Transition: lib/fly.js (View Transitions, name bk-cover; skipped with reduced motion). Tiles flyOpen;
+          nav.js setPopHook(flyBack) from app.jsx; animated Back restores scroll after render (setTimeout 0).
+   105. [done, work 1ab3220, build #148] Slow play fix (owner: instant copies took 2 min). Cause: getDetails (non-fast,
+        used by quickPlay / Ready card / copies) awaited meta lookup(), queued in meta.js schedule (3 at a time, FIFO)
+        behind every tile/list-card cover lookup. Now lookup(book, {urgent}) skips the queue; getDetails races it
+        with 2.5 s (then metaNow); player findArt uses urgent too.
+   106. [done, branch release-next 3747fca, build #149] Owner: next public release WITHOUT the journal look / appearance.
+        release-next = main 5971d04 + easy + medium features cherry-picked from work, fitted to 1.0.97's screens:
+        dictionary, Hardcover + KOReader sync, Folders (+ smart folders, folder rows), Comic Vine, Free to stream
+        (FLA/BAB/gab/hab/aab, LibriVox, Parable; free-streams.jsx at f4c12a4 state), server-off Listen, 6 s page fix
+        (hand-applied), searches first, Sources/Available 25 s limits, freeze report, Recommended daily + quality floor,
+        Top titles non-fiction (old row look), #23, Sources crash, pull-to-refresh, blank screen fix, source matching
+        (029f154 without manga/web novels), Secure DNS, footnotes / hands-free / finish line / activity, whole-library
+        covers + Grimmory/BookOrbit, Surprise me dice, Motion-off circles, shelf widget + app icons, Share (header
+        button), ★3.5 Home floor (12 suggestion rows), fast-play fix. Left out: 8874940 (copies as each answers).
+        Checks: lint 0, 454 tests, 3 builds, store build has no free sites, banned scan clean, browser click-through OK.
+        Release = merge release-next into main (on "Release" only). work keeps the journal look for later.
+        30 Dec: owner won't install over the app → android.yml input `alongside` (boolean): app id suffix .preview,
+        name "AudioYam Preview", own release tag preview-build (AudioYam-preview.apk); test-build step skipped.
+        Built #150 from release-next c15de78. Dispatch: -f 'inputs[edition]=full' -F 'inputs[alongside]=true'.
+        30 Dec, owner "port all except looks": + top lists (toplists*.js, nyt.js, TopList.jsx, toplists-ui.jsx at
+        faf892d^ = colour-block cards, stars.jsx, relay v10 NYT), Lists in Discover, Home rows canon / awards / thisyear
+        (old Row, no eyebrow), Audible stars fix (au8, product_desc, min), book page length + genres tappable (old
+        HeroFacts), Library tap plays (openDirect, direct prop), In progress once, copies as each answers (8874940),
+        problem report scroll lines. CSS: list screens scoped (.tl-sec/.toplist, jr-* copied under them). Not taken:
+        Ready card / copies slim rows / tile stars (looks). Checks: lint 0, 468 tests, 3 builds, browser OK.
+        Built preview #152 (7f9c9ef). Owner: list card covers mostly blocks → 5520029 FanCover (useMeta lookup) on
+        the old small fan; browser: 37/37 cards with covers.
+107. 30 Dec — release-next: Look switch (Settings → Appearance → Look: Classic default / Journal beta). src/boot.js
+     (index.html entry) loads ./main.jsx or ./journal/main.jsx by localStorage inkwell:look (lib/look.js; reload on
+     change; Journal load error → Classic). src/journal = work's 42 differing files + everything importing them
+     (151 files), made by scripts/gen-journal.py origin/work (re-run after rm -rf src/journal to refresh; it adds the
+     Look row to the journal Settings). Also f25e14f (best three per source) and f25fdea (lighter glass). 5d71b04,
+     preview build #153 (#154 push run cancelled itself). Browser: switch both ways, no errors.
+108. 30 Dec — release prep on release-next (a6ea56e): What's new EDITION jan-2027-a, 8 cards (Free to stream full-only,
+     LibriVox named only; NYT left off until the key is set); journal shares whats-new.jsx + app-icon.jsx (FROM_HERE in
+     gen-journal.py). Install-over check: app id app.audiohub.player, signing cert same as v1.0.97 (sha256 a663b199…),
+     versionCode = run number (>97). Launcher moved back to MainActivity (icon aliases removed: launchers drop the
+     home-screen icon when the launcher component changes); canPickIcon() = false; ShelfWidget receiver kept.
+109. RELEASED 30 Dec: AudioYam **v1.0.155** — main = release-next 6da45c1 (fast-forward from 5971d04). Android #155 OK
+     (cert = v1.0.97's), web #21 OK, latest.json 1.0.155. iPhone not run (manual). #23 closed. What's new jan-2027-a:
+     7 cards (Try the new look first; Faster and steadier dropped by owner; Free to stream all 7 sites kept, owner).
+     Reddit posts (r/Audiohubapp + r/TorBoxApp update post, tag link) given to the owner. Next releases: work on
+     release-next; refresh Journal with scripts/gen-journal.py.
+     iPhone: ios-26 (AltStore, full, from main 6da45c1) published 30 Dec — install step hung ~15 min on the runner, then OK.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over

@@ -149,7 +149,7 @@ async function getDetailsRaw(book, { fast = false } = {}) {
   let meta;
   try {
     // Details for opening / playing: asked first (urgent), and never waited for longer than 2.5 s —
-    // the book opens with what's known and the cover fills in later (owner, 29 Dec: 2-minute starts).
+    // the book opens with what's known and the cover fills in later (owner, 29 Dec: slow starts).
     [d, meta] = await Promise.all([src.impl.details(book), !wantsMeta(book) ? null : fast ? metaNow(book) : Promise.race([lookup(book, { urgent: true }).catch(() => null), delay(2500).then(() => metaNow(book))])]);
   } catch (e) {
     // Offline but downloaded: play from the phone anyway.
