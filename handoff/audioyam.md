@@ -1238,6 +1238,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
         HeroFacts), Library tap plays (openDirect, direct prop), In progress once, copies as each answers (8874940),
         problem report scroll lines. CSS: list screens scoped (.tl-sec/.toplist, jr-* copied under them). Not taken:
         Ready card / copies slim rows / tile stars (looks). Checks: lint 0, 468 tests, 3 builds, browser OK.
+        Built preview #152 (7f9c9ef). Owner: list card covers mostly blocks → 5520029 FanCover (useMeta lookup) on
+        the old small fan; browser: 37/37 cards with covers.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
