@@ -1246,6 +1246,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      (151 files), made by scripts/gen-journal.py origin/work (re-run after rm -rf src/journal to refresh; it adds the
      Look row to the journal Settings). Also f25e14f (best three per source) and f25fdea (lighter glass). 5d71b04,
      preview build #153 (#154 push run cancelled itself). Browser: switch both ways, no errors.
+108. 30 Dec — release prep on release-next (a6ea56e): What's new EDITION jan-2027-a, 8 cards (Free to stream full-only,
+     LibriVox named only; NYT left off until the key is set); journal shares whats-new.jsx + app-icon.jsx (FROM_HERE in
+     gen-journal.py). Install-over check: app id app.audiohub.player, signing cert same as v1.0.97 (sha256 a663b199…),
+     versionCode = run number (>97). Launcher moved back to MainActivity (icon aliases removed: launchers drop the
+     home-screen icon when the launcher component changes); canPickIcon() = false; ShelfWidget receiver kept.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
