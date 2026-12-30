@@ -1251,6 +1251,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      gen-journal.py). Install-over check: app id app.audiohub.player, signing cert same as v1.0.97 (sha256 a663b199…),
      versionCode = run number (>97). Launcher moved back to MainActivity (icon aliases removed: launchers drop the
      home-screen icon when the launcher component changes); canPickIcon() = false; ShelfWidget receiver kept.
+109. RELEASED 30 Dec: AudioYam **v1.0.155** — main = release-next 6da45c1 (fast-forward from 5971d04). Android #155 OK
+     (cert = v1.0.97's), web #21 OK, latest.json 1.0.155. iPhone not run (manual). #23 closed. What's new jan-2027-a:
+     7 cards (Try the new look first; Faster and steadier dropped by owner; Free to stream all 7 sites kept, owner).
+     Reddit posts (r/Audiohubapp + r/TorBoxApp update post, tag link) given to the owner. Next releases: work on
+     release-next; refresh Journal with scripts/gen-journal.py.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
