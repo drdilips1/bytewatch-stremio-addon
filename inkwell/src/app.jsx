@@ -21,7 +21,7 @@ import { memo } from 'preact/compat';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Capacitor } from '@capacitor/core';
-import { nav } from './lib/nav.js';
+import { nav, setPopHook } from './lib/nav.js';
 import { settings, useStore, progress } from './lib/store.js';
 import { applyTheme, onThemeApplied } from './lib/theme.js';
 import { Icon } from './components/icons.jsx';
@@ -36,12 +36,17 @@ import { Discover } from './screens/Discover.jsx';
 import { Library } from './screens/Library.jsx';
 import { Settings } from './screens/Settings.jsx';
 import { Book } from './screens/Book.jsx';
+import { flyBack } from './lib/fly.js';
+setPopHook(flyBack); // Back from a book page: its cover shrinks back to the tile
 import { Browse } from './screens/Browse.jsx';
 import { Reader } from './screens/Reader.jsx';
 import { Shelf } from './screens/Shelf.jsx';
+import { TopList } from './screens/TopList.jsx';
 import { Opds } from './screens/Opds.jsx';
 import { Podcasts, Podcast } from './screens/Podcasts.jsx';
 import { PullToRefresh } from './components/pull-refresh.jsx';
+import { startScrollProbe } from './lib/scrollprobe.js';
+startScrollProbe();
 import { clearHttpCache } from './lib/http.js';
 import { cloud, hc, getDetails } from './sources/index.js';
 import { toast } from './components/common.jsx';
@@ -149,7 +154,7 @@ const KeptTab = memo(function KeptTab({ Root }) {
   );
 });
 
-const ROUTES = { opds: Opds, book: Book, browse: Browse, reader: Reader, shelf: Shelf, podcast: Podcast, ask: Ask, stats: Stats, timemachine: TimeMachine, notes: Notes, downloads: Downloads, tidy: Tidy, person: Person, find: FindBooks };
+const ROUTES = { opds: Opds, book: Book, browse: Browse, reader: Reader, shelf: Shelf, toplist: TopList, podcast: Podcast, ask: Ask, stats: Stats, timemachine: TimeMachine, notes: Notes, downloads: Downloads, tidy: Tidy, person: Person, find: FindBooks };
 
 export function App() {
   const [route, setRoute] = useState(nav.state());

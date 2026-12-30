@@ -82,9 +82,6 @@ export function Discover() {
 
   return (
     <div class="screen discover">
-      <div class="screen-head">
-        <h1 class="screen-title">Discover</h1>
-      </div>
       {/* One search box, always there: type, describe what you want, or paste a link — the camera
           (a photo, a screenshot) and Ask sit inside it. (Before: a line of text, a "Try…" line and
           three icons took the space above the books.) */}

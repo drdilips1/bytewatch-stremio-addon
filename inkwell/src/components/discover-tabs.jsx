@@ -1,8 +1,9 @@
 // Discover, browsing (nothing typed): five tabs — For you, Moods, Genres, Lists, Free classics — each section
 // with the same head (icon, title, See all), covers on the card edge, equal-width chips.
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { Row, Cover, Skeleton, Grid, cachedRow } from './common.jsx';
+import { Row, Cover, Skeleton, cachedRow } from './common.jsx';
 import { Icon } from './icons.jsx';
+import { JournalGallery } from './journal-gallery.jsx';
 import { persisted, useStore, progress, settings } from '../lib/store.js';
 import { nav } from '../lib/nav.js';
 import { mainTitle, matches } from '../lib/match.js';
@@ -10,12 +11,13 @@ import { rankForYou, fitsHours, scoreBook } from '../lib/taste.js';
 import { anchorBooks, tasteShelves } from '../lib/shelves.js';
 import { seriesOf, seriesBooks, statusIn, nextIn } from '../lib/series.js';
 import { fixFor } from '../lib/meta.js';
-import { audible } from '../sources/catalogs.js';
+import { audible, MARKETS, booksIn, worthy } from '../sources/catalogs.js';
 import { absSrc } from '../sources/index.js';
 import { localCfg } from '../sources/local.js';
 import * as itunes from '../sources/itunes.js';
 import { recommendedForYou, topicPool, tasteTopics, notOwned } from '../screens/Home.jsx';
 import { GENRES } from '../screens/genres.js';
+import { TopLists } from './toplists-ui.jsx';
 
 export const discTab = persisted('discoverTab', 'you');
 const TABS = [
@@ -73,19 +75,19 @@ export const moodShelf = (keys, { hours, sort } = {}) => {
         const b = p[i];
         if (b && !seen.has(b.uid)) seen.add(b.uid) && all.push(b);
       }
-    let out = notOwned(all).filter((b) => fitsHours(b, hours));
+    let out = notOwned(all).filter((b) => fitsHours(b, hours) && worthy(b, { strict: false }));
     const ranked = rankForYou(out);
     out = ranked.length >= 8 ? ranked : out;
     if (sort) out = [...out].sort(sort);
     return out.slice(0, 60).map(({ rank, ...b }) => slimBook(b));
   };
   return async () => {
-    const id = list().join('|') + (hours || '');
+    const id = (booksIn.get() ? `${booksIn.get()}:` : '') + list().join('|') + (hours || '');
     const hit = moodCache.get()[id];
     const save = (items) => items.length && moodCache.set((c) => ({ ...c, [id]: { t: Date.now(), items } }));
     if (hit?.items?.length) {
       if (Date.now() - hit.t > 12 * 3600e3) fetchList().then(save).catch(() => {});
-      return hit.items;
+      return hit.items.filter((b) => worthy(b, { strict: false })); // lists saved before the floor
     }
     const items = await fetchList();
     save(items);
@@ -223,13 +225,13 @@ function ForYou() {
   const anchor = useMemo(() => anchorBooks(1)[0], []);
   return (
     <div class="d-rows">
-      <Row title="Picked for you" icon="sparkle" load={recommendedForYou} cacheKey="discPicked" onMore={() => nav.push('shelf', { title: 'Picked for your taste', subtitle: 'Best matches for you', load: recommendedForYou })} />
+      <Row title="Picked for you" eyebrow="Your taste" look="shelf" icon="sparkle" load={recommendedForYou} cacheKey="discPicked" onMore={() => nav.push('shelf', { title: 'Picked for your taste', subtitle: 'Best matches for you', load: recommendedForYou })} />
       {enjoyed && anchor && (
-        <Row title="Because you enjoyed" subtitle={mainTitle(anchor.title)} icon="star" load={enjoyed.load} cacheKey={'discEnjoyed:' + anchor.uid} onMore={() => nav.push('shelf', { title: enjoyed.title, subtitle: enjoyed.subtitle, load: enjoyed.load })} />
+        <Row title="Because you enjoyed" eyebrow="More like it" subtitle={mainTitle(anchor.title)} icon="star" load={enjoyed.load} cacheKey={'discEnjoyed:' + anchor.uid} onMore={() => nav.push('shelf', { title: enjoyed.title, subtitle: enjoyed.subtitle, load: enjoyed.load })} />
       )}
       <ShortListens />
       <ContinueSeries />
-      <Row title="Hidden gems you own" subtitle="On your server or this phone, never started" icon="gem" load={hiddenGems} cacheKey="discGems" onMore={() => nav.push('shelf', { title: 'Hidden gems you own', subtitle: 'Never started, best match first', load: hiddenGems })} />
+      <Row title="Hidden gems you own" eyebrow="Your shelves" subtitle="On your server or this phone, never started" icon="gem" load={hiddenGems} cacheKey="discGems" onMore={() => nav.push('shelf', { title: 'Hidden gems you own', subtitle: 'Never started, best match first', load: hiddenGems })} />
     </div>
   );
 }
@@ -254,10 +256,9 @@ const KINDS = [
   ['fic', 'Fiction'],
   ['non', 'Non-fiction'],
 ];
-const moodPick = persisted('discMood', { mood: 'mind', hours: '', kind: '' });
+export const moodPick = persisted('discMood', { mood: 'mind', hours: '', kind: '' });
 function Moods() {
   const pick = useStore(moodPick);
-  const set = (p) => moodPick.set((x) => ({ ...x, ...p }));
   const m = MOODS.find((x) => x[0] === pick.mood) || MOODS[0];
   const [items, setItems] = useState(null);
   useEffect(() => {
@@ -271,33 +272,11 @@ function Moods() {
   const shown = items && tagged(items.filter((b) => (pick.kind === 'fic' ? isFiction(b) : pick.kind === 'non' ? !isFiction(b) : true)));
   return (
     <section class="d-sec d-compact">
-      {/* One row of moods, one row of filters, and the books straight under them (before: six big
-          tiles, then "How long?", then Fiction / Non-fiction — the books started two screens down). */}
-      <div class="d-minichips d-scroll">
-        {MOODS.map(([k, icon, title]) => (
-          <button class={k === m[0] ? 'on' : ''} onClick={() => set({ mood: k })}>
-            {MOOD_EMOJI[k]} {title}
-          </button>
-        ))}
-      </div>
-      <div class="d-minichips d-scroll">
-        {LENGTHS.map(([k, l]) => (
-          <button class={pick.hours === k ? 'on' : ''} onClick={() => set({ hours: k })}>
-            {k ? l : 'Any length'}
-          </button>
-        ))}
-        <span class="d-chipsep" />
-        {KINDS.map(([k, l]) => (
-          <button class={pick.kind === k ? 'on' : ''} onClick={() => set({ kind: k })}>
-            {k ? l : 'All'}
-          </button>
-        ))}
-      </div>
-      <p class="d-hint">{m[3]} · best match first, not in your library</p>
+      <JdHead title={`${MOOD_EMOJI[m[0]]} ${m[2]}`} note={`${m[3]} · best match first, not in your library`} />
       {!shown ? (
         <div class="grid">{Array.from({ length: 6 }, () => <Skeleton />)}</div>
       ) : shown.length ? (
-        <Grid items={shown} />
+        <JournalGallery items={shown} />
       ) : (
         <p class="muted">Nothing for this mix — try another length or All.</p>
       )}
@@ -337,28 +316,8 @@ function Genres() {
   }, [cur.g.name]);
   return (
     <section class="d-sec d-compact">
-      <div class="d-minichips d-scroll">
-        {all.map((x) => (
-          <button class={x === cur ? 'on' : ''} onClick={() => genrePick.set(x.g.name)}>
-            {x.icon ? `${x.icon} ` : ''}
-            {x.label}
-          </button>
-        ))}
-      </div>
-      <p class="d-hint">
-        <button class={'link-btn' + (order === 'rated' ? ' on' : '')} onClick={() => genreOrder.set('rated')}>
-          Top rated
-        </button>
-        {' · '}
-        <button class={'link-btn' + (order === 'match' ? ' on' : '')} onClick={() => genreOrder.set('match')}>
-          Best match
-        </button>
-        {' · '}
-        <button class="link-btn" onClick={() => nav.push('browse', { genre: cur.g })}>
-          everything in {cur.label} →
-        </button>
-      </p>
-      {!items ? <div class="grid">{Array.from({ length: 6 }, () => <Skeleton />)}</div> : items.length ? <Grid items={tagged(order === 'rated' ? [...items].sort(byRating) : items)} /> : <p class="muted">Nothing here right now — try another genre.</p>}
+      <JdHead title={cur.label} note={order === 'rated' ? 'Top rated first' : 'Best match for you first'} more={() => nav.push('browse', { genre: cur.g })} />
+      {!items ? <div class="grid">{Array.from({ length: 6 }, () => <Skeleton />)}</div> : items.length ? <JournalGallery items={tagged(order === 'rated' ? [...items].sort(byRating) : items)} /> : <p class="muted">Nothing here right now — try another genre.</p>}
     </section>
   );
 }
@@ -366,9 +325,10 @@ function Genres() {
 function Lists() {
   return (
     <section class="d-rows">
-      <Row title="Trending this week" subtitle="Best sellers in your topics" icon="flame" cacheKey="discTrend" load={trending} deps={[]} onMore={() => nav.push('shelf', { title: 'Trending this week', subtitle: 'Best sellers in your topics', load: trending })} />
-      <Row title="Top audiobooks" subtitle="Apple Books charts" icon="chart" cacheKey="itTop" load={() => itunes.top()} deps={[]} onMore={() => nav.push('shelf', { title: 'Top audiobooks', subtitle: 'Apple Books charts', load: () => itunes.top() })} />
-      <Row title="New audiobooks" subtitle="Released this year" icon="sparkle" cacheKey="itNew" load={() => itunes.newest()} deps={[]} onMore={() => nav.push('shelf', { title: 'New audiobooks', subtitle: 'Released this year', load: () => itunes.newest() })} />
+      <TopLists />
+      <Row title="Trending this week" eyebrow="This week" look="shelf" subtitle="Best sellers in your topics" icon="flame" cacheKey="discTrend" load={trending} deps={[]} onMore={() => nav.push('shelf', { title: 'Trending this week', subtitle: 'Best sellers in your topics', load: trending })} />
+      <Row title="Top audiobooks" eyebrow="The chart" look="numbered" subtitle="Apple Books charts" icon="chart" cacheKey="itTop" load={() => itunes.top()} deps={[]} onMore={() => nav.push('shelf', { title: 'Top audiobooks', subtitle: 'Apple Books charts', load: () => itunes.top() })} />
+      <Row title="New audiobooks" eyebrow="Just out" look="list" subtitle="Released this year" icon="sparkle" cacheKey="itNew" load={() => itunes.newest()} deps={[]} onMore={() => nav.push('shelf', { title: 'New audiobooks', subtitle: 'Released this year', load: () => itunes.newest() })} />
     </section>
   );
 }
@@ -379,76 +339,66 @@ function Lists() {
 const FREE_CODES = 'en hi de fr es it pt nl ru pl uk el la sv da fi hu cs he ar ta bn ur zh ja tl eo'.split(' ');
 const phoneLang = String((typeof navigator !== 'undefined' && navigator.language) || 'en').slice(0, 2).toLowerCase();
 const freeLook = persisted('freeClassics', { lang: FREE_CODES.includes(phoneLang) ? phoneLang : 'en', genre: '', sort: 'popular' });
+// The last list for each choice of language / genre / order: shown at once next time while it's
+// fetched again (a day at most), so the tab doesn't open on empty boxes.
+const freeSeen = persisted('freeClassicsSeen', {}, { delay: 2000 });
+const FREE_KEEP = 864e5;
 /**
  * Public-domain audiobooks to browse, free to stream: LibriVox's catalogue (on the Internet
  * Archive) and Project Gutenberg's human-read audiobooks — one list, each book once, with
  * where it plays from on each card. (Free catalogues stay out of search; this is their place.)
  */
-// The last list you saw, so the tab opens on books at once while a fresh one loads.
-const freeLast = persisted('freeLast', { key: '', items: [] });
 function FreeClassics() {
   const f = useStore(freeLook);
   const key = `${f.lang}|${f.genre}|${f.sort}`;
-  const last = freeLast.get();
-  const [items, setItems] = useState(() => (last.key === key && last.items.length ? last.items : null));
+  const seen = () => {
+    const s = freeSeen.get()[key];
+    return s && Date.now() - s.at < FREE_KEEP ? s.items : null;
+  };
+  const [items, setItems] = useState(seen);
   const [err, setErr] = useState('');
   const [why, setWhy] = useState(false);
   useEffect(() => {
     let live = true;
-    const kept = freeLast.get();
-    setItems(kept.key === key && kept.items.length ? kept.items : null);
+    setItems(seen());
     setErr('');
     Promise.all([import('../sources/archive.js'), import('../sources/gutenbergaudio.js'), import('../lib/freeclassics.js')]).then(async ([ia, gba, fc]) => {
       const code = fc.LANGS.find((x) => x[0] === f.lang)?.[3] || '';
-      let lv = null;
-      let gb = null;
+      // Each list shows as soon as it arrives (LibriVox is quick; Gutenberg's catalogue is often slow).
+      let lv, gb;
+      let left = 2;
       const show = () => {
-        if (!live || (!lv && !gb)) return;
-        const list = fc.mergeFree([['LibriVox', (lv || []).map((b) => ({ ...b, via: 'lv' }))], ['Gutenberg', gb || []]]);
-        setItems(list);
-        freeLast.set({ key, items: list.slice(0, 48) });
+        if (!live) return;
+        const merged = fc.mergeFree([['LibriVox', (lv || []).map((b) => ({ ...b, via: 'lv' }))], ['Gutenberg', gb || []]]);
+        left--;
+        if (merged.length) {
+          setItems(merged);
+          // The 8 choices used last are kept (a few KB each), not every combination ever tried.
+          if (!left) freeSeen.set((m) => Object.fromEntries([...Object.entries({ ...m, [key]: { at: Date.now(), items: merged.slice(0, 60) } })].sort((x, y) => y[1].at - x[1].at).slice(0, 8)));
+        } else if (!left) {
+          if (lv === null && gb === null) {
+            if (!seen()) setErr("LibriVox and Gutenberg aren't answering right now — try again in a minute");
+          } else setItems((cur) => cur || []);
+        }
       };
-      // LibriVox answers in a second or two; show it straight away and let Gutenberg (often 10 s or
-      // more) join when it arrives, rather than waiting for the slower one before showing anything.
-      const a = ia.query(fc.iaQuery(f.lang, f.genre), { sort: f.sort === 'new' ? 'addeddate desc' : 'downloads desc', rows: 48 }).then((r) => ((lv = r), show())).catch(() => {});
-      const g = Promise.race([
+      ia.query(fc.iaQuery(f.lang, f.genre), { sort: f.sort === 'new' ? 'addeddate desc' : 'downloads desc', rows: 48 })
+        .catch(() => null)
+        .then((r) => ((lv = r), show()));
+      // Gutenberg's catalogue is often slow: given up on after 12 s (LibriVox shows meanwhile).
+      Promise.race([
         gba.list({ ...(code ? { languages: code } : {}), ...(f.genre ? { topic: f.genre } : {}), ...(f.sort === 'new' ? { sort: 'descending' } : {}) }),
         new Promise((_, no) => setTimeout(() => no(new Error('slow')), 12000)),
-      ]).then((r) => ((gb = r), show())).catch(() => {});
-      await Promise.all([a, g]);
-      if (live && !lv && !gb) {
-        setErr("LibriVox and Gutenberg aren't answering right now — try again in a minute");
-        setItems((x) => x || []);
-      }
+      ])
+        .catch(() => null)
+        .then((r) => ((gb = r), show()));
     });
     return () => (live = false);
   }, [key]);
-  const [LANGS, GENRES_FREE] = useFreeLists();
-  const set = (patch) => freeLook.set({ ...f, ...patch });
   return (
     <section class="d-sec d-compact free-classics">
-      <div class="d-freehead">
-        <select class="d-select" value={f.lang} onChange={(e) => set({ lang: e.currentTarget.value })} aria-label="Language">
-          {LANGS.map(([k, l]) => (
-            <option value={k}>{l}</option>
-          ))}
-        </select>
-        <button class="d-chip" onClick={() => set({ sort: f.sort === 'new' ? 'popular' : 'new' })}>
-          {f.sort === 'new' ? 'Newest' : 'Most listened'} ⇅
-        </button>
-        <button class="d-info" aria-label="What are these?" onClick={() => setWhy(!why)}>
-          ⓘ
-        </button>
-      </div>
+      <JdHead title="Free classics" note={f.sort === 'new' ? 'Newest first' : 'Most listened first'} info={() => setWhy(!why)} />
       {why && <p class="d-hint">Public-domain audiobooks read by volunteers (LibriVox, Project Gutenberg) — free to listen, nothing to sign up for. Public domain in the US; a few may still be in copyright where you live.</p>}
-      <div class="d-minichips d-scroll">
-        {GENRES_FREE.map(([k, l]) => (
-          <button class={f.genre === k ? 'on' : ''} onClick={() => set({ genre: k })}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {err && !items?.length ? <p class="muted pad-s">{err}</p> : !items ? <div class="grid">{Array.from({ length: 6 }, () => <Skeleton />)}</div> : items.length ? <Grid items={items} /> : <p class="muted pad-s">Nothing here with these choices — try another genre or language.</p>}
+      {err && !items?.length ? <p class="muted pad-s">{err}</p> : !items ? <div class="grid">{Array.from({ length: 6 }, () => <Skeleton />)}</div> : items.length ? <JournalGallery items={items} /> : <p class="muted pad-s">Nothing here with these choices — try another genre or language.</p>}
     </section>
   );
 }
@@ -461,23 +411,98 @@ function useFreeLists() {
   return l;
 }
 
+/** The journal heading over a tab's books: a serif title, a quiet note, See all → when there's more. */
+function JdHead({ title, note, more, info }) {
+  return (
+    <div class="jd-sec">
+      <h2>
+        {title}
+        {info && (
+          <button class="d-info" aria-label="What are these?" onClick={info}>
+            ⓘ
+          </button>
+        )}
+      </h2>
+      {(note || more) && (
+        <p>
+          {note}
+          {more && (
+            <button class="link-btn" onClick={more}>
+              See all →
+            </button>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One dropdown pill: a native list (light, works with every phone's own picker). */
+function Pick({ value, options, onChange, label }) {
+  return (
+    <label class={'jd-pill' + (value ? ' set' : '')}>
+      <select value={value} aria-label={label} onChange={(e) => onChange(e.currentTarget.value)}>
+        {options.map(([k, l]) => (
+          <option value={k}>{l}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Every choice for the tab you're on, collapsed into one row of pills (owner, 28 Dec — like Dipash). */
+function Pills({ tab, lang }) {
+  const mood = useStore(moodPick);
+  const genre = useStore(genrePick);
+  const order = useStore(genreOrder);
+  const f = useStore(freeLook);
+  const [FREE_LANGS, FREE_GENRES] = useFreeLists();
+  const setMood = (p) => moodPick.set((x) => ({ ...x, ...p }));
+  const setFree = (p) => freeLook.set({ ...f, ...p });
+  const genres = [...FAV_GENRES.map(([icon, label, name]) => [name, `${icon} ${label}`]), ...GENRES.filter((g) => !FAV_GENRES.some((x) => x[2] === g.name)).map((g) => [g.name, g.name.replace(/\u2011/g, '-')])];
+  return (
+    <>
+      <Pick label="Show" value={tab} options={TABS} onChange={(v) => discTab.set(v)} />
+      {tab === 'moods' && (
+        <>
+          <Pick label="Mood" value={mood.mood} options={MOODS.map(([k, , t]) => [k, `${MOOD_EMOJI[k]} ${t}`])} onChange={(v) => setMood({ mood: v })} />
+          <Pick label="Length" value={mood.hours} options={LENGTHS.map(([k, l]) => [k, k ? l : 'Any length'])} onChange={(v) => setMood({ hours: v })} />
+          <Pick label="Fiction or not" value={mood.kind} options={KINDS.map(([k, l]) => [k, k ? l : 'All kinds'])} onChange={(v) => setMood({ kind: v })} />
+        </>
+      )}
+      {tab === 'genres' && (
+        <>
+          <Pick label="Genre" value={genre} options={genres} onChange={(v) => genrePick.set(v)} />
+          <Pick label="Order" value={order} options={[['rated', 'Top rated'], ['match', 'Best match']]} onChange={(v) => genreOrder.set(v)} />
+        </>
+      )}
+      {tab === 'free' && (
+        <>
+          <Pick label="Language" value={f.lang} options={FREE_LANGS} onChange={(v) => setFree({ lang: v })} />
+          <Pick label="Genre" value={f.genre} options={FREE_GENRES.map(([k, l]) => [k, k ? l : 'All genres'])} onChange={(v) => setFree({ genre: v })} />
+          <Pick label="Order" value={f.sort === 'new' ? 'new' : 'popular'} options={[['popular', 'Most listened'], ['new', 'Newest']]} onChange={(v) => setFree({ sort: v })} />
+        </>
+      )}
+      {/* Books in another language: that language's Audible store (Free has its own choice). */}
+      {tab !== 'free' && <Pick label="Books in" value={lang} options={[['', 'English'], ...Object.entries(MARKETS).map(([k, [, , name]]) => [k, name])]} onChange={(v) => booksIn.set(v)} />}
+    </>
+  );
+}
+
 export function DiscoverBrowse() {
   const tab = useStore(discTab);
+  const lang = useStore(booksIn);
   const [busy, setBusy] = useState(false);
   useStore(settings);
   return (
     <div class="disc2">
-      <div class="d-tabs">
-        {TABS.map(([k, l]) => (
-          <button class={tab === k ? 'on' : ''} onClick={() => discTab.set(k)}>
-            {l}
-          </button>
-        ))}
+      <div class="jd-pills">
+        <Pills tab={tab} lang={lang} />
         <button class="d-dice" aria-label="Surprise me: one strong pick for you" title="Surprise me" disabled={busy} onClick={() => (setBusy(true), surprise().finally(() => setBusy(false)))}>
           {busy ? <span class="spinner small" /> : '🎲'}
         </button>
       </div>
-      {tab === 'moods' ? <Moods /> : tab === 'genres' ? <Genres /> : tab === 'lists' ? <Lists /> : tab === 'free' ? <FreeClassics /> : <ForYou />}
+      <div key={lang}>{tab === 'moods' ? <Moods /> : tab === 'genres' ? <Genres /> : tab === 'lists' ? <Lists /> : tab === 'free' ? <FreeClassics /> : <ForYou />}</div>
     </div>
   );
 }

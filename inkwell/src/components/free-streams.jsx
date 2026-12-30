@@ -13,12 +13,34 @@ import { parable, available as parableHere, NAME as PARABLE } from '../sources/p
 const IMPL = { fla, bab, gab, hab, aab, ...(parableHere() ? { par: parable } : {}) };
 // Parable isn't a WordPress site (not in SITES): its name and what it plays.
 const siteName = (k) => SITES[k]?.name || (k === 'par' ? PARABLE : k);
+const siteOf = (h) => h.source;
 const what = (k) => (k === 'par' ? 'one file with chapters, no account' : 'MP3 parts, no account');
 const cache = new Map(); // query -> hits, for this session
+// What the list found, shared with the book page's Ready for you card (no second search).
+const found = new Map();
+const foundSubs = new Set();
+const keyOf = (title, author) => `${mainTitle(title)} ${surname(author || '')}`.trim();
+/** The free copies FreeStreams found for this book (null until it has looked). */
+export function useFreeHits(title, author) {
+  const q = keyOf(title || '', author);
+  const [h, setH] = useState(() => found.get(q) || cache.get(q) || null);
+  useEffect(() => {
+    const f = () => setH(found.get(q) || cache.get(q) || null);
+    foundSubs.add(f);
+    f();
+    return () => foundSubs.delete(f);
+  }, [q]);
+  return h;
+}
+/** The site a free copy is on, by name (Parable…). */
+export const freeSite = (h) => siteName(h?.source) || 'free';
 
-export function FreeStreams({ title, author }) {
+export function FreeStreams({ title, author, compact = false }) {
   const q = `${mainTitle(title)} ${surname(author || '')}`.trim();
   const [hits, setHits] = useState(() => cache.get(q) || null);
+  useEffect(() => {
+    if (q && hits) (found.set(q, hits), foundSubs.forEach((f) => f()));
+  }, [q, hits]);
   useEffect(() => {
     if (!q || cache.has(q)) return;
     let alive = true;
@@ -43,9 +65,41 @@ export function FreeStreams({ title, author }) {
   // site-error lines — a site that didn't answer is asked again next time.
   if (!q || !hits?.length) return null;
   return (
-    <section class="free-streams">
-      <h3 class="section-label pad">Free to stream</h3>
-      {hits.map((h) => (
+    <section class={'free-streams' + (compact ? ' cp' : '')}>
+      <h3 class="section-label pad">{compact ? 'Free to stream · no account' : 'Free to stream'}</h3>
+      {compact && (
+        <div class="cp-grp">
+          {hits.map((h) => (
+            <div class="src-row cp" key={h.uid}>
+              <div class="cp-row">
+                <span class="src-fmt">{siteOf(h) === 'par' ? 'M4B' : 'MP3'}</span>
+                <button class="cp-mid free-open" onClick={() => nav.push('book', { book: h })}>
+                  <b class="cp-head">
+                    {siteName(siteOf(h)) || 'Free'} <span class="cp-free">Free</span>
+                  </b>
+                  <small class="cp-sub">
+                    {h.author ? `${h.author} · ` : ''}
+                    {siteOf(h) === 'lv' ? 'public domain, volunteers' : siteOf(h) === 'par' ? 'one file with chapters' : 'in parts'}
+                  </small>
+                </button>
+                <button
+                  class="cp-go on"
+                  aria-label="Play"
+                  onClick={() => {
+                    toast('Getting its parts…');
+                    player.openAndPlay(h, getDetails).catch((e) => toast(e.message));
+                  }}
+                >
+                  <Icon name="play" size={16} class="tri" />
+                </button>
+                {/* The ⋯ slot the other rows have, kept empty so every ▶ lines up (owner, 28 Dec). */}
+                <span class="cp-more" aria-hidden="true" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!compact && hits.map((h) => (
         <div class="src-row free-row" key={h.uid}>
           <button class="free-open" onClick={() => nav.push('book', { book: h })}>
             <b>{h.title}</b>

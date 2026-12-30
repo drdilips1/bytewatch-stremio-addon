@@ -266,7 +266,7 @@ const STORE_NAME = { in: 'Audible India', 'co.uk': 'Audible UK', 'com.au': 'Audi
 
 async function audibleIn(market, book) {
   const run = (params) =>
-    getJson(`https://api.audible.${market}/1.0/catalog/products?` + qs({ ...params, num_results: 10, products_sort_by: 'Relevance', response_groups: 'contributors,rating,product_attrs' }), { timeout: 12000 });
+    getJson(`https://api.audible.${market}/1.0/catalog/products?` + qs({ ...params, num_results: 10, products_sort_by: 'Relevance', response_groups: 'contributors,rating,product_attrs,product_desc' }), { timeout: 12000 });
   const pick = (d) =>
     (d?.products || [])
       .map((p) => {
@@ -281,13 +281,13 @@ async function audibleIn(market, book) {
   let best = pick(await run({ keywords: `${book.title} ${author}`.trim() }));
   if (!best) best = pick(await run({ title: book.title, author: author || undefined }).catch(() => null));
   if (!best && author) best = pick(await run({ keywords: book.title }).catch(() => null));
-  return best ? { rating: best.rating, count: best.count, story: best.story, narration: best.narration, url: `https://www.audible.${market}/pd/${best.p.asin}`, from: STORE_NAME[market] } : null;
+  return best ? { rating: best.rating, count: best.count, story: best.story, narration: best.narration, min: Number(best.p.runtime_length_min) || 0, url: `https://www.audible.${market}/pd/${best.p.asin}`, from: STORE_NAME[market] } : null;
 }
 
 /** Audible (audible.com) stars and rating count for a book: { rating, count, url } or null. */
 export const audibleStars = (raw) => {
   const book = norm(raw);
-  return cached(`au7-${MARKET}`, book, () => limited(() => audibleIn('com', book)));
+  return cached(`au8-${MARKET}`, book, () => limited(() => audibleIn('com', book)));
 };
 
 /** Hardcover's reader rating (needs your Hardcover token): the fallback when Audible and Goodreads have nothing. */
@@ -320,6 +320,17 @@ export const tileRating = (book) =>
     if (g === undefined && a === undefined) throw new Error('not reachable'); // ask again next time
     return null;
   });
+
+/** The tile rating already known (no lookup), or null. */
+export const tileRatingNow = (book) => (book?.title ? cache.get()[`${TILE}:${keyFor(book)}`]?.v || null : null);
+
+/** Home suggestions skip books rated under this (owner, 29 Dec: "don't recommend anything below 3.5"). */
+export const HOME_MIN_STARS = 3.5;
+/** Rated, and under `min`: from the looked-up stars if known, else the listing's own. Unrated books pass. */
+export const lowRated = (book, min, rt = tileRatingNow(book)) => {
+  const r = Number(rt?.rating) || (Number(book?.rating) > 0 && Number(book.rating) <= 5 ? Number(book.rating) : 0);
+  return min > 0 && r > 0 && r < min;
+};
 
 /** Hook for tiles: { rating, count, url, from } once known. */
 export function useTileRating(book) {
@@ -382,7 +393,7 @@ export function useRatings(book) {
       const k = keyFor(norm(book));
       if (!logged.has(k)) {
         logged.add(k);
-        audibleStars(book).then((a) => !a && logError('Ratings', `no rating for "${book.title}" — ${w}, Audible: ${whyNoRating(`au7-${MARKET}`, norm(book)) || (a === null ? 'not found' : 'no answer')}`));
+        audibleStars(book).then((a) => !a && logError('Ratings', `no rating for "${book.title}" — ${w}, Audible: ${whyNoRating(`au8-${MARKET}`, norm(book)) || (a === null ? 'not found' : 'no answer')}`));
       }
     });
     return () => {

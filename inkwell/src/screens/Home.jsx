@@ -1,43 +1,38 @@
 import { seenNow } from '../lib/seen.js';
 import { downloads } from '../lib/downloads.js';
-import { BgImage } from '../components/bg-image.jsx';
-import { rankForYou, profile } from '../lib/taste.js';
+import { rankForYou, profile, knownTitles, scoreBook } from '../lib/taste.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Row, BookCard, withMeta } from '../components/common.jsx';
+import { canonForYou, homePicks } from '../lib/toplists.js';
+import { HOME_MIN_STARS } from '../lib/ratings.js';
+import { Row, BookCard } from '../components/common.jsx';
 import { heroWindow, HERO_POOL } from '../lib/heroset.js';
-import { useTileRating } from '../lib/ratings.js';
-import { openExternal } from '../sources/summaries.js';
-import { useMeta } from '../lib/meta.js';
-import { useLocalCover } from '../sources/local.js';
 import { picksForYou } from '../lib/bookseller.js';
+import { recOld, noteRecShown } from '../lib/recseen.js';
 import { mainTitle } from '../lib/match.js';
 import { Icon } from '../components/icons.jsx';
 import { ia, gb, ol, absSrc, addonSrc, cloud, localSrc, hc, gr, lb, enabled, sourceOrder, sourceRank } from '../sources/index.js';
 import { Fragment } from 'preact';
-import { sameWork } from '../lib/works.js';
 import { FollowRow } from '../components/follow-row.jsx';
-import { progress, settings, addons, abs, debrid, hardcover, goodreads, useStore, persisted, library, toggleLibrary, hideFromContinue } from '../lib/store.js';
-import { greeting, firstName, fmtDuration, hiResCover } from '../lib/format.js';
+import { progress, settings, addons, abs, debrid, hardcover, goodreads, useStore, persisted, library } from '../lib/store.js';
+import { greeting, firstName } from '../lib/format.js';
 import { MORE, moreConnected, moreLibrary } from '../sources/moredebrid.js';
 
 /** AllDebrid, Premiumize, Debrid-Link — the ones connected and switched on: [[provider, info]]. */
 const moreServices = () => Object.entries(MORE).filter(([p, m]) => moreConnected(p) && enabled(m.source));
-import { useSquareCover } from '../lib/meta.js';
 import { UpNextRow, PlanRow } from '../components/up-next.jsx';
 import { account } from '../lib/sync.js';
 import { nav, useBackClose } from '../lib/nav.js';
 import { GENRES } from './genres.js';
 import { tasteShelves, moreLike } from '../lib/shelves.js';
 import { HINDI_ALL } from './hindi.js';
-import { audible, realBook } from '../sources/catalogs.js';
+import { audible, realBook, worthy } from '../sources/catalogs.js';
 import { waitlist, cancel, playNow } from '../lib/waitlist.js';
 import { toast, Cover } from '../components/common.jsx';
 import { getDetails } from '../sources/index.js';
 import * as player from '../lib/player.js';
 import { comeBackTo, comeBackDismissed, wantRecap, awayText } from '../lib/resurrect.js';
 import { bookmarks } from '../lib/store.js';
-import { playHistory } from '../lib/history.js';
-import { pickForNow, slotWords, slotNow, dayKey } from '../lib/timeofday.js';
+import { JrSlide, JrContinue, useWash } from '../components/journal-home.jsx';
 import { aiOn, aiReady } from '../lib/ai.js';
 import { rollTheme, previousLook } from '../lib/theme.js';
 
@@ -75,15 +70,31 @@ export const notOwned = (list) => {
   const owned = ownedTitles();
   return (list || []).filter((b) => b?.title && realBook(b) && !owned.has(mainTitle(b.title).toLowerCase()));
 };
+// The best non-fiction overall — not your topics (owner, 28 Dec: "it just needs to be top ranked in
+// non-fiction"). Best sellers of every non-fiction category, only well-rated non-fiction, ranked by
+// stars steadied by how many rated (a few 5★ ratings don't beat thousands of 4.7★). Once a session.
+let topNF = null;
+export function topNonFiction() {
+  topNF ||= Promise.all(GENRES.filter((g) => g.au).map((g) => audible.genre(g.au).catch(() => [])))
+    .then((lists) => {
+      const seen = new Set();
+      const all = lists.flat().filter((b) => realBook(b) && !isFiction(b) && worthy(b) && !seen.has(mainTitle(b.title).toLowerCase()) && seen.add(mainTitle(b.title).toLowerCase()));
+      const score = (b) => ((b.rating * b.ratings + 4.2 * 300) / (b.ratings + 300)) * Math.log10(b.ratings + 10);
+      const out = all.sort((a, b) => score(b) - score(a)).map(({ rank, ...b }) => b);
+      if (!out.length) topNF = null; // try again next time
+      return out;
+    })
+    .catch(() => ((topNF = null), []));
+  return topNF;
+}
 async function topRated() {
-  const r = await audible.genre('bestsellers');
-  return rankForYou(notOwned(r).filter((b) => (b.rating || 0) >= 4.5 && (b.ratings || 0) >= 200)).slice(0, 30);
+  return notOwned(await topNonFiction()).filter((b) => b.rating >= 4.5 && b.ratings >= 200).slice(0, 30);
 }
 
 // Store-style rows, non-fiction in your taste: your top categories (from what you listen to,
 // save and rate), Psychology / Science / History until the app knows you better.
 const FICTION = /fiction|romance|fantasy|thriller|mystery|suspense|horror|teen|young adult|children|erotica|sci-fi|science fiction|litrpg|graphic novel|comics/i;
-const isFiction = (b) => (b.genres || []).some((g) => FICTION.test(g));
+const isFiction = (b) => (b.genres || []).some((g) => FICTION.test(g) && !/non-?fiction/i.test(g));
 // Settings → Your taste → Fiction too: novels stay in.
 const nonFiction = (list) => (settings.get().tasteFiction ? list || [] : (list || []).filter((b) => !isFiction(b)));
 const DEFAULT_TOPICS = ['Psychology & Human Behavior', 'Science & Biology', 'History & Civilization'];
@@ -143,14 +154,17 @@ export async function recommendedForYou() {
   const r = await picksForYou().catch(() => []);
   const noRank = ({ rank, ...b }) => b;
   const picks = nonFiction(r.length ? rankForYou(notOwned(r)) : []);
-  if (picks.length >= 6) return picks.slice(0, 24).map(noRank);
-  // Not enough yet: well-rated best sellers in your topics.
-  const extra = rankForYou(notOwned(await topicPool())).filter((b) => !picks.some((x) => x.uid === b.uid));
-  return [...picks, ...extra].slice(0, 24).map(noRank);
+  // Well-rated best sellers in your topics fill it out. Books recommended on an earlier day go to
+  // the back, so the front of the row is new each day (owner, 28 Dec: "never changes").
+  const extra = rankForYou(notOwned(await topicPool().catch(() => [])).filter((b) => worthy(b))).filter((b) => !picks.some((x) => x.uid === b.uid));
+  const all = [...picks, ...extra];
+  const list = [...all.filter((b) => !recOld(b)), ...all.filter(recOld)].slice(0, 24).map(noRank);
+  noteRecShown(list.slice(0, 10));
+  return list;
 }
 async function newReleases() {
   const now = Date.now();
-  const all = notOwned(await topicPool()).filter((b) => b.released && b.released <= now);
+  const all = notOwned(await topicPool()).filter((b) => b.released && b.released <= now && worthy(b, { strict: false }));
   let fresh = all.filter((b) => b.released >= now - 120 * 864e5);
   if (fresh.length < 8) fresh = all.filter((b) => b.released >= now - 365 * 864e5);
   return fresh
@@ -159,7 +173,7 @@ async function newReleases() {
     .map(({ rank, ...b }) => b);
 }
 async function topThisMonth() {
-  const r = await topicPool();
+  const r = notOwned(await topNonFiction());
   return r.slice(0, 20).map((b, i) => ({ ...b, rank: i + 1 }));
 }
 
@@ -171,7 +185,7 @@ async function topThisMonth() {
 function TasteShelves() {
   const ml = useStore(moreLike);
   const shelves = useMemo(() => tasteShelves(), [ml]);
-  return shelves.map((sh) => <Row key={sh.key} title={sh.title} subtitle={sh.subtitle} icon="sparkle" cacheKey={'shelf:' + sh.key} rec load={sh.load} deps={[sh.key]} />);
+  return shelves.map((sh) => <Row minStars={HOME_MIN_STARS} key={sh.key} title={sh.title} subtitle={sh.subtitle} icon="sparkle" cacheKey={'shelf:' + sh.key} rec load={sh.load} deps={[sh.key]} />);
 }
 
 function heroSources() {
@@ -224,106 +238,16 @@ function roundRobin(groups) {
 }
 
 /** A short label for what kind of thing a banner title is. */
-function kindLabel(b) {
-  if (b.source === 'pod') return 'Podcast';
-  if (b.kind === 'text') return 'Ebook';
-  if (b.kind === 'audio' || b.source === 'au') return 'Audiobook';
-  return 'Book';
-}
-
-/** One banner slide: full-bleed artwork, badge, big title, details and actions. */
-function FeatureSlide({ book: raw, active }) {
-  const meta = useMeta(raw);
-  const b = withMeta(raw, meta);
-  const saved = !!useStore(library)[b.uid];
-  const rt = useTileRating(active ? b : null);
-  const playable = b.kind === 'audio';
-  // Audiobooks: the square audiobook cover (Apple Books / Audible), not a cropped print cover.
-  const square = useSquareCover(b.kind === 'text' || /^data:/.test(b.cover || '') || meta?.fixed ? null : b, true);
-  const heroCover = square || hiResCover(b.cover);
-  const bits = [
-    (meta?.genres || [])[0],
-    b.year || meta?.year,
-    b.duration ? fmtDuration(b.duration) : '',
-  ].filter(Boolean);
-  return (
-    <div class={'feature-slide' + (active ? ' on' : '') + (b.cover ? '' : ' no-art')} aria-hidden={!active}>
-      <div class="feature-art">{b.cover ? <BgImage url={heroCover} /> : <div class="feature-art-empty" />}</div>
-      <div class="feature-content">
-        <div class="feature-poster">
-          {b.cover ? (
-            <BgImage url={heroCover} />
-          ) : (
-            <div class="feature-poster-empty">
-              <span>{b.title}</span>
-            </div>
-          )}
-        </div>
-      {active && (
-        <div class="feature-body">
-          <div class="feature-badges">
-            <span class="feature-badge">{kindLabel(b)}</span>
-            {raw.heroTag && <span class="feature-from">{raw.heroTag}</span>}
-          </div>
-          <h2 class="feature-title">{b.title}</h2>
-          {b.author && <p class="feature-author">{b.author}</p>}
-          {raw.why && <p class="feature-why">{raw.why}</p>}
-          {(bits.length > 0 || rt) && (
-            <p class="feature-meta">
-              {bits.map((x, k) => (
-                <span key={k}>{x}</span>
-              ))}
-              {rt && (
-                <span
-                  class="feature-rating"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (rt.url) openExternal(rt.url);
-                  }}
-                >
-                  <Icon name="star" size={13} fill /> {rt.rating.toFixed(1)} ({rt.count.toLocaleString()})
-                </span>
-              )}
-            </p>
-          )}
-          <div class="feature-actions">
-            <button
-              class="feature-btn primary"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!playable) return nav.push('book', { book: b });
-                nav.openOverlay('player');
-                player.openAndPlay(b, getDetails);
-              }}
-            >
-              <Icon name={playable ? 'play' : 'info'} size={18} /> {playable ? 'Listen' : 'Details'}
-            </button>
-            <button
-              class={'feature-btn ghost' + (saved ? ' saved' : '')}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleLibrary(b);
-                toast(saved ? 'Removed from library' : 'Saved to library');
-              }}
-            >
-              <Icon name={saved ? 'check' : 'plus'} size={18} /> {saved ? 'Saved' : 'Save'}
-            </button>
-          </div>
-        </div>
-      )}
-      </div>
-    </div>
-  );
-}
-
 function Feature({ items, index, onDot }) {
   const touch = useRef(null);
   const swiped = useRef(false);
   const count = items.length;
   const cur = items[index];
+  const wash = useWash(cur);
   return (
     <section
-      class="feature"
+      class="feature jr-hero"
+      style={wash ? { '--wash': wash } : undefined}
       onTouchStart={(e) => {
         touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         swiped.current = false;
@@ -341,7 +265,7 @@ function Feature({ items, index, onDot }) {
       onClick={() => !swiped.current && nav.push('book', { book: cur })}
     >
       {items.map((b, k) => (
-        <FeatureSlide key={b.uid} book={b} active={k === index} />
+        <JrSlide key={b.uid} book={b} active={k === index} />
       ))}
       <div class="feature-dots">
         {items.map((_, k) => (
@@ -365,7 +289,6 @@ function Hero() {
   const music = !!useStore(debrid).showMusic;
   const [items, setItems] = useState(() => (heroCache.get().items.length ? heroCache.get().items : null));
   const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(0);
   // Five at a time from the mix; after each full turn the next five (see lib/heroset.js).
   const [turn, setTurn] = useState(0);
   const shown = heroWindow(items || [], turn);
@@ -426,24 +349,8 @@ function Hero() {
     });
     return () => (alive = false);
   }, [round, music]);
-  // One steady timer: books arriving from slower services don't restart it.
-  const count = useRef(0);
-  count.current = shown.length;
-  const more = useRef(false);
-  more.current = (items?.length || 0) > shown.length;
-  useEffect(() => {
-    // Only while Home is on screen (it stays alive in the background on other tabs).
-    const onScreen = () => seenNow() && nav.state().tab === 'home' && !nav.state().top && !nav.state().overlay;
-    const t = setInterval(() => {
-      if (!count.current || !onScreen()) return;
-      setI((x) => {
-        if (x + 1 < count.current) return x + 1;
-        if (more.current) setTurn((n) => n + 1); // a full turn: the next five books
-        return 0;
-      });
-    }, 7000);
-    return () => clearInterval(t);
-  }, [paused]);
+  // No automatic turning (owner, 28 Dec: battery): the banner changes when you swipe or tap a dot;
+  // swiping on past the last book brings the next five.
   if (!items) return <section class="feature shimmer" />;
   // Nothing to feature: keep room for the floating header.
   if (!items.length) return <div class="feature-spacer" />;
@@ -452,207 +359,16 @@ function Hero() {
       items={shown}
       index={i % shown.length}
       onDot={(k) => {
+        const at = i % shown.length;
+        if (k === 0 && at === shown.length - 1 && (items?.length || 0) > shown.length) setTurn((n) => n + 1);
         setI(k);
-        setPaused((p) => p + 1); // restart the auto-advance timer after a manual swipe
       }}
     />
   );
 }
 
-/** Date line under the greeting, e.g. "Friday, 26 September". */
-
 // "Audiobooks in your folders / cloud" rows: audiobooks only (ebooks are in Library → Ebooks).
 const audioOnly = (load) => () => load().then((list) => (list || []).filter((b) => b.kind !== 'text'));
-
-// A Continue card's cover: the book's own current cover (the phone copy's, or one you picked),
-// not only the picture saved with your place — that one can be out of date or another book's.
-const topUidKey = (p) => p.book.uid;
-function ContinueCover({ book, big }) {
-  const local = useLocalCover(book);
-  const meta = useMeta(book);
-  const b = withMeta(local ? { ...book, cover: local } : book, meta?.fixed ? meta : null);
-  return (
-    <>
-      {big && b.cover && <div class="continue-big-bg" style={{ backgroundImage: `url("${b.cover}")` }} />}
-      <Cover book={b} eager={big} />
-    </>
-  );
-}
-
-function ContinueRow() {
-  const prog = useStore(progress);
-  const items = useMemo(
-    () =>
-      Object.entries(prog)
-        .filter(([uid, p]) => !p.finished && !p.hidden && p.book && !/^(lbl?|sum):/.test(uid))
-        .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
-        // One card per book: the copy (or format) you used last.
-        .filter(([, p], i, all) => !all.slice(0, i).some(([, q]) => sameWork(q.book, p.book)))
-        .slice(0, 12),
-    [prog]
-  );
-  // Get the book you're most likely to resume ready to play (its parts and audio link).
-  const topUid = items[0]?.[0];
-  useEffect(() => {
-    if (!topUid) return;
-    const p = items[0][1];
-    if (p.kind === 'text') return;
-    const t = setTimeout(() => player.prefetch(p.book, getDetails), 1500);
-    return () => clearTimeout(t);
-  }, [topUid]);
-  // Which of your books the card shows: swipe it sideways, or tap a dot (user, 1 Dec: dots like the
-  // tab bar's instead of the little covers). Back to the first when the order changes.
-  const [at, setAt] = useState(0);
-  const [dir, setDir] = useState(0);
-  const swipe = useRef(null);
-  useEffect(() => setAt(0), [topUid]);
-  // Nothing in progress: "Come back to …" on its own (otherwise it's a line inside the card).
-  if (!items.length) return <ComeBackCard />;
-  const open = (p) => {
-    if (p.kind === 'text') return nav.push('reader', { book: p.book });
-    nav.openOverlay('player');
-    player.openAndPlay(p.book, getDetails);
-  };
-  const left = (p) => (p.kind === 'text' ? 'Reading' : p.total ? `${fmtDuration(p.total - p.global)} left` : 'Listening');
-  // ✕: off the Continue row (every copy of that book), its place kept for later.
-  const hide = (e, p) => {
-    e.stopPropagation();
-    hideFromContinue(Object.entries(prog).filter(([, q]) => q.book && sameWork(q.book, p.book)).map(([u]) => u));
-    toast('Removed from Continue — your place is kept');
-  };
-  const Hide = ({ p }) => (
-    <span class="continue-hide" role="button" aria-label={`Remove ${p.book.title} from Continue`} onClick={(e) => hide(e, p)}>
-      <Icon name="close" size={14} />
-    </span>
-  );
-  const [, first] = items[0];
-  const i = Math.min(at, items.length - 1);
-  const top = items[i][1];
-  const go = (n) => {
-    const k = (n + items.length) % items.length;
-    if (k === i) return;
-    setDir(k > i ? 1 : -1);
-    setAt(k);
-  };
-  const showAll = () =>
-    import('./Library.jsx').then((m) => {
-      m.libView.set((v) => ({ ...v, tab: 'progress', where: 'all', open: true }));
-      nav.tab('library');
-    });
-  // A sideways swipe on the card moves to the next / previous book (not a tap, not a scroll).
-  const down = (e) => (swipe.current = { x: e.clientX, y: e.clientY, moved: false });
-  const up = (e) => {
-    const s0 = swipe.current;
-    if (!s0) return;
-    const dx = e.clientX - s0.x;
-    const dy = e.clientY - s0.y;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      s0.moved = true;
-      go(i + (dx < 0 ? 1 : -1));
-    }
-  };
-  return (
-    <section class="continue-section">
-      <div class="d-head home-head">
-        <span class="d-ico">
-          <Icon name="headphones" size={20} />
-        </span>
-        {/* Tap the heading: every book you're in the middle of (Library → Continue). */}
-        <h3 class="cont-title" role="button" tabIndex={0} onClick={showAll} onKeyDown={(e) => e.key === 'Enter' && showAll()}>
-          {first.kind === 'text' ? 'Continue reading' : 'Continue listening'}
-        </h3>
-        {/* One glowing dot per book (like the tab bar's): swipe the card, or tap a dot. */}
-        {items.length > 1 && (
-          <div class="cont-dots" role="tablist" aria-label="Your books in progress">
-            {items.map(([u, p], k) => (
-              <button key={u} role="tab" class={k === i ? 'on' : ''} aria-selected={k === i} aria-label={p.book.title} onClick={() => go(k)} />
-            ))}
-          </div>
-        )}
-      </div>
-      {/* One card (user picked A, 28 Nov): the book you were last on, and "Come back to …" as a
-          slim line inside it — one style, no capital labels. */}
-      <div class="cont-card" data-own-swipe="1">
-        <button
-          class={'continue-big' + (dir ? (dir > 0 ? ' cont-from-right' : ' cont-from-left') : '')}
-          key={items[i][0]}
-          onPointerDown={down}
-          onPointerUp={up}
-          onPointerCancel={() => (swipe.current = null)}
-          onClick={() => (swipe.current?.moved ? (swipe.current = null) : open(top))}
-        >
-          <ContinueCover key={topUidKey(top)} book={top.book} big />
-          <div class="continue-big-text">
-            <b>{top.book.title}</b>
-            {top.book.author && <small>{top.book.author}</small>}
-            <div class="progress-bar">
-              <div style={{ width: Math.round((top.percent || 0) * 100) + '%' }} />
-            </div>
-            <small>{left(top)}</small>
-          </div>
-          <span class="continue-big-play">
-            <Icon name={top.kind === 'text' ? 'book' : 'play'} size={20} />
-          </span>
-          <Hide p={top} />
-        </button>
-        <ComeBackCard slim />
-        <NowPick skip={items.slice(0, 1).map(([u]) => u)} />
-      </div>
-
-    </section>
-  );
-}
-
-// "Not now" on the time-of-day pick: hidden for the rest of that day. uid -> dayKey
-const nowPickHidden = persisted('nowPickHidden', {});
-
-/**
- * The unfinished book you usually play at this time of day (learned from your play history), as a
- * slim line in the Continue card. At night it offers the sleep timer you last used (else 30 min).
- */
-function NowPick({ skip }) {
-  const prog = useStore(progress);
-  const hist = useStore(playHistory);
-  const hidden = useStore(nowPickHidden);
-  const hour = new Date().getHours();
-  const pick = useMemo(() => pickForNow(hist, prog, { skip, hidden }), [prog, hist, hidden, skip.join(), hour]);
-  if (!pick) return null;
-  const night = pick.slot === 'night' && pick.book.kind !== 'text';
-  const go = () => {
-    if (pick.book.kind === 'text') return nav.push('reader', { book: pick.book });
-    nav.openOverlay('player');
-    const started = Promise.resolve(player.openAndPlay(pick.book, getDetails));
-    // After it has started (opening a book could reset the timer).
-    if (night)
-      started.then(() => {
-        const min = settings.get().lastSleepMin || 30;
-        player.setSleep(min);
-        toast(`Sleep timer: ${min} min`);
-      }).catch(() => {});
-  };
-  const p = prog[pick.uid];
-  const left = p?.total ? ` · ${fmtDuration(p.total - p.global)} left` : '';
-  return (
-    <div class="cb-line now-pick">
-      <Cover book={pick.book} class="cb-cover" />
-      <div class="cb-text">
-        <span>
-          <b>{pick.book.title}</b> {slotNow[pick.slot]}?
-        </span>
-        <small>
-          You often play it {slotWords[pick.slot]}
-          {left}
-        </small>
-      </div>
-      <button class="pill small active cb-play" aria-label={night ? 'Play with the sleep timer' : `Play ${pick.book.title}`} onClick={go}>
-        <Icon name={night ? 'moon' : pick.book.kind === 'text' ? 'book' : 'play'} size={14} />
-      </button>
-      <button class="icon-btn cb-x" aria-label="Not now" onClick={() => nowPickHidden.set((h) => ({ ...Object.fromEntries(Object.entries(h).slice(-50)), [pick.uid]: dayKey(Date.now()) }))}>
-        <Icon name="close" size={15} />
-      </button>
-    </div>
-  );
-}
 
 /**
  * "Come back to …": a book you were into but left three weeks or more ago, offered again —
@@ -774,23 +490,6 @@ function WaitingRow() {
   );
 }
 
-export function GenreChips() {
-  return (
-    <div class="genre-scroll">
-      {enabled('hi') && (
-        <button class="genre-chip hindi-chip" lang="hi" style={{ '--h': HINDI_ALL.hue }} onClick={() => nav.push('browse', { genre: HINDI_ALL })}>
-          हिंदी
-        </button>
-      )}
-      {GENRES.map((g) => (
-        <button class="genre-chip" style={{ '--h': g.hue }} onClick={() => nav.push('browse', { genre: g })}>
-          {g.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** One tap: a random theme (light or dark, palette and accent). Long-press: back to the previous one. */
 function ThemeDice() {
   const timer = useRef(0);
@@ -903,26 +602,28 @@ export function Home() {
           <Row title="Want to read" subtitle="Goodreads" icon="heart" items={gr.shelf('to-read').slice(0, 40)} onMore={() => nav.push('shelf', { title: 'Want to read', subtitle: 'Goodreads', load: async () => gr.shelf('to-read') })} />
         </>
       ),
-    gb: enabled('gb') && <Row title="Classics to read" subtitle="Project Gutenberg · most downloaded" icon="book" load={() => gb.popular(st.language)} deps={[st.language]} />,
-    ol: enabled('ol') && <Row title="Trending this week" subtitle="Open Library readers" icon="flame" load={() => ol.trending('weekly')} deps={[]} />,
+    gb: enabled('gb') && <Row minStars={HOME_MIN_STARS} title="Classics to read" subtitle="Project Gutenberg · most downloaded" icon="book" load={() => gb.popular(st.language)} deps={[st.language]} />,
+    ol: enabled('ol') && <Row minStars={HOME_MIN_STARS} title="Trending this week" subtitle="Open Library readers" icon="flame" load={() => ol.trending('weekly')} deps={[]} />,
     addon: addonRows.map((r) => (
-        <Row key={r.key} title={r.title} subtitle={r.subtitle} icon="puzzle" load={r.load} deps={[r.key]} />
+        <Row minStars={HOME_MIN_STARS} key={r.key} title={r.title} subtitle={r.subtitle} icon="puzzle" load={r.load} deps={[r.key]} />
       )),
     ia: enabled('ia') && (
         <>
-          <Row title="Most listened" subtitle="LibriVox via Internet Archive" icon="headphones" load={ia.popular} deps={[]} />
-          <Row title="Fresh recordings" subtitle="Newest LibriVox releases" icon="sparkle" load={ia.newest} deps={[]} />
-          <Row title="Old‑time radio" subtitle="Golden-age drama & mystery" icon="headphones" load={() => ia.query('collection:oldtimeradio', { rows: 24 })} deps={[]} />
+          <Row minStars={HOME_MIN_STARS} title="Most listened" subtitle="LibriVox via Internet Archive" icon="headphones" load={ia.popular} deps={[]} />
+          <Row minStars={HOME_MIN_STARS} title="Fresh recordings" subtitle="Newest LibriVox releases" icon="sparkle" load={ia.newest} deps={[]} />
+          <Row minStars={HOME_MIN_STARS} title="Old‑time radio" subtitle="Golden-age drama & mystery" icon="headphones" load={() => ia.query('collection:oldtimeradio', { rows: 24 })} deps={[]} />
         </>
       ),
   };
   const me = firstName(st.myName, acct);
+  const order = homeOrder(st, offline).filter((id) => !homeHidden(st).includes(id) || (offline && id === 'mine'));
   return (
-    <div class="screen home">
+    <div class={'screen home jr-home' + (order[0] === 'hero' ? ' hero-first' : '')}>
       <header class="home-top home-bar">
         <div class="home-brand">
           <Icon name="headphones" size={24} /> Audiohub+
         </div>
+        <span class="jr-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
         <div class="home-top-actions">
           {/* Only the theme dice up here (user, 28 Nov). Ask and the camera are in Discover's search
               box, voice in the player's ✦ AI, driving mode in the player's More, Search is the
@@ -943,7 +644,7 @@ export function Home() {
           case 'continue':
             return (
               <Fragment key={id}>
-                <ContinueRow />
+                <JrContinue empty={<ComeBackCard />} />
                 <FollowRow />
                 <WaitingRow />
               </Fragment>
@@ -955,14 +656,22 @@ export function Home() {
           case 'rec':
             return (
               <Fragment key={id}>
-                <Row title="Recommended for you" subtitle={settings.get().tasteFiction ? "From your listening and ratings" : "Non-fiction from your listening and ratings"} icon="sparkle" cacheKey="homeRec" shuffle rec load={recommendedForYou} deps={[]} />
+                <Row minStars={HOME_MIN_STARS} eyebrow="The curator's shelf" look="shelf" title="Recommended for you" subtitle={settings.get().tasteFiction ? "New picks every day, from your listening and ratings" : "New non-fiction picks every day, from your listening and ratings"} icon="sparkle" cacheKey="homeRec" shuffle rec load={recommendedForYou} deps={[]} />
                 <TasteShelves />
               </Fragment>
             );
           case 'new':
-            return <Row key={id} title="New releases" subtitle={`New in ${topicNames()}`} icon="flame" cacheKey="homeNew" shuffle rec load={newReleases} deps={[]} />;
+            return <Row minStars={HOME_MIN_STARS} key={id} eyebrow="Recently released" look="list" title="New this season" subtitle={`In ${topicNames()}`} icon="flame" cacheKey="homeNew" rec load={newReleases} deps={[]} />;
+          case 'ebooks':
+            return <Row minStars={HOME_MIN_STARS} key={id} eyebrow="For your reading chair" look="tall" title="Ebooks to read" subtitle="Free classics from Project Gutenberg" icon="book" cacheKey="homeEbooks" load={() => gb.popular(st.language)} deps={[st.language]} />;
           case 'top':
-            return <Row key={id} title="Top titles this month" subtitle={`Best sellers in ${topicNames()}`} icon="star" cacheKey="homeTop" shuffle load={topThisMonth} deps={[]} />;
+            return <Row minStars={HOME_MIN_STARS} key={id} eyebrow="The month's list" look="numbered" title="Top titles" subtitle="The best-rated non-fiction right now" icon="star" cacheKey="homeTopNF" load={topThisMonth} deps={[]} />;
+          case 'awards':
+            return <Row minStars={HOME_MIN_STARS} key={id} eyebrow="Prize winners" title="Award winners" subtitle="The latest Booker, Pulitzer, Hugo, Nebula and Goodreads Choice winners" icon="star" cacheKey="homeAwards" rec load={awardsRow} deps={[]} onMore={() => nav.push('toplist', { from: 'Prize winners', title: 'Latest award winners', note: 'This year’s and last year’s winners you haven’t read', load: () => awardsRow(100) })} />;
+          case 'thisyear':
+            return <Row minStars={HOME_MIN_STARS} key={id} eyebrow="New this year" title="Everyone’s reading" subtitle="Goodreads’ most popular new books and TIME’s must-reads" icon="star" cacheKey="homeThisYear" rec load={yearRow} deps={[]} onMore={() => nav.push('toplist', { from: 'New this year', title: 'The year’s big books', note: 'Goodreads’ most popular and TIME’s must-reads, this year first', load: () => yearRow(100) })} />;
+          case 'canon':
+            return <Row minStars={HOME_MIN_STARS} key={id} eyebrow="From the canon" title="Classics to read next" subtitle="From TIME, Modern Library, BBC and prize lists · new each week" icon="star" cacheKey="homeCanon" rec load={canonRow} deps={[]} onMore={() => nav.push('toplist', { from: 'From the canon', title: 'Not read yet', note: 'Books from the famous lists and prize winners you haven’t read, authors you like first', load: () => canonRow(100) })} />;
           case 'sources':
             return (
               <Fragment key={id}>
@@ -976,6 +685,7 @@ export function Home() {
             return null;
         }
       })}
+      <p class="jr-end">— End of today’s edition —</p>
       <button class="btn ghost-wide home-customise" onClick={() => setEditing(true)}>
         <Icon name="grid" size={16} /> Customise Home
       </button>
@@ -1007,6 +717,17 @@ function Greeting({ me }) {
 // across them all, instead of a long row per service.
 // Your server keeps its own rows (in progress, recently added); the tile just opens it.
 // ---- Customise Home: order and hide its sections (saved with your settings) ----
+const listRow = (which) => (count = 12) => {
+  const p = profile();
+  return homePicks(which, { known: knownTitles(), count, likedAuthor: (b) => Math.max(0, scoreBook(b, p).match - 44) / 50 });
+};
+const awardsRow = listRow('awards');
+const yearRow = listRow('thisyear');
+// From the canon (owner, 29 Dec): unread books from the famous lists, authors you like first.
+const canonRow = (count = 12) => {
+  const p = profile();
+  return canonForYou({ known: knownTitles(), count, likedAuthor: (b) => Math.max(0, scoreBook(b, p).match - 44) / 50 });
+};
 const HOME_SECTIONS = [
   ['hero', 'Banner', 'Picked for you, top rated, your server & cloud'],
   ['continue', 'Continue', 'What you’re listening to and reading'],
@@ -1015,7 +736,11 @@ const HOME_SECTIONS = [
   ['plan', 'Listen for…', '10 / 30 / 60-minute plans from your books'],
   ['rec', 'Recommended for you', 'From your listening and ratings'],
   ['new', 'New releases', 'In your topics'],
+  ['ebooks', 'Ebooks to read', 'Free classics from Project Gutenberg'],
   ['top', 'Top titles this month', 'Best sellers in your topics'],
+  ['canon', 'From the canon', 'Unread books from famous top-100 lists and prize winners, new each week'],
+  ['awards', 'Award winners', 'The latest Booker, Pulitzer, Hugo, Nebula and Goodreads Choice winners'],
+  ['thisyear', 'New this year', 'The year’s most popular new books and TIME’s must-reads'],
   ['sources', 'Your services', 'Audiobookshelf, phone, TorBox, Real-Debrid, Hardcover… (their order: Settings → Sources)'],
 ];
 // Offline (from AudioYam; r/Audiohubapp, 1 Dec: "I'd rather see my local files on the home page"):

@@ -16,6 +16,7 @@ import * as qb from '../sources/qbit.js';
 import { sourceAddons, recentSearches } from '../sources/sourceaddons.js';
 import { buildReport, shareReport, githubIssueUrl, recentErrors, clearErrors, copyText, ISSUES_URL, featureUrl, detailedLog, setDetailedLog } from '../lib/report.js';
 import { Icon } from './icons.jsx';
+import { scrollLines } from '../lib/scrollprobe.js';
 
 // What's set up — names and hosts only, never keys or passwords.
 const host = (u) => {
@@ -33,7 +34,8 @@ function setupLines() {
     `Home server (qBittorrent): ${qb.configured() ? 'set up' : 'no'}`,
     `Sources: ${sourceAddons().map((x) => x.manifest.name).join(', ') || 'none'}`,
     `AI key: ${aiReady() ? 'yes' : 'no'} · Account: ${sync.signedIn() ? 'signed in' : 'not signed in'}`,
-    ...(isWeb ? [`Web relay: ${host(relayUrl()) || 'off'}`] : []),
+    ...(isWeb ? [`Web relay: ${host(relayUrl()) || 'off'}`] : [`Secure DNS: ${settings.get().secureDns ? 'on' : 'off'}`]),
+    ...scrollLines(),
     'Last source searches:',
     ...(recentSearches().length
       ? recentSearches().map((s) => `  ${s.name}: ${s.reply}, ${s.usable} usable, ${s.kept} shown${s.loose ? `, ${s.loose} loose` : ''} — ${s.url}`)

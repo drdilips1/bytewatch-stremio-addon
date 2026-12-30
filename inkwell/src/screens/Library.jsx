@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Grid, Empty, BookCover, toast, BookCard } from '../components/common.jsx';
+import { Grid, Empty, BookCover, toast, BookCard, openDirect } from '../components/common.jsx';
 import { Icon } from '../components/icons.jsx';
 import { SpineShelf } from '../components/spine-shelf.jsx';
 import { library, progress, useStore, forgetBook, persisted, clearPodcastHistory, bookTags } from '../lib/store.js';
@@ -62,7 +62,7 @@ function Books({ items, mode, prog }) {
   if (mode === 'list') return <ListView items={items} prog={prog} />;
   if (mode === 'covers') return <CoverGrid items={items} />;
   if (mode === 'spines') return <SpineShelf items={items} prog={prog} />;
-  return <Grid items={items} />;
+  return <Grid items={items} direct />;
 }
 
 /** Small covers only, four or five to a row: more books on the screen at once. */
@@ -72,7 +72,7 @@ function CoverGrid({ items }) {
     <>
       <div class="cover-grid">
         {items.slice(0, count).map((b) => (
-          <button class="cover-tile" aria-label={titleOf(b)} {...longPress(() => b)} onClick={() => (b.kind === 'text' && !String(b.uid).startsWith('lbl') ? nav.push('reader', { book: b }) : nav.push('book', { book: b }))}>
+          <button class="cover-tile" aria-label={titleOf(b)} {...longPress(() => b)} onClick={() => (String(b.uid).startsWith('lbl') ? nav.push('book', { book: b }) : openDirect(b))}>
             <BookCover book={b} />
           </button>
         ))}
@@ -163,7 +163,7 @@ function Shelves({ items, by }) {
           </header>
           <div class="row-scroll">
             {books.slice(0, 40).map((b) => (
-              <BookCard key={b.uid} book={b} />
+              <BookCard key={b.uid} book={b} direct />
             ))}
           </div>
         </section>
@@ -276,7 +276,8 @@ export function Library() {
       return sub;
     };
     return {
-      progress: started.filter((p) => !p.finished).map((p) => p.book),
+      // Each book once (owner, 28 Dec: The Gene showed three times, one per copy): the copy used last.
+      progress: oneEach(started.filter((p) => !p.finished).map((p) => p.book)),
       // Finished in the app, then read elsewhere (your imported list, "Already read it").
       finished: [...started.filter((p) => p.finished).map((p) => p.book), ...readElsewhere()],
       later: Object.values(later || {}).filter((x) => ok(x?.book)).sort((a, b) => b.at - a.at).map((x) => x.book),
@@ -346,7 +347,16 @@ export function Library() {
             <h1 class="screen-title">{([...TABS, ['found', 'Found'], ['libby', 'Libby']].find(([k]) => k === tab) || [])[1] || 'Library'}</h1>
           </button>
         ) : (
-          <h1 class="screen-title">Library</h1>
+          /* Journal look (owner, 28 Dec — like Discover): no title, the search box at the top. */
+          <label class="lib-find-box lib-top-search">
+            <Icon name="search" size={19} />
+            <input type="search" placeholder="Search your library" value={libQ} onInput={(e) => setLibQ(e.currentTarget.value)} />
+            {libQ && (
+              <button class="icon-btn" aria-label="Clear" onClick={() => setLibQ('')}>
+                <Icon name="close" size={16} />
+              </button>
+            )}
+          </label>
         )}
         <div class="library-head-actions">
           {/* Your own files and folders on the phone: their books, Add folder, Rescan.
@@ -370,6 +380,7 @@ export function Library() {
               <Icon name="folder" size={19} />
             </button>
           )}
+          {detail && (
           <button
             class={'icon-btn glass' + (finding ? ' active' : '')}
             onClick={() => {
@@ -380,10 +391,11 @@ export function Library() {
           >
             <Icon name="search" size={19} />
           </button>
+          )}
           <LibMenu editing={editing} setEditing={setEditing} canEdit={detail && tab !== 'podcasts' && tab !== 'libby' && tab !== 'found'} />
         </div>
       </div>
-      {finding && (
+      {finding && detail && (
         <div class="pad lib-find">
           <label class="lib-find-box">
             <Icon name="search" size={18} />
@@ -583,7 +595,7 @@ function ListView({ items, prog }) {
         const p = prog?.[b.uid];
         const pct = p && !p.finished ? Math.round((p.percent || 0) * 100) : 0;
         return (
-          <button class="lib-row" {...longPress(() => b)} onClick={() => nav.push(b.kind === 'text' && /#ebook$/.test(b.uid) ? 'reader' : 'book', { book: b })}>
+          <button class="lib-row" {...longPress(() => b)} onClick={() => openDirect(b)}>
             <BookCover book={b} />
             <div>
               <b>{bare(b.title)}</b>

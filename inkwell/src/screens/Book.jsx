@@ -31,9 +31,13 @@ import { BookTags } from "../components/book-tags.jsx";
 import { Publisher, useAudibleFacts } from "../components/publisher.jsx";
 import { fmtDuration, fmtTime } from "../lib/format.js";
 import { finishLine } from "../lib/stats.js";
-import { ownDescription, tidyDescription, sourceLink } from "../lib/describe.js";
+import { ownDescription, tidyDescription } from "../lib/describe.js";
 import { lastOfWork, copyFor } from "../lib/lastplayed.js";
 import { nav, useBackClose } from "../lib/nav.js";
+import { GENRES } from "./genres.js";
+import { moodPick, discTab } from "../components/discover-tabs.jsx";
+import { libView } from "./Library.jsx";
+import { torboxLibrary, realdebridLibrary } from "../sources/debrid.js";
 import * as qb from "../sources/qbit.js";
 import { canSendToKindle, sendToKindle, shareEbook } from "../lib/kindle.js";
 import { cloudReaderBook } from "../lib/epub.js";
@@ -72,6 +76,8 @@ import { usePlayerBasics, useCoverColor } from "../components/player-ui.jsx";
 import { pageGlow } from "../lib/glow.js";
 import { RelatedRows } from "../components/related.jsx";
 import { openExternal } from "../sources/summaries.js";
+import { shareBook } from "../lib/sharebook.js";
+import { HonourChips } from "../components/honours.jsx";
 import { useStoryShots, chooseStoryShots } from "../sources/storyshots.js";
 import { absUploads } from "../lib/absupload.js";
 import { burst } from "../lib/motion.js";
@@ -135,8 +141,6 @@ export function Book({ book: initial, surprise: fromDice }) {
   const ps = usePlayerBasics();
   // Audible's narrator and studio, for copies that don't know them (a phone M4B).
   const facts = useAudibleFacts(ident);
-  // Whether the big rating line already shows Audible's stars (then "Source: Audible" adds none).
-  const heroAudible = !!useRatings(ident).audible || (book.source === "au" && book.rating > 0);
   const narrator = book.narrator || facts.narrator;
   const [filesOpen, setFilesOpen] = useState(false);
   const color = useCoverColor(book);
@@ -308,56 +312,25 @@ export function Book({ book: initial, surprise: fromDice }) {
           <h1>{splitTitle(book).main}</h1>
           {splitTitle(book).sub && <p class="book-sub">{splitTitle(book).sub}</p>}
           <HeroFacts book={book} rate={ident} tracks={tracks} />
-          {/* Where the title, cover and description came from — with the details, a tap opens the
-              book there (was "Details from Audible" at the end of About; user, 28 Nov). */}
-          {book.metaSource && (
-            <p class="book-source">
-              Source:{" "}
-              {sourceLink(book.metaSource, { asin: found?.asin || book.asin, title: book.title, author: book.author, market: book.market }) ? (
-                <a onClick={() => openExternal(sourceLink(book.metaSource, { asin: found?.asin || book.asin, title: book.title, author: book.author, market: book.market }))}>{book.metaSource}</a>
-              ) : (
-                book.metaSource
+          <HonourChips book={book} />
+          {/* One line for who wrote it, who reads it and the publisher (owner, 28 Dec: the hero was crowded). */}
+          {(book.author || narrator) && (
+            <p class="bk-people">
+              {book.author && (
+                <span class="bk-who" title="Author">
+                  <Icon name="user" size={13} /> <PeopleLinks names={book.author} role="author" />
+                </span>
               )}
-              {/* Audible's own rating, when the details came from there: "(★ 4.6 · 12k)" — only when the
-                  big rating line above shows Goodreads (it shows Audible's when it has it). */}
-              {(() => {
-                const r = /audible/i.test(book.metaSource) && !heroAudible ? (found?.rating > 0 ? found : null) : null;
-                return r ? ` (★ ${Number(r.rating).toFixed(1)}${r.ratings > 0 ? ` · ${fmtK(r.ratings)}` : ""})` : "";
-              })()}
+              {narrator && (
+                <span class="bk-who" title="Narrator">
+                  <Icon name="mic" size={13} /> <PeopleLinks names={narrator} role="narrator" />
+                </span>
+              )}
+              {book.source !== "pod" && book.source !== "sum" && <Publisher book={book} facts={facts} />}
             </p>
           )}
-          {(book.author || narrator) && (
-            <div class={"book-people" + (book.author && narrator ? "" : " one")}>
-              {book.author && (
-                <div>
-                  <small>By</small>
-                  <PeopleLinks names={book.author} role="author" />
-                </div>
-              )}
-              {book.author && narrator && <i />}
-              {narrator && (
-                <div>
-                  <small>Read by</small>
-                  <PeopleLinks names={narrator} role="narrator" />
-                </div>
-              )}
-            </div>
-          )}
-          {/* Heart / thumbs / Read later: under the title and names, not above the title (owner, 28 Dec). */}
-          {book.source !== "pod" && book.source !== "sum" && <HeroPills book={book} />}
-          <div class="hero-folds">
-            <button class={"hero-fold" + (fold === "about" ? " on" : "")} aria-expanded={fold === "about"} onClick={() => setFold(fold === "about" ? "" : "about")}>
-              About {fold === "about" ? "▴" : "▾"}
-            </button>
-            {book.source !== "pod" && book.source !== "sum" ? <Publisher book={book} facts={facts} /> : <span />}
-            {book.source !== "pod" && book.source !== "sum" ? (
-              <button class={"hero-fold" + (fold === "details" ? " on" : "")} aria-expanded={fold === "details"} onClick={() => setFold(fold === "details" ? "" : "details")}>
-                Details {fold === "details" ? "▴" : "▾"}
-              </button>
-            ) : (
-              <span />
-            )}
-          </div>
+          {/* One row of round buttons: love, like, not for me, read later, About, Details. */}
+          <HeroPills book={book} narrator={narrator} fold={fold} setFold={setFold} />
           <WhereBadges book={book} />
           {!loading &&
             !book.cover &&
@@ -503,13 +476,13 @@ export function Book({ book: initial, surprise: fromDice }) {
         <section class={"src-fold" + (srcOpen ? " open" : "")}>
           <button class="src-fold-head" aria-expanded={srcOpen} onClick={() => setSrcOpen(!srcOpen)}>
             <span>
-              <b>Sources{srcCount ? ` · ${srcCount}` : ""}</b>
-              <small>{!srcCount ? "Looking in your services and addons…" : srcCount === "nothing found" ? "Nothing found in your services and addons" : srcOpen ? "Tap to fold" : "Tap to see them"}</small>
+              <b>All copies</b>
+              <small>{!srcCount ? "" : srcCount === "nothing found" ? "Nothing found in your services and addons" : `${srcCount}${srcOpen ? " · best first" : " · tap to see them"}`}</small>
             </span>
             <i aria-hidden="true">{srcOpen ? "▴" : "▾"}</i>
           </button>
           <div class="src-fold-body" hidden={!srcOpen}>
-            <SourceResults title={srcTitle} author={srcAuthor} book={book} onCounts={setSrcCount} kindExtra={<StoryShotsChip book={book} />} />
+            <SourceResults title={srcTitle} author={srcAuthor} book={book} onCounts={setSrcCount} kindExtra={<StoryShotsChip book={book} compact />} compact />
           </div>
         </section>
       )}
@@ -1092,74 +1065,120 @@ const stars = (r) => {
 /** Where it plays from: the copy's own place, and wherever else you have it (phone, server, cloud). */
 const CATALOG = /^(audible|itunes|apple|gr|goodreads|hc|hardcover|ol|openlibrary|gb|google|discover|sum)$/i;
 function WhereBadges({ book }) {
-  const where = useWhere(book.uid);
   const catalog = book.kind === "discover" || CATALOG.test(String(book.source || ""));
-  if (catalog && !where.length) return null;
+  if (catalog) return null; // where you have it is on the facts line now
   return (
     <div class="book-meta">
       {!catalog && <SourceBadge uid={book.uid} book={book} />}
-      {where.map((w) => (
-        <span class="badge where">{w}</span>
-      ))}
     </div>
   );
 }
 
 /** Under the cover: ♥ (keep it in your library), your thumbs (the verdict further down) and Read later. */
-function HeroPills({ book }) {
+function HeroPills({ book, narrator = "", fold, setFold }) {
   const later = useStore(readLater);
   const on = !!later[book.uid];
   const saved = !!useStore(library)[book.uid];
   const verdict = useStore(myRatings)[rateKey(book)]?.verdict || "";
+  const rated = book.source !== "pod" && book.source !== "sum";
+  const Act = ({ icon, label, active, onClick }) => (
+    <button class={"bk-act" + (active ? " on" : "")} aria-pressed={!!active} onClick={onClick}>
+      <i>{icon}</i>
+      <span>{label}</span>
+    </button>
+  );
   return (
-    <div class="book-pills">
-      <span class="book-pill thumbs">
-        {book.source !== "pod" && (
-          <button
-            class={saved ? "on" : ""}
-            aria-label={saved ? "Remove from your library" : "Save to your library"}
-            onClick={(e) => {
-              if (!saved) burst(e.currentTarget);
-              toggleLibrary(book);
-              toast(saved ? "Removed from your library" : "♥ Saved to your library");
-            }}
-          >
-            {saved ? "❤️" : "♡"}
-          </button>
-        )}
-        {[
-          ["like", "👍", "Liked it"],
+    <div class="bk-acts">
+      {book.source !== "pod" && (
+        <Act
+          icon={saved ? "❤️" : "♡"}
+          label="Love"
+          active={saved}
+          onClick={(e) => {
+            if (!saved) burst(e.currentTarget);
+            toggleLibrary(book);
+            toast(saved ? "Removed from your library" : "♥ Saved to your library");
+          }}
+        />
+      )}
+      {rated &&
+        [
+          ["like", "👍", "Like"],
           ["dislike", "👎", "Not for me"],
         ].map(([k, emoji, label]) => (
-          <button
-            class={verdict === k ? "on" : ""}
-            aria-label={label}
+          <Act
+            key={k}
+            icon={emoji}
+            label={label}
+            active={verdict === k}
             onClick={() => {
               const off = verdict === k;
               rateBook(book, { verdict: off ? "" : k });
               toast(off ? "Rating removed" : k === "like" ? "👍 Liked — more like this" : "👎 Noted — fewer like this");
             }}
-          >
-            {emoji}
-          </button>
+          />
         ))}
-      </span>
-      <button
-        class={"book-pill" + (on ? " on" : "")}
-        onClick={(e) => {
-          if (!on) burst(e.currentTarget);
-          toggleReadLater(book);
-          toast(on ? "Off Read later" : "Added to Read later");
-        }}
-      >
-        {on ? "✓ Read later" : "＋ Read later"}
-      </button>
+      {rated && (
+        <Act
+          icon={on ? "✓" : "＋"}
+          label="Read later"
+          active={on}
+          onClick={(e) => {
+            if (!on) burst(e.currentTarget);
+            toggleReadLater(book);
+            toast(on ? "Off Read later" : "Added to Read later");
+          }}
+        />
+      )}
+      <Act icon="⤴" label="Share" onClick={() => shareBook(narrator && !book.narrator ? { ...book, narrator } : book).then((r) => r === "copied" && toast("Copied — paste it anywhere"))} />
+      <Act icon="≡" label="About" active={fold === "about"} onClick={() => setFold(fold === "about" ? "" : "about")} />
+      {rated && <Act icon="ⓘ" label="Details" active={fold === "details"} onClick={() => setFold(fold === "details" ? "" : "details")} />}
     </div>
   );
 }
 
+// Things on the hero line that take you somewhere (owner, 28 Dec): the length → Discover's books of
+// about that length; "in TorBox" → your TorBox books; "On this phone" → the books stored on it.
+const discoverTab = (setup) => {
+  setup();
+  openSearch(""); // to Discover with its search box empty, so the books show (not old results)
+  if (nav.state().stack.length) nav.tab("discover"); // a book open there: back to Discover itself
+};
+function heroLink(f, book) {
+  if (book.duration > 0 && f === fmtDuration(book.duration)) {
+    const h = book.duration / 3600;
+    const hours = h < 5 ? "0-5" : h < 12 ? "5-12" : "12-";
+    return () =>
+      discoverTab(() => {
+        moodPick.set((x) => ({ ...x, hours }));
+        discTab.set("moods");
+      });
+  }
+  const m = /^in (.+)$/.exec(String(f));
+  if (!m) return null;
+  const places = m[1].split(", ");
+  const tb = places.find((x) => /torbox/i.test(x));
+  const rd = places.find((x) => /real-debrid/i.test(x));
+  if (tb) return () => nav.push("shelf", { title: tb, subtitle: "Ready in your account", load: torboxLibrary, kind: book.kind === "text" ? "text" : "" });
+  if (rd) return () => nav.push("shelf", { title: rd, subtitle: "Ready in your account", load: realdebridLibrary, kind: book.kind === "text" ? "text" : "" });
+  if (places.includes("On this phone"))
+    return () => {
+      libView.set((v) => ({ ...v, tab: book.kind === "text" ? "text" : "audio", where: "phone", open: true }));
+      nav.tab("library");
+      window.scrollTo(0, 0);
+    };
+  return null;
+}
+/** A genre tag → that category's page (Discover's own when it has one). */
+function openGenre(name) {
+  const g = GENRES.find((x) => x.match.test(name)) || { name, au: name, match: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") };
+  nav.push("browse", { genre: g });
+}
+
 function HeroFacts({ book, rate = book, tracks }) {
   const { goodreads, audible } = useRatings(rate);
+  // Where you have it (phone, TorBox…) ends this line (owner, 28 Dec: it took a row of its own).
+  const where = useWhere(book.uid);
   // When the lookups don't answer (busy, offline): the book's own catalogue stars (Audible results carry them).
   const own = !goodreads && !audible && book.rating > 0 ? { rating: Number(book.rating), count: Number(book.ratings) || 0 } : null;
   const kind = book.source === "pod" ? "Podcast" : book.kind === "text" ? "Ebook" : "Audiobook";
@@ -1169,6 +1188,7 @@ function HeroFacts({ book, rate = book, tracks }) {
     tracks.length > 1 && `${tracks.length} parts`,
     book.series && String(book.series).slice(0, 40),
     book.year,
+    where.length > 0 && `in ${where.join(", ")}`,
   ].filter(Boolean);
   const genres = (book.genres || book.subjects || []).map((g) => (typeof g === "string" ? g : g?.name)).filter(Boolean).slice(0, 3);
   // The main rating big, with stars; Goodreads under it.
@@ -1177,13 +1197,37 @@ function HeroFacts({ book, rate = book, tracks }) {
   const big = main || second;
   return (
     <>
-      <p class="book-facts">{facts.join(" · ")}</p>
-      {genres.length > 0 && <p class="book-genres">{genres.join(" · ")}</p>}
+      <p class="book-facts">
+        {facts.map((f, i) => (
+          <>
+            {i > 0 && " · "}
+            {heroLink(f, book) ? (
+              <button class="bk-link" onClick={heroLink(f, book)}>
+                {f}
+              </button>
+            ) : (
+              f
+            )}
+          </>
+        ))}
+      </p>
+      {genres.length > 0 && (
+        <p class="book-genres">
+          {genres.map((g, i) => (
+            <>
+              {i > 0 && " · "}
+              <button class="bk-link" onClick={() => openGenre(g)}>
+                {g}
+              </button>
+            </>
+          ))}
+        </p>
+      )}
       {big && (
         <button class="book-bigrate" onClick={() => big.url && openExternal(big.url)}>
           <b>{big.rating.toFixed(1)}</b> <span class="stars">{stars(big.rating)}</span>
           {big.count > 0 && <em>{fmtK(big.count)} ratings</em>}
-          {!main && <small> on Goodreads</small>}
+          {(!main || main === audible || book.metaSource) && <small> on {!main ? "Goodreads" : main === audible ? "Audible" : book.metaSource}</small>}
         </button>
       )}
       {main && second && (

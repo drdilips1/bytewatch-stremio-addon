@@ -17,6 +17,7 @@ import * as localSrc from './local.js';
 import * as usenetSrc from './usenet.js';
 import * as hc from './hardcover.js';
 import * as gr from './goodreads.js';
+import * as topSrc from './toplist.js';
 import * as lb from './libby.js';
 import * as pods from './podcasts.js';
 import * as ttsb from './ttsbooks.js';
@@ -65,6 +66,7 @@ export const SOURCES = {
   pod: { name: 'Podcasts', short: 'Podcast', hue: 280, kind: 'Listen', blurb: 'Podcast episodes', impl: pods, hidden: true },
   tts: { name: 'Voice narration', short: 'Free voice', hue: 300, kind: 'Listen', blurb: 'Ebooks read aloud by a free voice', impl: ttsb, hidden: true },
   hi: { name: 'हिंदी (Hindi)', short: 'Hindi', hue: 25, kind: 'Listings', blurb: 'Hindi section: Audible India listings and free Hindi audio — few playable sources, so off by default', impl: audible },
+  top: { name: 'Top lists', short: 'Top lists', hue: 40, kind: 'Discover', blurb: 'Famous book lists and prize winners', impl: topSrc, hidden: true, free: true },
   gr: { name: 'Goodreads', short: 'Goodreads', hue: 35, kind: 'Shelves', blurb: 'Shelves imported from your Goodreads export', impl: gr },
 };
 
@@ -77,7 +79,7 @@ const DEFAULT_ORDER = ['loc', 'abs', 'tb', 'rd', 'ad', 'pm', 'dl', 'lb', 'hc', '
 /** Source keys in the user's chosen order (Settings → Sources). */
 export function sourceOrder() {
   const saved = (settings.get().sourceOrder || []).filter((k) => SOURCES[k] && !SOURCES[k].hidden);
-  const rest = DEFAULT_ORDER.filter((k) => !saved.includes(k) && !SOURCES[k]?.hidden);
+  const rest = DEFAULT_ORDER.filter((k) => !saved.includes(k) && SOURCES[k] && !SOURCES[k].hidden);
   // Keep newly added sources near their default neighbours.
   for (const k of rest) {
     const i = DEFAULT_ORDER.indexOf(k);
@@ -113,6 +115,8 @@ function notePart0(d) {
 
 // Books made of files (phone folders, TorBox / Real-Debrid, a pasted link): their parts checked.
 const PART_SOURCES = new Set(['loc', 'tb', 'rd', 'url']);
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
 export async function getDetails(book, opts = {}) {
   let d = await getDetailsRaw(book, opts);
   try {
@@ -144,7 +148,9 @@ async function getDetailsRaw(book, { fast = false } = {}) {
   let d;
   let meta;
   try {
-    [d, meta] = await Promise.all([src.impl.details(book), !wantsMeta(book) ? null : fast ? metaNow(book) : lookup(book).catch(() => null)]);
+    // Details for opening / playing: asked first (urgent), and never waited for longer than 2.5 s —
+    // the book opens with what's known and the cover fills in later (owner, 29 Dec: 2-minute starts).
+    [d, meta] = await Promise.all([src.impl.details(book), !wantsMeta(book) ? null : fast ? metaNow(book) : Promise.race([lookup(book, { urgent: true }).catch(() => null), delay(2500).then(() => metaNow(book))])]);
   } catch (e) {
     // Offline but downloaded: play from the phone anyway.
     if (isDownloaded(book.uid)) return applyLocal({ ...book, tracks: [] });

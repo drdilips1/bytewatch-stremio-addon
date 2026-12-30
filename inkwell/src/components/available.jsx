@@ -1,3 +1,4 @@
+import { fmtDuration } from '../lib/format.js';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Icon } from './icons.jsx';
 import { toast } from './common.jsx';
@@ -5,10 +6,14 @@ import { useStore, progress } from '../lib/store.js';
 import { lastOfWork, copyFor } from '../lib/lastplayed.js';
 import { nav } from '../lib/nav.js';
 import * as player from '../lib/player.js';
+import { useFreeHits, freeSite } from './free-streams.jsx';
 import { getDetails, findOwned, localSrc, absSrc } from '../sources/index.js';
 import * as qb from '../sources/qbit.js';
 import { downloads } from '../lib/downloads.js';
-import { savedEbooks, cloudReaderBook, badEbooks, isBadEbook } from '../lib/epub.js';
+import { savedEbooks, cloudReaderBook, badEbooks, isBadEbook, isCloudEbook, loadCloudEbook } from '../lib/epub.js';
+import { preload } from '../lib/reader-preload.js';
+import { onDownloadProgress } from '../lib/http.js';
+import { gb } from '../sources/index.js';
 import { mainTitle, matches, otherBook } from '../lib/match.js';
 import { useQuickSources, quickPlay, readerBookFor } from './source-results.jsx';
 import { wait } from '../lib/waitlist.js';
@@ -87,6 +92,7 @@ export function Available({ book, editions }) {
   const kept = useStore(savedEbooks);
   const bad = useStore(badEbooks);
   const quick = useQuickSources(book.uid);
+  const freeHits = useFreeHits(book.title, book.author);
   const [owned, setOwned] = useState(null);
   const [onAbs, setOnAbs] = useState(null);
   const [busy, setBusy] = useState('');
@@ -162,8 +168,29 @@ export function Available({ book, editions }) {
 
   const run = async (c) => {
     const a = c.act;
-    if (a.kind === 'read') return nav.push('reader', { book: a.book });
+    if (a.kind === 'read') {
+      // Already on the phone (or a summary): open at once. Otherwise fetch it here, the ring showing how far.
+      if (/on this phone|saved on phone|in this folder/.test(c.sub || '') && !isCloudEbook(a.book)) return nav.push('reader', { book: a.book });
+      if (/^(sum|ss)$/.test(a.book.source || '')) return nav.push('reader', { book: a.book });
+      setBusy(c.key);
+      setDl({ got: 0, total: 0 });
+      const off = onDownloadProgress((x) => !x.done && setDl({ got: x.got, total: x.total }));
+      try {
+        await preload(a.book, (b) => (isCloudEbook(b) ? loadCloudEbook(b) : gb.loadText(b)));
+      } catch {
+        // The reader tries again, or finds another copy, and says what went wrong.
+      } finally {
+        off();
+        setBusy('');
+        setDl(null);
+      }
+      return nav.push('reader', { book: a.book });
+    }
     if (a.kind === 'open') return nav.push('book', { book: a.book });
+    if (a.kind === 'free') {
+      toast('Getting its parts…');
+      return player.openAndPlay(a.h, getDetails).catch((e) => toast(e.message));
+    }
     setBusy(c.key);
     try {
       if (a.kind === 'quick') await quickPlay(a.r, a.via, book, (text) => toast(text));
@@ -204,8 +231,7 @@ export function Available({ book, editions }) {
   const lastUid = last && last.uid !== book.uid ? copyFor(chips.map((c) => c.act?.book?.uid), last.uid) : null;
   const copiesOn = useStore(copiesShown) === book.uid;
   const ordered = lastUid ? [...chips.filter((c) => c.act?.book?.uid === lastUid), ...chips.filter((c) => c.act?.book?.uid !== lastUid)] : chips;
-  const shown = copiesOn ? ordered.filter((c) => c.act.kind !== 'listen') : ordered;
-  const searching = book.kind === 'discover' && (!editions || editions.pending || quick?.pending); // copies found so far show beside it
+  let shown = copiesOn ? ordered.filter((c) => c.act.kind !== 'listen') : ordered;
   // Audiobook + ebook together: a way to listen and an ebook to read were both found — one tap
   // plays the audiobook and links the ebook to it, so Read along and Follow the audio just work.
   // The ebook is checked first (downloaded, then its title / author / details compared): the row
@@ -267,8 +293,10 @@ export function Available({ book, editions }) {
         if (e?.mismatch) ebookLinks.set((all) => Object.fromEntries(Object.entries(all).filter(([uid, x]) => !(uids.includes(uid) && x?.uid === eb.uid))));
         toast(`${e?.mismatch ? e.message : `The ebook didn't download (${failed(e, 'get both: ebook', eb.source, book)})`} — in the player, Text → Change picks another`);
       });
-    if (!lastPlace) return run(bundle.hear);
-    setBusy(bundle.hear.key);
+    // The copy the card offers (its place switch), else the first way to listen.
+    const hear = best && best.act.kind !== 'read' ? best : bundle.hear;
+    if (!lastPlace) return run(hear);
+    setBusy(hear.key);
     try {
       const d = await getDetails(lastPlace.book);
       nav.openOverlay('player');
@@ -279,10 +307,35 @@ export function Available({ book, editions }) {
       setBusy('');
     }
   };
-  if (!shown.length && !searching) return null;
+  // Ready for you (owner, 28 Dec — sample 1): one card. Started → the copy you played last (Resume).
+  // Otherwise the best ready copy: on this phone, then your server / cloud / addon, then one a service
+  // plays at once, then one it fetches first. A switch picks another place; Read beside Play.
+  const [dl, setDl] = useState(null); // the Read tile's download: { got, total }
+  // Free copies (LibriVox, Parable…) the Free to stream list found play from here too (owner, 28 Dec:
+  // a book with only a free copy and ebooks had no Play).
+  const freeChips = book.kind === 'text' || book.source === 'pod' ? [] : (freeHits || []).slice(0, 2).map((h) => ({ key: 'free:' + (h.uid || h.link || h.title), icon: 'play', label: 'Play free', sub: freeSite(h), act: { kind: 'free', h } }));
+  if (freeChips.length) shown = [...shown, ...freeChips];
+  const rank = (c) => (lastUid && c.act?.book?.uid === lastUid ? 0 : c.act.kind === 'listen' ? (/on this phone|downloaded/.test(c.sub) ? 1 : 2) : c.act.kind === 'quick' ? 3 : c.act.kind === 'free' ? 3.5 : c.act.kind === 'fetch' ? 4 : 9);
+  const hearable = shown.filter((c) => rank(c) < 9).sort((a, b) => rank(a) - rank(b));
+  // Simple card (owner, 28 Dec): the best copy is picked; another one is in All copies below.
+  const best = hearable[0] || null;
+  const resume = best && rank(best) === 0 && lastPlace;
+  // The ebook checked to be this book (already downloaded by that check) is the one Read opens.
+  const readTile = best ? (bundle && !bundle.checking && bundle.text.key ? bundle.text : null) || shown.find((c) => c.act.kind === 'read') : null;
+  // Get both, merged into Play (owner, 28 Dec): once the ebook is checked, one tap plays and links it.
+  const both = !!(bundle && !bundle.checking && best && best.act.kind !== 'read');
+  const total = book.duration > 0 ? book.duration : 0;
+  const left = resume && total && lastPlace.global > 0 ? Math.max(0, total - lastPlace.global) : 0;
+  const listenSub = resume
+    ? left > 60 ? `${fmtDuration(left)} left` : 'Where you left off'
+    : best?.act.kind === 'fetch'
+      ? `Ready in a few min · ${best.sub.split(' · ')[0]}`
+      : ['Plays now', total ? fmtDuration(total) : ''].filter(Boolean).join(' · ');
+  // Still looking and nothing found yet: nothing shown — it searches in the background (owner, 28 Dec).
+  if (!shown.length) return null;
   return (
     <div class="available">
-      {bundle && (
+      {bundle && !best && (
         <button class="avail-bundle" disabled={!!busy || bundle.checking} onClick={getBoth}>
           <span class="ab-icons">
             <Icon name="headphones" size={16} />
@@ -299,9 +352,43 @@ export function Available({ book, editions }) {
           <span class="ab-go">{busy === bundle.hear.key || bundle.checking ? <span class="spinner small" /> : 'Get both'}</span>
         </button>
       )}
-      <span class="available-label">Available</span>
-      <div class="available-row">
-        {shown.map((c) => (
+      {best && (
+        <div class="rfy">
+          <div class="rfy-main">
+            <button class="rfy-listen" disabled={!!busy} onClick={() => (both ? getBoth() : run(best))}>
+              <i>{busy === best.key ? <span class="spinner small" /> : best.act.kind === 'read' ? '📖' : '▶'}</i>
+              <span>
+                <b>{resume ? (best.act.kind === 'read' ? 'Continue reading' : 'Continue listening') : 'Listen'}</b>
+                <small>{listenSub}</small>
+              </span>
+            </button>
+            {readTile && (
+              <button class="rfy-read2" disabled={!!busy} onClick={() => run(readTile)}>
+                {busy === readTile.key && dl ? (
+                  <>
+                    <Ring got={dl.got} total={dl.total} />
+                    <span>
+                      <b>{dl.total ? `${Math.round((dl.got / dl.total) * 100)}%` : `${(dl.got / 1048576).toFixed(1)} MB`}</b>
+                      <small>Opens when ready</small>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <i>📖</i>
+                    <span>
+                      <b>Read</b>
+                      <small>{resume ? 'From where you are' : (readTile.label.replace(/^Read\s*/, '') || 'Ebook')}</small>
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {!best && <span class="available-label">Available</span>}
+      <div class="available-row" hidden={!!best}>
+        {(best ? [] : shown).map((c) => (
           <button class={'avail-chip ' + c.act.kind + (c.act.kind === 'listen' || c.act.kind === 'quick' ? ' ready' : '') + (lastUid && c.act?.book?.uid === lastUid ? ' last' : '')} disabled={!!busy} onClick={() => run(c)}>
             {lastUid && c.act?.book?.uid === lastUid && <span class="avail-last">Last played</span>}
             {busy === c.key ? <span class="spinner small" /> : <Icon name={c.icon} size={16} />}
@@ -315,16 +402,19 @@ export function Available({ book, editions }) {
             </span>
           </button>
         ))}
-        {searching && (
-          <span class="avail-chip looking">
-            <span class="spinner small" />
-            <span>
-              <b>Looking…</b>
-              <small>your services & sources</small>
-            </span>
-          </span>
-        )}
       </div>
     </div>
+  );
+}
+
+/** How far an ebook's download has got, as a ring (spinning when the size isn't known). */
+function Ring({ got, total }) {
+  const pct = total ? Math.min(1, got / total) : 0;
+  const c = 2 * Math.PI * 15;
+  return (
+    <svg class={'rfy-ring' + (total ? '' : ' spin')} viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+      <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="3" />
+      <circle cx="18" cy="18" r="15" fill="none" stroke="#c9a76a" stroke-width="3" stroke-linecap="round" stroke-dasharray={c} stroke-dashoffset={total ? c * (1 - pct) : c * 0.7} transform="rotate(-90 18 18)" />
+    </svg>
   );
 }

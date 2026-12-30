@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { onDownloadProgress } from '../lib/http.js';
 import { Icon } from '../components/icons.jsx';
 import { gb } from '../sources/index.js';
+import { takePreloaded } from '../lib/reader-preload.js';
 import { loadSummary } from '../sources/summaries.js';
 import { loadStoryShots } from '../sources/storyshots.js';
 import { isCloudEbook, loadCloudEbook, fillImages, cachedBytes } from '../lib/epub.js';
@@ -421,7 +422,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     let alive = true;
     const load = (b) => (b.source === 'sum' ? loadSummary(b) : b.source === 'ss' ? loadStoryShots(b) : isCloudEbook(b) ? loadCloudEbook(b) : gb.loadText(b));
     setOpening('');
-    load(book)
+    (takePreloaded(book.uid) || load(book))
       .then((d) => {
         if (!alive) return;
         // Opened, but nothing to read (images only, an empty file): say so — never a blank page.
