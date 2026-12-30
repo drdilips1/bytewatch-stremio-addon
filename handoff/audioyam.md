@@ -1256,6 +1256,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      7 cards (Try the new look first; Faster and steadier dropped by owner; Free to stream all 7 sites kept, owner).
      Reddit posts (r/Audiohubapp + r/TorBoxApp update post, tag link) given to the owner. Next releases: work on
      release-next; refresh Journal with scripts/gen-journal.py.
+     iPhone: ios-26 (AltStore, full, from main 6da45c1) published 30 Dec — install step hung ~15 min on the runner, then OK.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
