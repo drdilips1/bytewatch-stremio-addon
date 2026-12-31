@@ -1270,6 +1270,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      edge zones scrolled when you tapped a line's start); tapMenu keeps share (shareAt via caretRangeFromPoint) so
      "Audiobook from here" starts at the tapped line; always shown — with no known copy FollowAudio.findAndPlay uses
      findOwnedQuick/findOwned (abs, TorBox, RD) then playBook + audioTimeFor. TTS item renamed "Read aloud from this paragraph".
+113. 31 Dec — release-next 03446a0, work bbefe33, preview #157 (also carries 111, 112): audiobook transcripts —
+     audiobookshelf.js transcriptOf(li): a .vtt/.srt in libraryFiles → book.transcript {url: /api/items/:id/file/:ino, global}
+     → existing followPublished; transcript-view uses globalTime/seekGlobal when t.global ("Transcript from your library").
+     Reader: Alignment row (readerAlign justify/left/center; readerJustify kept in step) + Custom theme (readerFg/readerBg,
+     custom-light, panel pills in r-fg/r-bg). Still not done from the AudioBooth list: EPUB3 media overlays, Chromecast.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
