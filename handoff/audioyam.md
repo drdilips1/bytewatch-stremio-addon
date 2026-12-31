@@ -1309,6 +1309,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      + (release-next f516dd7, work 7129781) VideoActivity: Fit/Zoom/Stretch pill (prefs 'video'/'fit'), ← back, double tap
        left/right ±10 s (middle pause/play) with a brief hint; rewind/ffwd + subtitle buttons forced on. Order: gb>=10
        (behaviorHints.videoSize or "x GB" text) after all smaller ready copies; never 'top'. Not compiled locally.
+     + (release-next 40cae9f, work 67985bc) Owner: "can't see it… hit and miss" (HP Philosopher's Stone, Journal). Section moved
+       above where-to-get, no `settled` wait. Wikidata in TWO queries (book+P179 series, then VALUES films) — one joined
+       query timed out (60 s) even with hint:optimizer None. Series-based items kept only as TV series when the book has
+       direct ones (no HP fan films); P136/P279* Q185529 drops adult parodies. Fallback: Cinemeta search, exact sameTitle
+       + author surname in writer/description. Cache key v2; empty kept 3 days. Live: HP, GoT, Shōgun, Normal People,
+       Killing Floor→Reacher, Dune, Fellowship OK; Sapiens correctly none.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
