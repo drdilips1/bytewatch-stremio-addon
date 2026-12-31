@@ -1389,7 +1389,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      brightness(.62) sepia(.2) at opacity 1; .fp-full .fp-top .badge dark pill. (Both branches' styles.css end.)
 127. 1 Jan — "cover takes long on the book page (Audiohub instant)". Book.jsx (both): coverBook = book.cover ? book :
      {...book, cover: initial.cover || found?.cover} for Cover/BgImage/Glow; useCoverColor(book.cover ? book : initial).
-     Browser: a cached card cover showed in 0.1 s; the gap was cloud copies without own cover until getDetails. Built in #181? no — pending.
+     Browser: a cached card cover showed in 0.1 s; the gap was cloud copies without own cover until getDetails.
+     + "sources/results wait for the cover": Book.jsx settled = !loading || slow(6 s) || soon(1.5 s) || kind discover
+       (sources, related rows). Not built yet.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
