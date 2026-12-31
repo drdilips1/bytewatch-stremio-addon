@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel # Apple-chip Macs were too busy (31 Dec: two runs never got a machine)
     defaults:
       run:
         working-directory: inkwell

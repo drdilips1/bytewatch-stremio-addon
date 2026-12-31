@@ -13780,3 +13780,17 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; z-index:
 .custom-colors input[type='color'] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: none; }
 .reader.theme-custom .reader-panel .pill.active,
 .reader.theme-custom .reader-panel .pill.active svg { background: var(--r-fg); color: var(--r-bg); border-color: transparent; }
+
+/* The top strip inside the app (Audiohub+, owner 31 Dec: the app name and date on Home were faded
+   under it). The app is its own layer (isolation, for the cover-colour glow), so a strip on the body
+   covered everything in it — Home's name and date, back buttons. Drawn in the app instead, it sits
+   under the top bar and overlays as meant, and the glow still shows. */
+body::before { display: none !important; }
+.app::before { content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 9; height: calc(var(--safe-top) + 56px); pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 82%, transparent) 0, color-mix(in srgb, var(--bg) 72%, transparent) var(--safe-top), color-mix(in srgb, var(--bg) 40%, transparent) calc(var(--safe-top) + 30px), transparent 100%);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(#000 0, #000 calc(var(--safe-top) + 14px), transparent 100%); mask-image: linear-gradient(#000 0, #000 calc(var(--safe-top) + 14px), transparent 100%); }
+/* Home over the banner: the name as AudioYam shows its own — serif, white, a full stop, no icon (owner, 31 Dec). */
+:root .jr-home.hero-first:has(.jr-hero) .home-brand { font: 600 20px/1 var(--jr-serif, 'Fraunces Variable', Georgia, serif) !important; letter-spacing: -0.01em; color: #fff !important; gap: 0; }
+:root .jr-home.hero-first:has(.jr-hero) .home-brand .icon { display: none; }
+:root .jr-home.hero-first:has(.jr-hero) .home-brand::after { content: '.'; }
