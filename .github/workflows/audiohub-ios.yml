@@ -42,6 +42,13 @@ jobs:
         working-directory: inkwell
     steps:
       - uses: actions/checkout@v4
+      # Apple takes uploads only from Xcode 26 or later (31 Dec: "built with the iOS 18.5 SDK" refused):
+      # the newest Xcode on the Mac, not its default.
+      - name: Newest Xcode
+        working-directory: .
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          echo "Using $X"; sudo xcode-select -s "$X/Contents/Developer"; xcodebuild -version
       - uses: actions/setup-node@v4
         with:
           node-version: 22
