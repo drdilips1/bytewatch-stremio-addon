@@ -1353,6 +1353,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        ends" within a book, TV sync, Trakt/Simkl (needs owner's account).
      - Fix: FromBook ▶ Listen said "no copy" with TorBox instant available (findOwnedQuick = account files only). listenTo
        now = voicecmd playScene(preset {moment:false, anySource:true}) → findCopies then fromSources (instant first).
+119. 31 Dec — SHARP COVERS: Audible product_images['500'] is a different, smaller image than ['1024']. catalogs.js fromAudible
+     keeps coverHi = img['1024'] (ROW_KEEP too); common.jsx Cover `hq` prop (book page .book-cover, both looks) →
+     coverHi (unless chosen) || hiResCover(square || cardCover). Home banners (classic heroCover, journal JrSlide art) →
+     coverHi first. Cards unchanged (400/500 px). squareCover lookup (meta.js) still 500 for Audible hits.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
