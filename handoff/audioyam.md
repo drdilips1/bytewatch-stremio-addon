@@ -1344,6 +1344,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        FromBook (onBookPage flag from OnScreen → close + scroll top; else nav.push book), OtherVersions (adaptations
        cache → filmMeta, tap → details with back), trailer tile (img.youtube.com hqdefault). Hold an episode → WatchSheet
        with back to the details.
+     - Addendum 4 (release-next 9696be4, work 8589240), owner's "book-to-screen" pitch, all 5: film-rooms FilmContinueLine
+       (classic Home.jsx Continue card, after ComeBackCard slim) + FilmContinueCards (journal-home JrContinue row), lazy via
+       film-lazy. on-screen FromBook: narrator/length/% + listenTo() (place → b itself if kind audio → library → findOwnedQuick
+       server/cloud → else book page; no free-site fallback: free-streams.jsx differs per branch). onscreen.js filmSource(imdb)
+       → store 'filmSources' + seriesLine(). BothBars (bookPlace via sameWork; film pos/dur or episodes done). Episodes:
+       summaries past reached+1 blurred (.os-blur, tap shows). Not done (no free data): Rotten Tomatoes, "where the movie
+       ends" within a book, TV sync, Trakt/Simkl (needs owner's account).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
