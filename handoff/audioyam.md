@@ -1285,6 +1285,22 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      (Owner's screenshot was Audiohub+; only AudioYam changed.)
      + Free to stream as the last fallback (release-next 9cbbe6d, work 9b04800): free-streams.jsx searchFree(title, author)
      shared with FreeStreams (same cache), started alongside findOwnedQuick; !STORE only (store build checked: no free sites).
+117. 31 Dec — ON SCREEN: a book's films/series played in the app (release-next 51ae071 + 61d2788, work 9d609d5).
+     Owner: "can AudioYam link a book page to movie, so it can play inside our app" → option A (native player), "Use my Dipash add-on".
+     - lib/onscreen.js: Wikidata SPARQL (book label en|mul + author surname in en|mul label — many names are only "mul" now;
+       P144 based on + P345 IMDb, no video games, GROUP BY imdb) → kept 30 days in store 'onScreen'; Cinemeta meta (tries the
+       other type too; found:false = hidden). Streams: every add-on whose manifest has resource 'stream' + type movie/series
+       (Dipash has NO built-in add-on: owner pastes his Torrentio/Comet link in Settings → Add-ons). Ready first, 1080p>4K>720p;
+       Comet "sync library" action skipped (Dipash's ACTION regex). infoHash → debrid downloadLinks, biggest video file.
+     - components/on-screen.jsx (journal copy generated): "On screen · Watch the adaptations" posters (▶ = best ready copy
+       auto-starts), Watch sheet; series → seasons → episodes → copies, "‹ Episodes". Place saved in 'filmPlaces' from the
+       native 'closed' event; resumes −5 s; >95% = done.
+     - Book.jsx (both): loaded with import.meta.env.VITE_EDITION !== "store" (a plain STORE check let the store build bundle
+       free-site code — checked: store build has no film code and no free sites). Shown only on Android (canWatch).
+     - Android: InkwellVideoPlugin + VideoActivity (Media3 PlayerView, sideways, immersive, ±10 s, subtitles/audio track
+       buttons, add-on subtitles + proxyHeaders), media3-ui + media3-exoplayer-hls added. Not compiled locally (no SDK) — CI.
+     - addons.js (both): film/TV-only add-ons kept out of Home catalog rows and book search.
+     - Browser-tested both looks with a mocked add-on (CapacitorHttp does Wikidata/Cinemeta on device; the browser needs CORS).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
