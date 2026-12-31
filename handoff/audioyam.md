@@ -1394,6 +1394,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        (sources, related rows). Not built yet.
 128. 1 Jan — result boxes faint over the glow: styles.css (work) .screen.book .src-list/.cp-grp rgba(255,255,255,.9)
      (dark rgba(18,16,24,.9)), --muted = text 74 % inside results, cp-head var(--text). Not built yet.
+129. 1 Jan — "text faded throughout": both styles.css end :root { --muted: color-mix(text 74 %, bg) !important }
+     (Ivory muted was #857a6a ≈ 4:1). Not built yet (127–129 pending).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
