@@ -1365,6 +1365,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      html[data-jr-follow]. styles.css (work) block maps the Journal golds (#9a7a45/#d9bf8c/#c9a76a, jr-btn.primary,
      jr-date, Best tag, rfy, bars) to var(--accent); banner eyebrow a light accent tint. Picking a theme in Settings does
      NOT set it yet (only the dice).
+121. 31 Dec — PLAYER FULL COVER (sample A) + FLOWING GLOW like Dipash (Ambient.kt). store playerArt 'full'|'framed'
+     (Settings → Player background chips). player-ui FullPlayer: full && !night → .fp-hero (cover edge to edge, masked fade,
+     top bar over it); PlayerBackground 'cover' → .fp-flow <Glow>. lib/color.js coverGlow → {a,b}; components/glow.jsx
+     useCoverGlow + Glow (3 radial pools, transform keyframes 24–36 s × 5 alternate ≈ 2 min then still; reduced-motion none).
+     Book.jsx (both) <Glow class="page-glow"> fixed behind; visible on the Journal book page (classic hero is opaque).
+     Paper & Ink player hides .fp-bg — overridden for .fp-flow. "App colours brighter": samples pending.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
