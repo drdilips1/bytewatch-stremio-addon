@@ -1335,6 +1335,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        Poster ▶, Watch (films), episodes, Watchroom rows → quickPlay; hold Watch/episode → WatchSheet (sources, no auto-play).
        FilmDetails full screen (.os-full) + back; "Plot unknown" hidden. BooksBehindFilms moved from Discover.jsx into
        discover-tabs.jsx Lists view; discTab reset to 'you' at app start.
+     - Addendum 2 (release-next 8339113 + next, work a2f960f + next): BooksBehindFilms at the BOTTOM of Lists. shelves.js
+       serverBooks(12 s) caps absSrc.all() — an unreachable server left "Because you enjoyed" / "Hidden gems you own" grey
+       forever (ownedTitles + hiddenGems). Journal: body:has(.screen.book)::before hidden (29 Dec frosted strip made a pale
+       band over the full-width cover).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
