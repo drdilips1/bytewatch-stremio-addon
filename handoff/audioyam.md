@@ -1351,6 +1351,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        → store 'filmSources' + seriesLine(). BothBars (bookPlace via sameWork; film pos/dur or episodes done). Episodes:
        summaries past reached+1 blurred (.os-blur, tap shows). Not done (no free data): Rotten Tomatoes, "where the movie
        ends" within a book, TV sync, Trakt/Simkl (needs owner's account).
+     - Fix: FromBook ▶ Listen said "no copy" with TorBox instant available (findOwnedQuick = account files only). listenTo
+       now = voicecmd playScene(preset {moment:false, anySource:true}) → findCopies then fromSources (instant first).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
