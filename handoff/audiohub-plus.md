@@ -723,3 +723,11 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
 ## 29 Dec — slow Play fix in shared inkwell/src (from the AudioYam window, owner's go-ahead)
 - Cause: getDetails (non-fast: Ready card, copies, quick play) awaited the meta lookup(), queued in meta.js schedule (3 at a time) behind every tile cover lookup. Now lookup(book, {urgent}) skips the queue and getDetails waits 2.5 s at most (then metaNow). Also reaches Hearth / Duet / Audibrisk on their next builds.
 - Built: Android 1.0.294 (OK). iPhone run 163: SideStore .ipa OK; TestFlight step failed as in 160–162 ("No Account for Team", no provisioning profiles for app.inkwell.books) — Apple signing secrets/team need fixing, not code.
+
+## 31 Dec — iPhone TestFlight from GitHub works (build 1.0.6168)
+- Codemagic now refuses builds ("BILLING_NOT_ENABLED"); iPhone goes through `audiohub-ios.yml` with
+  `inputs[destination]=testflight` (Android 1.0.296 built the same day).
+- Fixes that made it work: secrets trimmed (APPLE_TEAM_ID had a line break), builds numbered 6000+run
+  (after Codemagic's 5002), `macos-15-intel` runner (Apple-chip Macs never got a machine), newest Xcode
+  selected (Apple needs Xcode 26), archive unsigned + Apple cloud signing at export (Xcode 26 wanted a
+  new development certificate per Mac). Quote widget included.
