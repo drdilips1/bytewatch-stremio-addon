@@ -731,3 +731,10 @@ Checks: vite build OK, eslint clean, all 449 tests pass. Java not compiled here 
   (after Codemagic's 5002), `macos-15-intel` runner (Apple-chip Macs never got a machine), newest Xcode
   selected (Apple needs Xcode 26), archive unsigned + Apple cloud signing at export (Xcode 26 wanted a
   new development certificate per Mac). Quote widget included.
+
+## 31 Dec — from AudioYam (owner: "give the pending work to Audiohub too"; shared inkwell/src, said beforehand)
+- Already ported by the other window: quick picks (b9e5d6d), reader taps / alignment / colours / transcripts (bbe6700).
+- Now: journal-gallery Frame fills only covers ≤2% taller (≤6% wider) than 2:3 — taller ones whole, no top/bottom cut
+  (The Quiet American); img.h/.v edge fade 9% → 3%. Banner LISTEN (journal-home listenTo): opens the book page and
+  plays the book / last-played copy / library copy / findOwnedQuick (abs, cloud) / Free to stream (free-streams
+  searchFree, shared cache with FreeStreams); banner tap = page only. Not built.
