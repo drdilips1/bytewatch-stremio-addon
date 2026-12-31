@@ -1257,6 +1257,12 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      Reddit posts (r/Audiohubapp + r/TorBoxApp update post, tag link) given to the owner. Next releases: work on
      release-next; refresh Journal with scripts/gen-journal.py.
      iPhone: ios-26 (AltStore, full, from main 6da45c1) published 30 Dec — install step hung ~15 min on the runner, then OK.
+110. 31 Dec (after AudioBooth's notes) — release-next c46e9ed + work f674f2c, preview #156: sleep timer — Play within
+     2 min of it pausing restarts it, pause during the fade extends it (player.js sleepAgain, setting sleepResume),
+     native InkwellPlayer.sleepNote (channel "sleep"); SeriesCard "Queue the rest" (addUpNext from next unfinished);
+     reader selection "▶ Play from here" (iw-listen-here {para, share}, audioTimeFor share); lib/words.js splitWords
+     (Intl.Segmenter for CJK/Thai) in booktext wordIndex/locate + joinWords in transcript/scenefind; tests/words.test.js.
+     Journal regen from work matches release-next exactly. Not done: transcripts .vtt/.srt, EPUB3 overlays, Chromecast.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
