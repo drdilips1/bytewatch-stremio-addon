@@ -1266,6 +1266,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 111. 31 Dec — Reader: leaving while an ebook downloads (release-next 285ad30, work 8c1b9ff). The download already carried on
      and was kept (loadCloudEbook → keepBytes); now the Reader's cleanup adds a tappable toast "… is ready to read · Open"
      (common.jsx toast(text, ms, onTap), .toast.tap) and DownloadBar says "You can go back…". Not built yet.
+112. 31 Dec — Reader taps (release-next 1fd92fa, work 51884bd): in scroll mode a tap on a paragraph never turns the page (the 22%
+     edge zones scrolled when you tapped a line's start); tapMenu keeps share (shareAt via caretRangeFromPoint) so
+     "Audiobook from here" starts at the tapped line; always shown — with no known copy FollowAudio.findAndPlay uses
+     findOwnedQuick/findOwned (abs, TorBox, RD) then playBook + audioTimeFor. TTS item renamed "Read aloud from this paragraph".
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
