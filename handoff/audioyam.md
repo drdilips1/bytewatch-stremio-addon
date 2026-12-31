@@ -1263,6 +1263,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      reader selection "▶ Play from here" (iw-listen-here {para, share}, audioTimeFor share); lib/words.js splitWords
      (Intl.Segmenter for CJK/Thai) in booktext wordIndex/locate + joinWords in transcript/scenefind; tests/words.test.js.
      Journal regen from work matches release-next exactly. Not done: transcripts .vtt/.srt, EPUB3 overlays, Chromecast.
+111. 31 Dec — Reader: leaving while an ebook downloads (release-next 285ad30, work 8c1b9ff). The download already carried on
+     and was kept (loadCloudEbook → keepBytes); now the Reader's cleanup adds a tappable toast "… is ready to read · Open"
+     (common.jsx toast(text, ms, onTap), .toast.tap) and DownloadBar says "You can go back…". Not built yet.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
