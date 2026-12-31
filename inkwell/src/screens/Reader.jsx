@@ -422,8 +422,11 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     let alive = true;
     const load = (b) => (b.source === 'sum' ? loadSummary(b) : b.source === 'ss' ? loadStoryShots(b) : isCloudEbook(b) ? loadCloudEbook(b) : gb.loadText(b));
     setOpening('');
-    (takePreloaded(book.uid) || load(book))
+    let opened = false;
+    const first = takePreloaded(book.uid) || load(book);
+    first
       .then((d) => {
+        opened = true;
         if (!alive) return;
         // Opened, but nothing to read (images only, an empty file): say so — never a blank page.
         const words = String(d?.html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
@@ -459,7 +462,12 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
         }
         if (alive) setError(e.message);
       });
-    return () => (alive = false);
+    // Left while it downloads (owner, 31 Dec: "what is the point of letting users keep staring at the
+    // screen"): it carries on and is kept, and says when it's ready — tap to open it.
+    return () => {
+      alive = false;
+      if (!opened && isCloudEbook(book)) first.then(() => toast(`“${book.title}” is ready to read`, 8000, () => nav.push('reader', { book })), () => {});
+    };
   }, [book.uid]);
 
   useEffect(() => {
@@ -637,6 +645,14 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
     const s = sel;
     if (!s) return;
     if (kind === 'highlight') return keepHighlight(s.parts, '', color);
+    if (kind === 'listen') {
+      const first = s.parts[0];
+      const full = first ? blockText(blocks()[first.a]) : '';
+      const at = first ? full.indexOf(first.t.trim()) : -1;
+      window.dispatchEvent(new CustomEvent('iw-listen-here', { detail: { para: first ? first.a : 0, share: at > 0 && full.length ? at / full.length : 0 } }));
+      window.getSelection()?.removeAllRanges();
+      return setSel(null);
+    }
     window.getSelection()?.removeAllRanges();
     setSel(null);
     setPanel(null);
@@ -1164,7 +1180,7 @@ export function Reader({ book, readAloud: autoAloud, at = null, follow = false, 
           </button>
         </div>
       )}
-      {sel && !sheet && <SelectionBar sel={sel} onAction={onSelAction} onGrow={(kind) => growSelection(kind, blocks(), sel.range) || toast('Nothing more to add')} />}
+      {sel && !sheet && <SelectionBar sel={sel} audio={hasAudio} onAction={onSelAction} onGrow={(kind) => growSelection(kind, blocks(), sel.range) || toast('Nothing more to add')} />}
       {sheet?.type === 'ai' && (
         <AiSheet
           kind={sheet.kind}
@@ -1586,6 +1602,7 @@ function DownloadBar() {
         </div>
       )}
       <small>{p.total ? `Downloading · ${mb(Math.min(p.got, p.total))} of ${mb(p.total)} · ${pct}%` : `Downloading · ${mb(p.got)} so far`}</small>
+      <small class="reader-dl-note">You can go back — it keeps downloading and tells you when it’s ready.</small>
     </div>
   );
 }
