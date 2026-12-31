@@ -1330,6 +1330,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        films (8 s query) → store 'booksBehindFilms' 7 d; covers via meta.firstCover; tap → behindBook (want: uid).
        filmPlaces entries now carry film/ep/book (Carry on); a film watched to the end → Watched.
      - film-lazy.jsx: lazy loaders with import.meta.env.VITE_EDITION (store build: loader names only, no film code).
+     - Addendum (release-next 628c8f0, work ac8c16e), owner asks: on-screen.jsx quickPlay() = one tap plays (first choice
+       as soon as in, else best ready once all answered; next ready copy on failure, up to 3; no list); press(tap, long 550 ms).
+       Poster ▶, Watch (films), episodes, Watchroom rows → quickPlay; hold Watch/episode → WatchSheet (sources, no auto-play).
+       FilmDetails full screen (.os-full) + back; "Plot unknown" hidden. BooksBehindFilms moved from Discover.jsx into
+       discover-tabs.jsx Lists view; discTab reset to 'you' at app start.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
