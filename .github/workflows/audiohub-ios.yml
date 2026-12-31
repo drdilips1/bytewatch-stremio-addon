@@ -251,9 +251,13 @@ jobs:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           RUN: ${{ github.run_number }}
         run: |
+          # A stray space or line break pasted with a secret ("No Account for Team" in runs 160–163): trimmed.
+          TEAM=$(printf '%s' "$TEAM" | tr -d '[:space:]'); KEY_ID=$(printf '%s' "$KEY_ID" | tr -d '[:space:]'); ISSUER=$(printf '%s' "$ISSUER" | tr -d '[:space:]')
           for v in TEAM KEY_ID ISSUER KEY_P8; do
             if [ -z "${!v}" ]; then echo "::error::Missing secret for $v (APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8)"; exit 1; fi
           done
+          # TestFlight builds go after Codemagic's (1.0.5002, build 5002): numbered 6000 + this run.
+          RUN=$((6000 + RUN))
           KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
           printf '%s\n' "$KEY_P8" > "$KEY"
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
