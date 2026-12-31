@@ -1374,6 +1374,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 122. 31 Dec — BRIGHTER COLOURS (sample approved). styles.css (work) end block, scoped
      :root[data-mode=light][data-palette=paperink]:not([data-jr-follow]): bg #fffdf8, surface #fff, accent #c0761a,
      jr-btn.primary #ffc857, other jr-btn #1f8a70, eyebrows amber, covers saturate 1.15. Built with 120–122.
+123. 31 Dec — Settings palette pick sets jrFollow = not ivory/paperink; accent pick sets jrFollow true (Settings.jsx both).
+     Player Full cover no longer skipped at night (owner's 2:41 am screenshot showed the framed cover); night: cover 0.6, sepia.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
