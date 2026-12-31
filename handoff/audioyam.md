@@ -1376,6 +1376,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      jr-btn.primary #ffc857, other jr-btn #1f8a70, eyebrows amber, covers saturate 1.15. Built with 120–122.
 123. 31 Dec — Settings palette pick sets jrFollow = not ivory/paperink; accent pick sets jrFollow true (Settings.jsx both).
      Player Full cover no longer skipped at night (owner's 2:41 am screenshot showed the framed cover); night: cover 0.6, sepia.
+124. 31 Dec — "colours look cheap" → premium gold & emerald (sample A) replaces the 122 block (same scope): bg #fbf6ec,
+     body gradient #fdf9f1→#f6eedf, Listen gradient #f4d58a→#dcaa4c + inset highlight, Read later #2a7a66→#175446,
+     eyebrows #a8681a. Player cover mask solid to 84 % (was 60 %); light glow wash g1 34 % on #efe6d6, pools 0.85.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
