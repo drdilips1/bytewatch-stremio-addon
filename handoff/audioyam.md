@@ -1306,6 +1306,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        Dipash). Fixed order (owner): ready first, then TorBox < RD < other, Comet < AIOStreams < other, 1080p < 720p < 4K < rest.
        Every open auto-plays: the top choice (Comet·TB·1080 ready) at once, else best ready when all add-ons answered (25 s
        timeout each); sheet stays open after playing so another copy is one tap away.
+     + (release-next f516dd7, work 7129781) VideoActivity: Fit/Zoom/Stretch pill (prefs 'video'/'fit'), ← back, double tap
+       left/right ±10 s (middle pause/play) with a brief hint; rewind/ffwd + subtitle buttons forced on. Order: gb>=10
+       (behaviorHints.videoSize or "x GB" text) after all smaller ready copies; never 'top'. Not compiled locally.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
