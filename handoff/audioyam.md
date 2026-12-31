@@ -1357,6 +1357,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      keeps coverHi = img['1024'] (ROW_KEEP too); common.jsx Cover `hq` prop (book page .book-cover, both looks) →
      coverHi (unless chosen) || hiResCover(square || cardCover). Home banners (classic heroCover, journal JrSlide art) →
      coverHi first. Cards unchanged (400/500 px). squareCover lookup (meta.js) still 500 for Audible hits.
+     - Then "covers too slow": image.js useSharp(url) preloads; Cover hq shows src at once, swaps to sharp when loaded;
+       BgImage({url, sharp}) same for both Home banners. (Classic book page's first cover ~2.5 s in the test browser was
+       the same before — network, not this.)
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
