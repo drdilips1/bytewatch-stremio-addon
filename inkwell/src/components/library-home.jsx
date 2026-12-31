@@ -1,6 +1,6 @@
 // Library's front page: the book you're on, then a row per shelf (in progress, read later,
 // found, audiobooks, ebooks, podcasts, finished) — "See all" opens that shelf with its filters.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { BookCard, Empty } from './common.jsx';
 import { Icon } from './icons.jsx';
 import { nav } from '../lib/nav.js';
@@ -43,6 +43,13 @@ function ContinueCard({ book }) {
   const left = p?.total && !text ? `${fmtDuration(Math.max(0, p.total - p.global))} left` : p?.percent ? `${Math.round(p.percent * 100)}% read` : '';
   const pct = Math.round((p?.percent || 0) * 100);
   const local = useLocalCover(book);
+  // Got ready while you look (details + the audio link), as on Home: Play then starts at once
+  // (owner, 31 Dec: the Play start timer showed 1.9 s of details and link from Library).
+  useEffect(() => {
+    if (text) return;
+    const t = setTimeout(() => player.prefetch(book, getDetails), 1500);
+    return () => clearTimeout(t);
+  }, [book.uid]);
   const go = (e) => {
     e.stopPropagation();
     if (text) return nav.push('reader', { book });

@@ -914,6 +914,12 @@ export function prefetch(book, getDetails) {
 const freshBook = (book) => (state.book?.uid === book?.uid ? {} : { tracks: [], index: 0, time: 0, duration: 0 });
 
 export async function openAndPlay(book, getDetails, opts) {
+  // Already in the player (paused in the mini player): carry on from where it is — not the whole
+  // start again (details, link, buffering) (owner, 31 Dec: Play start timer from Library).
+  if (!opts && state.book?.uid === book?.uid && state.tracks?.length && !state.error && !state.loading && !state.preparing) {
+    if (!state.playing) toggle();
+    return;
+  }
   stopWaiting();
   startTiming(book);
   set({ ...freshBook(book), book, loading: true, error: null, playing: false, phase: 'Opening the book…' });
