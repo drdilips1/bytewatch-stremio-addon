@@ -1360,6 +1360,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      - Then "covers too slow": image.js useSharp(url) preloads; Cover hq shows src at once, swaps to sharp when loaded;
        BgImage({url, sharp}) same for both Home banners. (Classic book page's first cover ~2.5 s in the test browser was
        the same before — network, not this.)
+120. 31 Dec — THEME DICE LIKE DIPASH (Dipash android-local ThemeDice: a roll switches its Journal to "Your theme"). theme.js:
+     rollTheme returns jrFollow: true (lastLook keeps the old jrFollow, so long-press restores); applyTheme sets
+     html[data-jr-follow]. styles.css (work) block maps the Journal golds (#9a7a45/#d9bf8c/#c9a76a, jr-btn.primary,
+     jr-date, Best tag, rfy, bars) to var(--accent); banner eyebrow a light accent tint. Picking a theme in Settings does
+     NOT set it yet (only the dice).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
