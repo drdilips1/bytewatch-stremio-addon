@@ -1383,6 +1383,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      layers), no will-change, book-page glow still; player glow animates 2 × alternate only with .full-player.is-playing.
      Removed fixed body gradient (124). JrSlide sharp only when active. #175 (d4eac13) was built BEFORE these fixes.
      Keep future visuals cheap: no fixed backgrounds, no huge animated layers, no per-slide big images.
+     + Journal body::before top strip: backdrop blur removed (repainted every scroll frame; owner: "Audiohub considerably
+       faster"), gradient 94/88 %. Blur removed from .laurel-tag/.honour-chip and book-hero pills. Built #179 (4a071e8).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
