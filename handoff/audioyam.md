@@ -1301,6 +1301,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        buttons, add-on subtitles + proxyHeaders), media3-ui + media3-exoplayer-hls added. Not compiled locally (no SDK) — CI.
      - addons.js (both): film/TV-only add-ons kept out of Home catalog rows and book search.
      - Browser-tested both looks with a mocked add-on (CapacitorHttp does Wikidata/Cinemeta on device; the browser needs CORS).
+     + (release-next 258655c, work 15ab9bf) Owner: "few movies don't have sound" → VideoActivity DefaultRenderersFactory
+       EXTENSION_RENDERER_MODE_ON + decoder fallback, org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1 (x86 libs excluded, as
+       Dipash). Fixed order (owner): ready first, then TorBox < RD < other, Comet < AIOStreams < other, 1080p < 720p < 4K < rest.
+       Every open auto-plays: the top choice (Comet·TB·1080 ready) at once, else best ready when all add-ons answered (25 s
+       timeout each); sheet stays open after playing so another copy is one tap away.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
