@@ -1315,6 +1315,21 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        direct ones (no HP fan films); P136/P279* Q185529 drops adult parodies. Fallback: Cinemeta search, exact sameTitle
        + author surname in writer/description. Cache key v2; empty kept 3 days. Live: HP, GoT, Shōgun, Normal People,
        Killing Floor→Reacher, Dune, Fellowship OK; Sapiens correctly none.
+118. 31 Dec — FILMS, "build all" from the owner's GPT pitch (release-next 6d80126, work 2c68beb + a8bcaf9). Samples shown first
+     (scratchpad/mock/screen-samples.png). Skipped on purpose (no data source): casting studio, Movie DNA, scorecards, deleted
+     scenes, a separate SCREEN tab.
+     - on-screen.jsx: IMDb badge; poster tap → FilmDetails (director, castList, genres, rating, trailer ytId → InkwellWeb
+       openExternal YouTube, Want to watch / Mark as watched → store 'filmList'); "Timeline ›" (3+) → Timeline sheet (book row,
+       oldest first, tabs Films/Series/Retellings via isRetelling); FilmSheets shared with the Watchroom.
+     - Book vs film: bookVsFilm(imdb) = Wikidata enwiki sitelink → Wikipedia parse sections, first matching
+       /differ|comparison|changes from|deviation|departure|fidelity|faithful|contrast/ → section text (p/li, no refs, ≤14)
+       behind a spoiler tap, credit + link (CC BY-SA). Store 'filmDiffs' 30 d (none 7 d). Wikipedia 429s this server:
+       browser-tested with its JSON format + TEST text only.
+     - film-rooms.jsx: Watchroom screen (route 'watchroom' in app.jsx), WatchroomEntry card (Library home top + Continue tab),
+       BooksBehindFilms (Discover, above DiscoverBrowse): Cinemeta top (cinemeta-catalogs.strem.io) ∩ Wikidata P144 + top-sitelinks
+       films (8 s query) → store 'booksBehindFilms' 7 d; covers via meta.firstCover; tap → behindBook (want: uid).
+       filmPlaces entries now carry film/ep/book (Carry on); a film watched to the end → Watched.
+     - film-lazy.jsx: lazy loaders with import.meta.env.VITE_EDITION (store build: loader names only, no film code).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
