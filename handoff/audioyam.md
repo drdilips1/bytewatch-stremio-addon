@@ -1370,7 +1370,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      top bar over it); PlayerBackground 'cover' → .fp-flow <Glow>. lib/color.js coverGlow → {a,b}; components/glow.jsx
      useCoverGlow + Glow (3 radial pools, transform keyframes 24–36 s × 5 alternate ≈ 2 min then still; reduced-motion none).
      Book.jsx (both) <Glow class="page-glow"> fixed behind; visible on the Journal book page (classic hero is opaque).
-     Paper & Ink player hides .fp-bg — overridden for .fp-flow. "App colours brighter": samples pending.
+     Paper & Ink player hides .fp-bg — overridden for .fp-flow.
+122. 31 Dec — BRIGHTER COLOURS (sample approved). styles.css (work) end block, scoped
+     :root[data-mode=light][data-palette=paperink]:not([data-jr-follow]): bg #fffdf8, surface #fff, accent #c0761a,
+     jr-btn.primary #ffc857, other jr-btn #1f8a70, eyebrows amber, covers saturate 1.15. Built with 120–122.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
