@@ -1280,6 +1280,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      work b73ae5c, preview #158.
 115. 31 Dec — Journal jcard covers cut top/bottom (release-next 4f8b39a, work fdfdc86, not built): journal-gallery Frame 'near'
      fill only for covers ≤2% taller (≤6% wider) than 2:3, else whole + blurred bands; img.h/.v edge mask 9% → 3%.
+116. 31 Dec — Journal banner LISTEN (release-next b64063e, work ede9c22, not built): journal-home listenTo(b) pushes the
+     book page and plays the book / last-played sameWork copy / library copy / findOwnedQuick (abs, cloud); banner tap = page only.
+     (Owner's screenshot was Audiohub+; only AudioYam changed.)
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
