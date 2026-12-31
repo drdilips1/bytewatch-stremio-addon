@@ -1275,6 +1275,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      → existing followPublished; transcript-view uses globalTime/seekGlobal when t.global ("Transcript from your library").
      Reader: Alignment row (readerAlign justify/left/center; readerJustify kept in step) + Custom theme (readerFg/readerBg,
      custom-light, panel pills in r-fg/r-bg). Still not done from the AudioBooth list: EPUB3 media overlays, Chromecast.
+114. 31 Dec — Play start timer from Audiohub+ (40f3e5c) ported: lib/playstart.js, components/play-start.jsx (shared, journal
+     imports ../../), player.js mark()/keepPlayStart hooks in both players, Settings → Playback row; release-next 6f0af70+,
+     work b73ae5c, preview #158.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
