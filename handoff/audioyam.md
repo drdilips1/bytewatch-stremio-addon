@@ -1283,6 +1283,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 116. 31 Dec — Journal banner LISTEN (release-next b64063e, work ede9c22, not built): journal-home listenTo(b) pushes the
      book page and plays the book / last-played sameWork copy / library copy / findOwnedQuick (abs, cloud); banner tap = page only.
      (Owner's screenshot was Audiohub+; only AudioYam changed.)
+     + Free to stream as the last fallback (release-next 9cbbe6d, work 9b04800): free-streams.jsx searchFree(title, author)
+     shared with FreeStreams (same cache), started alongside findOwnedQuick; !STORE only (store build checked: no free sites).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
