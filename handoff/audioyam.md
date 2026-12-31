@@ -1278,6 +1278,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 114. 31 Dec — Play start timer from Audiohub+ (40f3e5c) ported: lib/playstart.js, components/play-start.jsx (shared, journal
      imports ../../), player.js mark()/keepPlayStart hooks in both players, Settings → Playback row; release-next 6f0af70+,
      work b73ae5c, preview #158.
+115. 31 Dec — Journal jcard covers cut top/bottom (release-next 4f8b39a, work fdfdc86, not built): journal-gallery Frame 'near'
+     fill only for covers ≤2% taller (≤6% wider) than 2:3, else whole + blurred bands; img.h/.v edge mask 9% → 3%.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
