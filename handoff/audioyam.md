@@ -1339,6 +1339,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
        serverBooks(12 s) caps absSrc.all() — an unreachable server left "Because you enjoyed" / "Hidden gems you own" grey
        forever (ownedTitles + hiddenGems). Journal: body:has(.screen.book)::before hidden (29 Dec frosted strip made a pale
        band over the full-width cover).
+     - Addendum 3 (release-next d9faf98, work aecd9f3): FilmDetails sections (samples 1,3,4,2 of 6; cast initials and
+       quick facts skipped): Episodes (filmMeta videos now carry thumb/about; fallback episodes.metahub.space still),
+       FromBook (onBookPage flag from OnScreen → close + scroll top; else nav.push book), OtherVersions (adaptations
+       cache → filmMeta, tap → details with back), trailer tile (img.youtube.com hqdefault). Hold an episode → WatchSheet
+       with back to the details.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
