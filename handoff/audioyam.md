@@ -1379,6 +1379,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 124. 31 Dec — "colours look cheap" → premium gold & emerald (sample A) replaces the 122 block (same scope): bg #fbf6ec,
      body gradient #fdf9f1→#f6eedf, Listen gradient #f4d58a→#dcaa4c + inset highlight, Read later #2a7a66→#175446,
      eyebrows #a8681a. Player cover mask solid to 84 % (was 60 %); light glow wash g1 34 % on #efe6d6, pools 0.85.
+125. 31 Dec — OWNER: "focus on speed, battery and functionality … lagging a lot". Glow pools 75vmax (110 was huge GPU
+     layers), no will-change, book-page glow still; player glow animates 2 × alternate only with .full-player.is-playing.
+     Removed fixed body gradient (124). JrSlide sharp only when active. #175 (d4eac13) was built BEFORE these fixes.
+     Keep future visuals cheap: no fixed backgrounds, no huge animated layers, no per-slide big images.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
