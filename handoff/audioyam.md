@@ -1392,6 +1392,8 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      Browser: a cached card cover showed in 0.1 s; the gap was cloud copies without own cover until getDetails.
      + "sources/results wait for the cover": Book.jsx settled = !loading || slow(6 s) || soon(1.5 s) || kind discover
        (sources, related rows). Not built yet.
+128. 1 Jan — result boxes faint over the glow: styles.css (work) .screen.book .src-list/.cp-grp rgba(255,255,255,.9)
+     (dark rgba(18,16,24,.9)), --muted = text 74 % inside results, cp-head var(--text). Not built yet.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
