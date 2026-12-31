@@ -274,8 +274,11 @@ jobs:
             xcodebuild -quiet "${SRC[@]}" -scheme App -configuration Release -destination 'generic/platform=iOS' \
               -archivePath "$PWD/build/App.xcarchive" "${AUTH[@]}" \
               DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
               MARKETING_VERSION="1.0.$RUN" CURRENT_PROJECT_VERSION="$RUN" archive
           }
+          # Archived unsigned; Apple's cloud signing signs it once, at the upload below (31 Dec: Xcode 26
+          # wanted a new development certificate on every Mac — "already has … private key is not installed").
           if ! archive; then
             [ -d QuoteWidget ] || exit 1
             echo "::warning::TestFlight: quote widget left out (it didn't sign) — archiving without it"
@@ -294,7 +297,16 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath "$PWD/build/App.xcarchive" -exportOptionsPlist ExportOptions.plist \
-            -exportPath "$PWD/build/export" "${AUTH[@]}"
+          export_up() {
+            xcodebuild -exportArchive -archivePath "$PWD/build/App.xcarchive" -exportOptionsPlist ExportOptions.plist \
+              -exportPath "$PWD/build/export" "${AUTH[@]}"
+          }
+          if ! export_up; then
+            [ -d QuoteWidget ] || exit 1
+            echo "::warning::TestFlight: upload failed with the quote widget — trying without it"
+            cp "$RUNNER_TEMP/project.pbxproj.nowidget" App.xcodeproj/project.pbxproj
+            rm -rf QuoteWidget App/App.entitlements
+            archive && export_up
+          fi
           rm -f "$KEY"
           echo "Uploaded build $RUN (1.0.$RUN) — it appears in App Store Connect → TestFlight after processing."
