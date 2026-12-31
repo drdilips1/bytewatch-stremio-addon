@@ -8,13 +8,14 @@ import * as player from '../lib/player.js';
 import { getDetails } from '../sources/index.js';
 import { SITES, fla, bab, gab, hab, aab, sameBook } from '../sources/wpaudio.js';
 import { mainTitle, surname } from '../lib/match.js';
+import { playsInVlc } from '../lib/vlc.js';
 import { parable, available as parableHere, NAME as PARABLE } from '../sources/parable.js';
 
 const IMPL = { fla, bab, gab, hab, aab, ...(parableHere() ? { par: parable } : {}) };
 // Parable isn't a WordPress site (not in SITES): its name and what it plays.
 const siteName = (k) => SITES[k]?.name || (k === 'par' ? PARABLE : k);
 const siteOf = (h) => h.source;
-const what = (k) => (k === 'par' ? 'one file with chapters, no account' : 'MP3 parts, no account');
+const what = (k) => (k === 'par' ? (playsInVlc({ source: 'par' }) ? 'plays in the VLC app' : 'one file with chapters, no account') : 'MP3 parts, no account');
 const cache = new Map(); // query -> hits, for this session
 // What the list found, shared with the book page's Ready for you card (no second search).
 const found = new Map();
@@ -79,7 +80,7 @@ export function FreeStreams({ title, author, compact = false }) {
                   </b>
                   <small class="cp-sub">
                     {h.author ? `${h.author} · ` : ''}
-                    {siteOf(h) === 'lv' ? 'public domain, volunteers' : siteOf(h) === 'par' ? 'one file with chapters' : 'in parts'}
+                    {siteOf(h) === 'lv' ? 'public domain, volunteers' : siteOf(h) === 'par' ? (playsInVlc(h) ? 'plays in the VLC app' : 'one file with chapters') : 'in parts'}
                   </small>
                 </button>
                 <button

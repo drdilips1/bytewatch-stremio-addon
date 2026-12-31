@@ -1,14 +1,14 @@
 // Parable: a free audiobook site with its own JSON API (search, book with chapters, one audio file
 // per book that seeks). Shown in a book's Sources → Free to stream like the WordPress sites. Its
-// addresses change, so each is tried in turn. Its audio is Ogg, which iPhones don't play: Android
-// and the web only.
-import { Capacitor } from '@capacitor/core';
+// addresses change, so each is tried in turn. Its audio is Ogg, which iPhones don't play: there it
+// opens in the VLC app (lib/vlc.js); on Android and the web it plays in the app.
 import { getJson } from '../lib/http.js';
 
 export const NAME = 'Parable';
 // The store edition names no site.
 const MIRRORS = import.meta.env.VITE_EDITION === 'store' ? [] : ['https://252537486.xyz', 'https://430117728.xyz', 'https://028426552.xyz', 'https://006947976.xyz'];
-export const available = () => MIRRORS.length > 0 && Capacitor.getPlatform() !== 'ios';
+// iPhone: shown too — its books open in the VLC app there (lib/vlc.js), not the app's player.
+export const available = () => MIRRORS.length > 0;
 
 let good = 0; // the mirror that answered last
 async function api(path) {

@@ -21,6 +21,7 @@ import { samePhoneBook } from './match.js';
 import { localCfg } from '../sources/local.js';
 import { fixFor, coverNow } from './meta.js';
 import { record as playStartRecord, keep as keepPlayStart } from './playstart.js';
+import { playsInVlc, playInVlc } from './vlc.js';
 
 /** The cover the app shows for a book (your pick, a phone book's own) — for the lock screen too. */
 // …else the cover the app shows for it (found by the details lookup — a phone book without a
@@ -399,6 +400,9 @@ function endTiming(src) {
     keepPlayStart(playStartRecord({ title: tm.title, src: src || tm.src, total, steps: tm.steps, busy: tm.busy, prefetched: tm.prefetched })); // Settings → Playback → Play start timer
   } catch {}
 }
+
+// A message from the VLC hand-off (the player can't import the toast; common.jsx listens for this).
+const vlcSay = (text) => window.dispatchEvent(new CustomEvent('inkwell-toast', { detail: text }));
 
 // --- engine -----------------------------------------------------------------
 const handlers = {
@@ -914,6 +918,8 @@ export function prefetch(book, getDetails) {
 const freshBook = (book) => (state.book?.uid === book?.uid ? {} : { tracks: [], index: 0, time: 0, duration: 0 });
 
 export async function openAndPlay(book, getDetails, opts) {
+  // iPhone, a Parable copy (Ogg): plays in VLC — the iPhone's player can't (see lib/vlc.js).
+  if (playsInVlc(book)) return playInVlc(book, getDetails, vlcSay).catch((e) => vlcSay(e.message));
   // Already in the player (paused in the mini player): carry on from where it is — not the whole
   // start again (details, link, buffering) (owner, 31 Dec: Play start timer from Library).
   if (!opts && state.book?.uid === book?.uid && state.tracks?.length && !state.error && !state.loading && !state.preparing) {
@@ -1076,6 +1082,7 @@ function sayGap(i) {
 let pctSeek = null; // { i, frac }: go to this point of part i once its length is known
 let bookStartedAt = 0; // when a copy the app switched to started (one that 'ends' at once isn't finished)
 export async function playBook(details, { index, time, globalStart, percent, autoplay = true, exact = false } = {}) {
+  if (playsInVlc(details)) return playInVlc(details, (b) => Promise.resolve(b), vlcSay).catch((e) => vlcSay(e.message));
   if (details) lockArt(details); // the lock screen's cover, ready by the time the audio starts
   if (autoplay) startTiming(details);
   bookStartedAt = rescuing ? Date.now() : 0;
