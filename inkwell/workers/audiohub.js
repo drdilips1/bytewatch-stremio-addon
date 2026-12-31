@@ -57,6 +57,27 @@ export function tooMany(ip, now = Date.now()) {
   return ++s.n > 240;
 }
 
+// ---- The New York Times best sellers (/relay?nyt=lists/overview.json). The NYT key lives only
+// here, as a secret named NYT_KEY (Cloudflare: this Worker → Settings → Variables and Secrets).
+// Answers are kept 6 hours, so NYT is asked rarely. Only best-seller list addresses are passed on.
+const NYT_PATH = /^lists\/(overview|names|current\/[a-z0-9-]+)\.json$/;
+async function nyt(path, env, ctx) {
+  if (!NYT_PATH.test(path)) return reply(JSON.stringify({ error: "Not a best-seller list" }), 400);
+  if (!env?.NYT_KEY) return reply(JSON.stringify({ error: "No NYT key on this relay" }), 501);
+  const cache = caches.default;
+  const kept = new Request(`https://relay-kept.local/nyt/${path}`);
+  const hit = await cache.match(kept).catch(() => null);
+  if (hit) return reply(await hit.text());
+  try {
+    const res = await fetch(`https://api.nytimes.com/svc/books/v3/${path}?api-key=${encodeURIComponent(env.NYT_KEY)}`);
+    const text = await res.text();
+    if (res.ok) ctx.waitUntil(cache.put(kept, new Response(text, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" } })).catch(() => {}));
+    return reply(text, res.status);
+  } catch (e) {
+    return reply(JSON.stringify({ error: `Relay could not reach NYT: ${e?.message || e}` }), 502);
+  }
+}
+
 async function relay(request, url, ctx) {
   if (tooMany(request.headers.get("cf-connecting-ip"))) return reply(JSON.stringify({ error: "Too many requests from this address — wait a minute" }), 429);
   let target;
@@ -685,6 +706,7 @@ export default {
     }
 
     try {
+      if (path === "/relay" && url.searchParams.has("nyt")) return await nyt(url.searchParams.get("nyt"), env, ctx);
       if (path === "/relay") return await relay(request, url, ctx);
       if (path.startsWith("/sync/")) return await syncRoute(request, path, env);
 
