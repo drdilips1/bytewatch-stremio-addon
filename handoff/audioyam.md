@@ -1400,7 +1400,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      text cover for square padding and zoomed. Now edge rows/cols inside the strips must average >= 60 % picture;
      FRAME_KEY coverFrames3. Journal book-page cover mask 80 % / .7 at 90 % (was 62 %).
 131. 1 Jan — "text white so it stands out" (owner's white-on-dark sample): both styles.css end: --text #fff (dark/amoled),
-     #15120e (light), --muted 80 % text on bg. Not built yet (127–131 pending).
+     #15120e (light), --muted 80 % text on bg. 127–131 built in #183 (cb3a2fb).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
