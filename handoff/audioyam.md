@@ -1401,6 +1401,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      FRAME_KEY coverFrames3. Journal book-page cover mask 80 % / .7 at 90 % (was 62 %).
 131. 1 Jan — "text white so it stands out" (owner's white-on-dark sample): both styles.css end: --text #fff (dark/amoled),
      #15120e (light), --muted 80 % text on bg. 127–131 built in #183 (cb3a2fb).
+132. 1 Jan — "list loads too slow; source results slow until it does". Measured (vite preview + Playwright): 28 relay
+     calls every launch (22 = Home audible.genre ×13 + pool pages ×9, never saved), 160+ on first launch (tile ratings).
+     New lib/listcache.js cachedList (IndexedDB 'inkwell-lists', 6 h, stale copy shown, refresh after afterStart(8 s));
+     catalogs.js genre → cachedList(genreNow), pool → cachedList. foreground.js afterStart(ms). ratings.js limited/grLimited
+     wait afterStart(6 s) then backgroundTurn; concurrency 2/2 (was 3/4). 2nd launch: 3 relay calls. Not built yet.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
