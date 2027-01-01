@@ -1405,7 +1405,9 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      calls every launch (22 = Home audible.genre ×13 + pool pages ×9, never saved), 160+ on first launch (tile ratings).
      New lib/listcache.js cachedList (IndexedDB 'inkwell-lists', 6 h, stale copy shown, refresh after afterStart(8 s));
      catalogs.js genre → cachedList(genreNow), pool → cachedList. foreground.js afterStart(ms). ratings.js limited/grLimited
-     wait afterStart(6 s) then backgroundTurn; concurrency 2/2 (was 3/4). 2nd launch: 3 relay calls. Not built yet.
+     wait afterStart(6 s) then backgroundTurn; concurrency 2/2 (was 3/4). 2nd launch: 3 relay calls.
+133. 1 Jan — film page "these all load too slow": on-screen.jsx epThumb → w300 (18 KB vs 94 KB), first 4 eager;
+     os-hero bg = metahub background/small at once, medium via useSharp; onscreen.js cine() session memo. Not built (132–133).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
