@@ -1395,7 +1395,10 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
 128. 1 Jan — result boxes faint over the glow: styles.css (work) .screen.book .src-list/.cp-grp rgba(255,255,255,.9)
      (dark rgba(18,16,24,.9)), --muted = text 74 % inside results, cp-head var(--text). Not built yet.
 129. 1 Jan — "text faded throughout": both styles.css end :root { --muted: color-mix(text 74 %, bg) !important }
-     (Ivory muted was #857a6a ≈ 4:1). Not built yet (127–129 pending).
+     (Ivory muted was #857a6a ≈ 4:1).
+130. 1 Jan — cover "title and author cut" (Invention of Yesterday): image.js findFrame took the cream margins of a
+     text cover for square padding and zoomed. Now edge rows/cols inside the strips must average >= 60 % picture;
+     FRAME_KEY coverFrames3. Journal book-page cover mask 80 % / .7 at 90 % (was 62 %). Not built yet (127–130 pending).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
