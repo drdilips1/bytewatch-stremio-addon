@@ -1408,6 +1408,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      wait afterStart(6 s) then backgroundTurn; concurrency 2/2 (was 3/4). 2nd launch: 3 relay calls.
 133. 1 Jan — film page "these all load too slow": on-screen.jsx epThumb → w300 (18 KB vs 94 KB), first 4 eager;
      os-hero bg = metahub background/small at once, medium via useSharp; onscreen.js cine() session memo. 132–133 built in #185 (3a26d63).
+134. 2 Jan — owner: speed improved (#185). Book page glow "just green … combination of colours from cover, should trickle".
+     Causes: cover host blocks canvas reads → coverGlow fallback (title hue); 2 hues weighted by saturation; pools under cover.
+     color.js coverGlow → {a,b,c}, area weight dl*(0.3+max), hues ≥60° apart (cut-offs 3 % / 2 % of the top bin), fb flag;
+     image.js imagePixels(url) (native CapacitorHttp data URL, memo) used by glow.jsx when fb; --g3; styles.css page-glow
+     pools at 30vh/48vh/bottom, drift glow-a/b/c 26/32/38 s ×4 alternate, paused app-hidden / motion off. Not built.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
