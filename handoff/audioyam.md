@@ -1422,7 +1422,7 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      512 KB, thread, read & drop. engine.warm; player.prepare() warms once per link (t.warmed); prefetch()/Book.jsx warm the
      paused current book. Java not compiled locally — first check the build log.
 137. 2 Jan — Home section 'films' (BooksBehindFilms, film-lazy) before 'sources' in HOME_SECTIONS, both Home.jsx. Still in
-     Discover. Saved home orders get it at the end. Not built (134–137).
+     Discover. Saved home orders get it at the end. 134–137 built in #187 (c96047b); Java compiled fine.
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
