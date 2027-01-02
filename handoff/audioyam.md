@@ -1416,7 +1416,13 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      Player screenshot (#185, purple/orange cover glowing green) = same fallback cause; new code picks crimson/purple/magenta.
 135. 2 Jan — The Arabian Nights (author Anonymous): 7 audiobooks only under "loose" (copies named by translator).
      sourceaddons sameBook: NO_AUTHOR (anonymous/unknown/various/traditional/folklore/empty) → title match is enough;
-     match.js sameBook same skip. Test in match.test.js. Not built (134–135).
+     match.js sameBook same skip. Test in match.test.js.
+136. 2 Jan — play start 2.6 s vs 8–11 s ("Player starting"). InkwellPlayerPlugin: OkHttpDataSource over a static OkHttpClient
+     (media3-datasource-okhttp added to build.gradle) + @PluginMethod warm({url,headers,tail}): GET 0-65535, tail → last
+     512 KB, thread, read & drop. engine.warm; player.prepare() warms once per link (t.warmed); prefetch()/Book.jsx warm the
+     paused current book. Java not compiled locally — first check the build log.
+137. 2 Jan — Home section 'films' (BooksBehindFilms, film-lazy) before 'sources' in HOME_SECTIONS, both Home.jsx. Still in
+     Discover. Saved home orders get it at the end. Not built (134–137).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
