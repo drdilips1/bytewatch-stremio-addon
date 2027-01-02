@@ -1412,7 +1412,11 @@ User: skip Audiohub+'s new look. PORTED 27 Nov (all below except Mobilism / look
      Causes: cover host blocks canvas reads → coverGlow fallback (title hue); 2 hues weighted by saturation; pools under cover.
      color.js coverGlow → {a,b,c}, area weight dl*(0.3+max), hues ≥60° apart (cut-offs 3 % / 2 % of the top bin), fb flag;
      image.js imagePixels(url) (native CapacitorHttp data URL, memo) used by glow.jsx when fb; --g3; styles.css page-glow
-     pools at 30vh/48vh/bottom, drift glow-a/b/c 26/32/38 s ×4 alternate, paused app-hidden / motion off. Not built.
+     pools at 30vh/48vh/bottom, drift glow-a/b/c 26/32/38 s ×4 alternate, paused app-hidden / motion off.
+     Player screenshot (#185, purple/orange cover glowing green) = same fallback cause; new code picks crimson/purple/magenta.
+135. 2 Jan — The Arabian Nights (author Anonymous): 7 audiobooks only under "loose" (copies named by translator).
+     sourceaddons sameBook: NO_AUTHOR (anonymous/unknown/various/traditional/folklore/empty) → title match is enough;
+     match.js sameBook same skip. Test in match.test.js. Not built (134–135).
     33. [done, work] Hero pills (heart/thumbs/Read later) on rgba(12,12,16,.72) glass + white border in hero-art.
 
 ## 24 Dec — RELEASED v1.0.97 + OceanofPDF (private) hand-over
